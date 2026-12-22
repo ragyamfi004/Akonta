@@ -13,8 +13,9 @@ const ico = (n) => `<svg class="ico"><use href="#i-${n}"/></svg>`;
 const initials = (n) => String(n || "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 const nice = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 // Every customer gets their own "album artwork": a soft mesh of three colours picked from their name
-const ART = [["#ff6b6b", "#7b2ff7", "#ffb86b"], ["#00c6ff", "#0052d4", "#9be7ff"], ["#f7971e", "#e94057", "#ffd200"], ["#8e2de2", "#4a00e0", "#ff6fd8"],
-  ["#11998e", "#0b486b", "#38ef7d"], ["#fc466b", "#3f5efb", "#fdbb2d"], ["#c471f5", "#6a11cb", "#fa71cd"], ["#f857a6", "#5b247a", "#ff9a8b"], ["#43cea2", "#185a9d", "#d4fc79"]];
+const ART = [ // Akonta's own artwork palette: hand-picked trios that sit with the iris accent
+  ["#7b55e8", "#2e1670", "#e58ad4"], ["#f07a86", "#4a1840", "#edb862"], ["#4f6cf0", "#1b1650", "#b59cff"], ["#edb862", "#7a2f2a", "#ffd9a6"],
+  ["#5fc4a4", "#173847", "#b59cff"], ["#e58ad4", "#3a1c8c", "#ffb7c9"], ["#56a8d6", "#1c2558", "#d2c4ff"], ["#b46cf2", "#46124e", "#ff9f86"], ["#ff9f86", "#5b2ee0", "#ffd3c2"]];
 const hashOf = (name) => { let h = 0; for (const ch of String(name)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
 const grad = (name) => { const [a, b, c] = ART[hashOf(name) % ART.length];
   return `radial-gradient(120% 90% at 88% 8%,${c} 0%,transparent 55%),radial-gradient(110% 90% at 8% 100%,${b} 0%,transparent 62%),linear-gradient(135deg,${a},${b})`; };
@@ -36,7 +37,7 @@ async function load() {
 function applyTheme(theme) {
   if (theme === "light") document.documentElement.setAttribute("data-theme", "light");
   else document.documentElement.removeAttribute("data-theme");
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "light" ? "#ffffff" : "#000000");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "light" ? "#fcfbfe" : "#050407");
 }
 
 // ---------- sheet (bottom drawer) ----------
@@ -84,7 +85,7 @@ async function home() {
   return `${head}
     <label class="search">${ico("search")}<span class="sr">Search customers</span><input id="q" placeholder="Find a customer" autocomplete="off"><kbd>/</kbd></label>
     <div class="results" id="results"></div>
-    <section class="feature" style="background:${glow}radial-gradient(90% 120% at 0% 0%,#7c5cff55,transparent 60%),var(--s2)" aria-label="Summary">
+    <section class="feature" style="background:${glow}radial-gradient(90% 120% at 0% 0%,color-mix(in srgb,var(--acc2) 33%,transparent),transparent 60%),var(--s2)" aria-label="Summary">
       <div class="fcopy"><small class="eyebrow">Owed to you</small>
         <div class="big num"><span>GH₵</span>${money(o.owed)}</div>
         <div class="chips">${o.late > 0 ? `<span class="chip late">${ghs(o.late)} late</span>` : `<span class="chip">Nobody late</span>`}<span class="chip">${ghs(o.dueWeek)} due this week</span></div>
