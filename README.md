@@ -4,7 +4,7 @@
 
 *Akonta* comes from the Twi *akontaabu*, counting.
 
-> Status: first working version. Try it at `https://ragyamfi004.github.io/akonta/app/` once GitHub Pages is on. See the [roadmap](docs/ROADMAP.md).
+> Status: first working version. Once GitHub Pages is on, the website is at `https://ragyamfi004.github.io/Akonta/` and the app at `https://ragyamfi004.github.io/Akonta/app/`. See the [roadmap](docs/ROADMAP.md).
 
 ## Who it's for
 
@@ -49,10 +49,12 @@ python3 -m http.server 8000 # then visit http://localhost:8000/app/
 
 ```text
 akonta/
-├── index.html              holding page until the website is approved
+├── index.html              the website (front page), with the 3D scroll story
+├── website/src/            the 3D scene's source (three.js); `npm run build` makes assets/site/hero.js
 ├── app/                    the Akonta app (offline web app)
 │   ├── index.html  app.css  sw.js  manifest.webmanifest
 │   └── js/                 main (screens), ledger, db (storage), maths and rules (phone copies of the Python)
+├── assets/site/hero.js     the built 3D bundle the front page loads
 ├── assets/js/
 │   ├── engine.js           loads Pyodide once and calls the Python maths
 │   └── ui.js               draws a Result: answer first, working on tap

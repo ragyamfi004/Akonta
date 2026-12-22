@@ -3,12 +3,369 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Akonta</title>
+<title>Akonta: know who owes you, price every sale right</title>
+<meta name="description" content="Akonta is a free, offline debt book for Ghanaian shops that sell on credit. It tracks who owes what, sends polite WhatsApp reminders and checks every price.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#07060b;--s1:#0d0c13;--s2:#14131c;--s3:#1c1a26;
+  --line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.12);
+  --ink:#f4f3f8;--ink2:#c9c7d3;--mut:#8f8c9e;
+  --violet:#7c5cff;--violet2:#9b82ff;--lav:#c4b5fd;
+  --r1:10px;--r2:16px;--r3:24px;
+  --e1:0 1px 0 rgba(255,255,255,.04) inset,0 10px 30px -12px rgba(0,0,0,.6);
+  --e2:0 1px 0 rgba(255,255,255,.06) inset,0 30px 60px -24px rgba(0,0,0,.8);
+  --ease:cubic-bezier(.2,.7,.1,1);--fast:160ms;--mid:420ms;--slow:900ms;
+  --mono:"Geist Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Geist,Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+a{color:inherit}
+::selection{background:#7c5cff66}
+.wrap{max-width:1200px;margin:0 auto;padding:0 24px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+:focus-visible{outline:2px solid var(--lav);outline-offset:3px;border-radius:8px}
+.skip{position:absolute;left:-999px;top:8px;background:var(--violet);color:#fff;padding:8px 12px;border-radius:8px;z-index:50}
+.skip:focus{left:8px}
+
+/* nav */
+.nav{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:40;width:min(1120px,calc(100% - 28px));display:flex;align-items:center;gap:18px;padding:10px 12px 10px 18px;border-radius:999px;background:rgba(13,12,19,.62);border:1px solid var(--line);backdrop-filter:blur(16px) saturate(140%);-webkit-backdrop-filter:blur(16px) saturate(140%)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.02em;text-decoration:none}
+.mark{width:26px;height:26px;border-radius:8px;background:conic-gradient(from 200deg,#7c5cff,#c4b5fd,#4c2fd1,#7c5cff);box-shadow:0 0 0 1px rgba(255,255,255,.15) inset,0 6px 18px -6px #7c5cff}
+.links{display:flex;gap:4px;margin-left:12px}
+.links a{font-size:14px;color:var(--ink2);text-decoration:none;padding:6px 12px;border-radius:999px;transition:background var(--fast),color var(--fast)}
+.links a:hover{background:rgba(255,255,255,.06);color:var(--ink)}
+.nav .cta{margin-left:auto}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;font:600 15px Geist,sans-serif;text-decoration:none;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--ink);cursor:pointer;transition:transform var(--fast) var(--ease),background var(--fast),box-shadow var(--mid) var(--ease)}
+.btn:hover{background:rgba(255,255,255,.08)}
+.btn:active{transform:scale(.97)}
+.btn.p{background:linear-gradient(180deg,#8a6dff,#6a48f5);border-color:transparent;color:#fff;box-shadow:0 1px 0 rgba(255,255,255,.25) inset,0 10px 30px -10px #7c5cffcc}
+.btn.p:hover{box-shadow:0 1px 0 rgba(255,255,255,.3) inset,0 14px 40px -10px #7c5cff}
+.btn svg{width:16px;height:16px;transition:transform var(--fast) var(--ease)}
+.btn:hover svg{transform:translateX(3px)}
+
+/* hero: a tall block; the 3D stays pinned while you scroll through three beats */
+.hero{position:relative;height:330svh;isolation:isolate}
+.pin{position:sticky;top:0;height:100svh;overflow:clip}
+.pin::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(40% 50% at 68% 45%,rgba(124,92,255,.22),transparent 70%),radial-gradient(30% 30% at 15% 20%,rgba(196,181,253,.07),transparent 70%)}
+#hero3d{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pin::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(7,6,11,.82) 0%,rgba(7,6,11,.55) 30%,transparent 52%)}
+.copywrap{z-index:1}.pricetag,.scrollhint{z-index:1}
+.copywrap{position:relative;height:100%;pointer-events:none}
+.beat-copy{position:absolute;left:24px;top:50%;margin-top:-190px;max-width:540px;will-change:opacity,transform}
+.beat-copy:not(:first-child){margin-top:-110px;opacity:0}
+.beat-copy *{pointer-events:auto}
+.beat-copy h2{margin:16px 0}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--lav);border:1px solid rgba(196,181,253,.2);background:rgba(124,92,255,.08);padding:5px 12px 5px 6px;border-radius:999px}
+.eyebrow b{font-weight:600;background:var(--violet);color:#fff;border-radius:999px;padding:1px 8px;font-size:12px}
+h1{font-size:clamp(38px,4.6vw,64px);line-height:1.02;letter-spacing:-.045em;margin:22px 0 18px;font-weight:700}
+.grad{background:linear-gradient(100deg,#fff 10%,#c4b5fd 55%,#8a6dff 95%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{font-size:clamp(17px,1.6vw,20px);color:var(--ink2);max-width:520px;margin:0 0 30px}
+.ctas{display:flex;gap:12px;flex-wrap:wrap}
+.facts{display:flex;gap:22px;margin-top:34px;color:var(--mut);font-size:14px;flex-wrap:wrap}
+.facts span{display:flex;align-items:center;gap:8px}
+.facts i{width:6px;height:6px;border-radius:50%;background:var(--lav);box-shadow:0 0 12px var(--lav)}
+.pricetag{position:absolute;left:0;top:0;opacity:0;transform:translate(-50%,-100%);font-size:14px;font-weight:600;background:rgba(20,18,30,.85);border:1px solid rgba(196,181,253,.4);color:#e7ddff;padding:7px 14px;border-radius:999px;backdrop-filter:blur(8px);box-shadow:0 0 30px -6px #7c5cff;white-space:nowrap}
+.scrollhint{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;font:500 11px var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--mut)}
+.scrollhint i{width:1px;height:34px;background:linear-gradient(var(--lav),transparent);animation:hint 2s var(--ease) infinite}
+@keyframes hint{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
+.fallback{display:none;position:absolute;inset:0;place-items:center;padding-left:40%}
+.no-webgl #hero3d{display:none}.no-webgl .fallback{display:grid}
+.fallback .ph{width:240px;height:490px;border-radius:40px;background:linear-gradient(160deg,#1f1d2b,#0d0c13);border:1px solid var(--line2);box-shadow:var(--e2),0 0 80px -20px #7c5cff;transform:rotateY(-14deg) rotateX(4deg)}
+
+/* sections */
+section{position:relative;padding:104px 0}
+.kick{font:600 12px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--lav)}
+h2{font-size:clamp(32px,4.2vw,54px);line-height:1.05;letter-spacing:-.04em;margin:16px 0 16px;font-weight:700;max-width:780px}
+h2 em{font-style:normal;color:var(--mut)}
+.sub{color:var(--ink2);font-size:18px;max-width:640px;margin:0}
+
+/* story */
+.story{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center;margin-top:56px}
+.note{position:relative;padding:28px;border-radius:var(--r3);background:linear-gradient(180deg,var(--s2),var(--s1));border:1px solid var(--line);box-shadow:var(--e2)}
+.note .line{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px dashed var(--line2);font-size:15px;color:var(--ink2)}
+.note .line:last-child{border-bottom:0}
+.note .line s{color:var(--mut)}
+.note .line b{font-family:var(--mono);font-weight:500}
+.note .scrib{position:absolute;right:20px;top:-14px;font:600 12px var(--mono);background:#3b1f1f;color:#ffb4a8;border:1px solid #5a2a2a;border-radius:999px;padding:4px 10px}
+.beats{display:grid;gap:22px}
+.beat{display:grid;grid-template-columns:44px 1fr;gap:16px}
+.beat .n{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--s2);border:1px solid var(--line);font:600 14px var(--mono);color:var(--lav)}
+.beat h3{margin:2px 0 4px;font-size:18px;letter-spacing:-.01em}
+.beat p{margin:0;color:var(--ink2);font-size:15.5px}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;margin-top:64px;background:var(--line);border:1px solid var(--line);border-radius:var(--r3);overflow:hidden}
+.stat{background:var(--s1);padding:28px}
+.stat b{display:block;font:600 clamp(30px,3.4vw,44px)/1 var(--mono);letter-spacing:-.03em}
+.stat span{color:var(--mut);font-size:14px}
+.stat small{display:block;color:var(--mut);font-size:12px;margin-top:8px}
+
+/* bento */
+.bento{display:grid;grid-template-columns:repeat(6,1fr);gap:16px;margin-top:56px;perspective:1400px}
+.card{position:relative;grid-column:span 2;min-height:250px;padding:26px;border-radius:var(--r3);background:linear-gradient(180deg,var(--s2),var(--s1));border:1px solid var(--line);box-shadow:var(--e1);overflow:hidden;transform-style:preserve-3d;transition:transform var(--mid) var(--ease),border-color var(--mid)}
+.card:hover{border-color:var(--line2)}
+.card::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(400px circle at var(--mx,50%) var(--my,0%),rgba(155,130,255,.12),transparent 40%);opacity:0;transition:opacity var(--mid)}
+.card:hover::after{opacity:1}
+.card.w3{grid-column:span 3}.card.w4{grid-column:span 4}
+.card h3{margin:0 0 6px;font-size:20px;letter-spacing:-.02em}
+.card p{margin:0;color:var(--ink2);font-size:15px;max-width:420px}
+.card .tag{font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin-bottom:14px;display:block}
+.card .viz{margin-top:22px}
+.rows .r{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.025);border:1px solid var(--line);margin-bottom:8px;font-size:14px}
+.rows .r .d{width:8px;height:8px;border-radius:50%}
+.rows .r span{flex:1;color:var(--ink2)}
+.rows .r b{font:500 14px var(--mono)}
+.pricebar{position:relative;height:10px;border-radius:99px;background:linear-gradient(90deg,#3a1d2a 0 25%,#3a3420 25% 45%,#2a2552 45%);margin:26px 0 10px}
+.pricebar i{position:absolute;top:-8px;width:3px;height:26px;border-radius:2px;background:#fff;box-shadow:0 0 16px #c4b5fd}
+.pricebar em{position:absolute;top:-36px;transform:translateX(-50%);font:600 13px var(--mono);font-style:normal;color:var(--lav);white-space:nowrap}
+.scale{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}
+.bubble{background:#1d3b2c;color:#e7fff1;border-radius:16px 16px 4px 16px;padding:12px 14px;font-size:14px;max-width:340px;margin-left:auto;box-shadow:var(--e1)}
+.tones{display:flex;gap:6px;margin-bottom:12px}
+.tones span{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--line2);color:var(--ink2)}
+.tones .on{background:var(--violet);border-color:var(--violet);color:#fff}
+.off{display:flex;align-items:center;gap:14px}
+.off .ring{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,rgba(124,92,255,.25),transparent 70%);border:1px solid rgba(196,181,253,.25)}
+.spark{width:100%;height:80px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips span{font-size:13px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.03);border:1px solid var(--line);color:var(--ink2)}
+
+/* maths */
+.maths{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:56px}
+.eng{padding:22px;border-radius:var(--r2);background:var(--s1);border:1px solid var(--line);transition:transform var(--mid) var(--ease),border-color var(--mid),background var(--mid)}
+.eng:hover{transform:translateY(-4px);border-color:rgba(196,181,253,.25);background:var(--s2)}
+.eng code{font:600 12px var(--mono);color:var(--lav)}
+.eng h3{font-size:17px;margin:12px 0 4px;letter-spacing:-.01em}
+.eng p{margin:0;font-size:14px;color:var(--ink2)}
+.eng small{display:block;margin-top:14px;font:500 12px var(--mono);color:var(--mut)}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:56px;counter-reset:s}
+.step{padding:26px;border-radius:var(--r3);border:1px solid var(--line);background:linear-gradient(180deg,var(--s1),transparent)}
+.step::before{counter-increment:s;content:"0" counter(s);font:600 13px var(--mono);color:var(--lav)}
+.step h3{margin:14px 0 6px;font-size:19px;letter-spacing:-.02em}
+.step p{margin:0;color:var(--ink2);font-size:15px}
+
+/* trust */
+.trust{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:48px}
+.t{padding:22px 0;border-top:1px solid var(--line2)}
+.t h3{margin:0 0 6px;font-size:17px}
+.t p{margin:0;color:var(--ink2);font-size:15px}
+
+/* final cta */
+.final{position:relative;margin:40px auto 0;padding:80px 32px;border-radius:32px;text-align:center;overflow:hidden;background:radial-gradient(60% 80% at 50% 0%,rgba(124,92,255,.35),transparent 70%),var(--s1);border:1px solid var(--line)}
+.final h2{margin:16px auto;max-width:700px}
+.final .sub{margin:0 auto 28px}
+footer{padding:48px 0 40px;color:var(--mut);font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:28px}
+
+/* reveal */
+.rv{opacity:0;transform:translateY(24px);transition:opacity var(--slow) var(--ease),transform var(--slow) var(--ease)}
+.rv.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.scrollhint i{animation:none}.rv{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}.card,.eng,.btn{transition:none}}
+
+/* responsive */
+@media (max-width:980px){
+  .hgrid{grid-template-columns:1fr}
+  .beat-copy,.beat-copy:not(:first-child){top:92px;margin-top:0;right:24px}
+  .fallback{padding:40vh 0 0}
+  .beat-copy .facts{display:none}
+  .pin::after{background:linear-gradient(180deg,rgba(7,6,11,.85) 0%,rgba(7,6,11,.6) 40%,transparent 60%)}
+  .beat-copy .lead{margin-bottom:20px}
+  .story{grid-template-columns:1fr}
+  .bento{grid-template-columns:1fr 1fr}
+  .card,.card.w3,.card.w4{grid-column:span 2}
+  .maths{grid-template-columns:1fr 1fr}
+  .steps,.trust{grid-template-columns:1fr}
+  .links{display:none}
+}
+@media (max-width:600px){
+  section{padding:80px 0}
+  .stats{grid-template-columns:1fr}
+  .maths{grid-template-columns:1fr}
+  .nav{padding-left:14px}
+  .nav .cta .long{display:none}
+  .final{padding:56px 20px}
+}
+</style>
 </head>
 <body>
-<h1>Akonta</h1>
-<p>The debt book that checks your prices.</p>
-<p><a href="app/">Open the Akonta app</a></p>
-<p><a href="https://github.com/ragyamfi004/akonta">Read how it's being built</a></p>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="nav" aria-label="Main">
+  <a class="logo" href="#top"><span class="mark" aria-hidden="true"></span>Akonta</a>
+  <div class="links"><a href="#story">Why</a><a href="#features">Features</a><a href="#maths">The maths</a><a href="#how">How it works</a></div>
+  <a class="btn p cta" href="#start">Try free<span class="long">beta</span></a>
+</nav>
+
+<main id="main">
+<header class="hero" id="top">
+  <div class="pin">
+    <canvas id="hero3d" aria-hidden="true"></canvas>
+    <div class="fallback" aria-hidden="true"><div class="ph"></div></div>
+    <div class="wrap copywrap">
+      <div class="beat-copy">
+        <span class="eyebrow"><b>Free</b>Works with no data · Made in Ghana</span>
+        <h1><span style="white-space:nowrap">Know who owes you.</span><br><span class="grad">Price every sale right.</span></h1>
+        <p class="lead">Akonta is the debt book for shops that sell on credit. It remembers every payment, sends polite WhatsApp reminders, and checks your price before you sell.</p>
+        <div class="ctas">
+          <a class="btn p" href="#start">Try the free beta <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+          <a class="btn" href="#features">See what it does</a>
+        </div>
+        <div class="facts"><span><i></i>Records stay on your phone</span><span><i></i>No sign-up</span><span><i></i>Every number shows its working</span></div>
+      </div>
+      <div class="beat-copy">
+        <span class="kick">02 · Who owes you</span>
+        <h2>Every customer.<br><span class="grad">Every cedi.</span></h2>
+        <p class="lead">See who is late, who pays tomorrow, and send a polite WhatsApp reminder in one tap.</p>
+      </div>
+      <div class="beat-copy">
+        <span class="kick">03 · Price it right</span>
+        <h2>Find the price<br><span class="grad">that still pays.</span></h2>
+        <p class="lead">Selling on credit means waiting for your money. Akonta counts that cost and shows the lowest safe price.</p>
+      </div>
+    </div>
+    <div id="pricetag" class="pricetag num" aria-hidden="true">Best price · GH₵1,700</div>
+    <div class="scrollhint" aria-hidden="true"><i></i>Scroll</div>
+  </div>
+</header>
+
+<section id="story">
+  <div class="wrap">
+    <span class="kick rv">The problem</span>
+    <h2 class="rv">Ama's notebook says 12 people owe her. <em>It doesn't say who to call first.</em></h2>
+    <div class="story">
+      <div class="note rv" aria-label="A page from a shop's credit notebook">
+        <span class="scrib">page 14, coffee stain</span>
+        <div class="line"><span>Kwame · Tecno Spark</span><b>600?</b></div>
+        <div class="line"><span>Efua · fridge</span><b>250</b></div>
+        <div class="line"><span><s>Yaw · earbuds</s> paid?</span><b>120</b></div>
+        <div class="line"><span>Abena · A15 · price ok??</span><b>1,600</b></div>
+        <div class="line"><span>Total (I think)</span><b>4,8??</b></div>
+      </div>
+      <div class="beats">
+        <div class="beat rv"><span class="n">01</span><div><h3>Money gets forgotten</h3><p>Small debts slip through the pages, and late payments only get noticed when cash runs short.</p></div></div>
+        <div class="beat rv"><span class="n">02</span><div><h3>Chasing feels awkward</h3><p>Nobody wants to fall out with a good customer over GH₵300, so the message never gets sent.</p></div></div>
+        <div class="beat rv"><span class="n">03</span><div><h3>Credit hides losses</h3><p>A phone sold on four months' credit at a thin margin can lose money once the wait is counted.</p></div></div>
+      </div>
+    </div>
+    <div class="stats rv">
+      <div class="stat"><b>~90%</b><span>of registered companies in Ghana are small or medium businesses</span><small>GIZ</small></div>
+      <div class="stat"><b>~80%</b><span>of jobs come from those businesses</span><small>GIZ</small></div>
+      <div class="stat"><b>GH₵4.54trn</b><span>moved by mobile money in 2025, up 50.8%</span><small>Bank of Ghana, via MyJoyOnline</small></div>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <span class="kick rv">What it does</span>
+    <h2 class="rv">Everything a credit seller needs. <em>Nothing they don't.</em></h2>
+    <div class="bento">
+      <article class="card w4 rv" data-tilt>
+        <span class="tag">Debt book</span><h3>Who to chase today, sorted for you</h3><p>Late payments rise to the top, so you know who to call before you open the shop.</p>
+        <div class="viz rows">
+          <div class="r"><i class="d" style="background:#ff7a6b"></i><span>Kwame Mensah · 9 days late</span><b class="num">GH₵ 600</b></div>
+          <div class="r"><i class="d" style="background:#e9b730"></i><span>Efua Asante · due tomorrow</span><b class="num">GH₵ 250</b></div>
+          <div class="r"><i class="d" style="background:#3fd18f"></i><span>Yaw Boateng · on time</span><b class="num">GH₵ 120</b></div>
+        </div>
+      </article>
+      <article class="card rv" data-tilt>
+        <span class="tag">Offline</span><h3>No data? No problem.</h3><p>It runs fully on the phone. Your records never leave it.</p>
+        <div class="viz off"><span class="ring"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#c4b5fd" stroke-width="1.8" stroke-linecap="round"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><path d="M12 20h.01M3 3l18 18"/></svg></span><span class="num" style="color:var(--ink2);font-size:14px">0 KB sent<br>to any server</span></div>
+      </article>
+      <article class="card w3 rv" data-tilt>
+        <span class="tag">Price check</span><h3>“Try GH₵1,700 to stay safe”</h3><p>While you type a price, Akonta counts your cost, your margin and the months you'll wait, and tells you the lowest safe price.</p>
+        <div class="viz"><div class="pricebar"><i style="left:56%"></i><em style="left:56%">GH₵1,700</em></div><div class="scale"><span>Loss</span><span>Thin</span><span>Healthy</span></div></div>
+      </article>
+      <article class="card w3 rv" data-tilt>
+        <span class="tag">Reminders</span><h3>Polite, in one tap</h3><p>Pick a tone and WhatsApp opens with the message ready. It costs nothing to send.</p>
+        <div class="viz"><div class="tones"><span class="on">Friendly</span><span>Firm</span><span>Final</span><span>Twi</span></div><div class="bubble">Hi Kwame 👋 just a reminder that GH₵300 for the Tecno Spark was due on 13 Dec. Thank you! – Ama's Phones</div></div>
+      </article>
+      <article class="card rv" data-tilt>
+        <span class="tag">Forecast</span><h3>Next month, roughly</h3><p>Likely sales from your own history.</p>
+        <svg class="viz spark" viewBox="0 0 300 80" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="sg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#9b82ff" stop-opacity=".4"/><stop offset="1" stop-color="#9b82ff" stop-opacity="0"/></linearGradient></defs><path d="M0 62 L40 56 L80 60 L120 44 L160 48 L200 32 L240 34" fill="none" stroke="#9b82ff" stroke-width="2.5"/><path d="M240 34 L300 20" stroke="#c4b5fd" stroke-width="2.5" stroke-dasharray="5 5"/><path d="M0 62 L40 56 L80 60 L120 44 L160 48 L200 32 L240 34 V80 H0Z" fill="url(#sg)"/></svg>
+      </article>
+      <article class="card rv" data-tilt>
+        <span class="tag">Routes</span><h3>One loop, every visit</h3><p>The shortest trip to collect from everyone in an area.</p>
+        <svg class="viz" viewBox="0 0 200 80" width="100%" height="80" aria-hidden="true"><path d="M20 60 L70 20 L130 34 L180 14 L160 66 L90 70 Z" fill="none" stroke="#9b82ff" stroke-width="2" stroke-dasharray="4 5"/><g fill="#c4b5fd"><circle cx="20" cy="60" r="5"/><circle cx="70" cy="20" r="4"/><circle cx="130" cy="34" r="4"/><circle cx="180" cy="14" r="4"/><circle cx="160" cy="66" r="4"/><circle cx="90" cy="70" r="4"/></g></svg>
+      </article>
+      <article class="card rv" data-tilt>
+        <span class="tag">Reorder</span><h3>Before you run out</h3><p>When and how much stock to buy, so cash isn't stuck on shelves.</p>
+        <div class="viz chips"><span>8 chargers by Fri</span><span>2 A15s next week</span></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="maths">
+  <div class="wrap">
+    <span class="kick rv">Under the hood</span>
+    <h2 class="rv">Five university maths courses, <em>one honest engine.</em></h2>
+    <p class="sub rv">Every number Akonta shows can open its working, step by step. Each engine is tested against answers worked by hand.</p>
+    <div class="maths">
+      <div class="eng rv"><code>finance</code><h3>Instalment plans</h3><p>Schedules, late interest, true cost.</p><small>MATH 363 · annuities</small></div>
+      <div class="eng rv"><code>solvers</code><h3>Exact answers</h3><p>Rates with no formula, to a guaranteed accuracy.</p><small>MATH 353 · bisection</small></div>
+      <div class="eng rv"><code>stock</code><h3>Best price</h3><p>Lowest safe price and reorder levels.</p><small>MATH 355 · optimisation</small></div>
+      <div class="eng rv"><code>forecast</code><h3>Patterns</h3><p>Sales ahead, reliable and risky payers.</p><small>MATH 351 · least squares</small></div>
+      <div class="eng rv"><code>routes</code><h3>Rules and paths</h3><p>Reminder tones, visit loops, check digits.</p><small>MATH 359 · graphs, logic</small></div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <span class="kick rv">How it works</span>
+    <h2 class="rv">Up and running before your first customer arrives.</h2>
+    <div class="steps">
+      <div class="step rv"><h3>Open the link</h3><p>No app store and no sign-up. Add it to your home screen, and it works offline from then on.</p></div>
+      <div class="step rv"><h3>Record a sale</h3><p>Customer, item, price and how they'll pay. About 20 seconds, with the price checked as you type.</p></div>
+      <div class="step rv"><h3>Let it remind you</h3><p>Each morning, see who to chase and send a friendly nudge in one tap.</p></div>
+    </div>
+    <div class="trust">
+      <div class="t rv"><h3>Your data stays yours</h3><p>Records live on your phone. Back them up to a file whenever you like.</p></div>
+      <div class="t rv"><h3>It never touches your money</h3><p>Akonta calculates, records and reminds. Payments stay between you and your customer.</p></div>
+      <div class="t rv"><h3>Free to start</h3><p>The debt book is free. Extras like backup across phones come later.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="start" style="padding-top:40px">
+  <div class="wrap">
+    <div class="final rv">
+      <span class="kick">Beta · from 28 December</span>
+      <h2>Stop guessing who owes you.</h2>
+      <p class="sub">Join the first shops trying Akonta in Accra. It's free, and it works on any smartphone.</p>
+      <div class="ctas" style="justify-content:center"><a class="btn p" href="app/">Open the Akonta app <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer><div class="wrap"><span>© 2026 Akonta · Built in Accra by Robert Adjei Gyamfi</span><span>Estimates, not financial advice</span></div></footer>
+
+<script type="module" src="assets/site/hero.js"></script>
+<script>
+// scroll reveals (off for reduced motion) and pointer-following light + tilt on cards
+(() => {
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const els = document.querySelectorAll(".rv");
+  if (reduced || !("IntersectionObserver" in window)) { els.forEach(e => e.classList.add("in")); }
+  else {
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px" });
+    els.forEach((e, i) => { e.style.transitionDelay = (i % 4) * 60 + "ms"; io.observe(e); });
+  }
+  if (reduced || matchMedia("(hover: none)").matches) return;
+  document.querySelectorAll("[data-tilt]").forEach(card => {
+    card.addEventListener("pointermove", e => {
+      const r = card.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+      card.style.setProperty("--mx", x * 100 + "%"); card.style.setProperty("--my", y * 100 + "%");
+      card.style.transform = `rotateX(${(0.5 - y) * 4}deg) rotateY(${(x - 0.5) * 5}deg) translateZ(0)`;
+    });
+    card.addEventListener("pointerleave", () => { card.style.transform = ""; });
+  });
+})();
+</script>
 </body>
 </html>

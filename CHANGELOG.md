@@ -4,6 +4,10 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Added (22 Dec, late afternoon)
+- **The website** is now the front page (`index.html`), in the dark luxury look. Its hero is one 3D world told as you scroll: a glass ₵, then the phone with customer cards flying out (the late one glows red), then the profit landscape with the best price on its peak. It leans toward the mouse, renders only while on screen, is lighter on phones, keeps still for reduced motion, and shows a flat phone when WebGL is missing.
+- The website's last button opens the app.
+
 ### Added (22 Dec, evening)
 - **The Akonta app** at `/app/`, in the approved A + B look, with day and night modes:
   - Home: total owed with its 8-week trend, late, due this week, "Chase today" cards, and "For you" tiles.

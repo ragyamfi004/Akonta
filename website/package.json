@@ -1,0 +1,12 @@
+{
+  "name": "akonta-website",
+  "private": true,
+  "description": "The Akonta marketing page's 3D hero. Builds website/src into assets/site/hero.js.",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --format=esm --minify --outfile=../assets/site/hero.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  }
+}
