@@ -61,29 +61,44 @@ async function home() {
         <div><a class="btn pri" href="#/sale/new">${ico("plus")} Record a sale</a></div>
         <div><button class="btn ghost" id="sample" style="width:auto;margin-top:6px">Or try it with a sample shop</button></div></div>`;
   }
-  const chase = o.chase.slice(0, 8).map((c) => `<a class="cov" href="#/customer/${esc(c.customer.id)}">
-      <div class="art" style="background:${grad(c.customer.name)}">${esc(initials(c.customer.name))}<em>${c.status === "late" ? c.daysLate + "d late" : nice(c.worst.next.due)}</em></div>
-      <b>${esc(c.customer.name)}</b><span class="num">${ghs(c.status === "late" ? c.lateAmount : c.worst.next.amount - c.worst.next.paid)}</span></a>`).join("");
-  return `<div class="hi"><h1>${hello}</h1><a class="me" href="#/settings" aria-label="Settings">${esc(initials(s.ownerName || s.shopName || "A"))}</a></div>
-    <label class="cmd">${ico("search")}<span class="sr">Search customers</span><input id="q" placeholder="Search or add a sale" autocomplete="off"><kbd>/</kbd></label>
-    <div class="results" id="results"></div>
+  // "Today": who to chase, each with its action right on the row (layout A)
+  const today = o.chase.slice(0, 6).map((c) => {
+    const late = c.status === "late", amt = late ? c.lateAmount : c.worst.next.amount - c.worst.next.paid;
+    const action = late ? `<a class="mini-btn wa" href="#/remind/${esc(c.worst.sale.id)}">${ico("wa")}Remind</a>` : `<button class="mini-btn" data-pay="${esc(c.customer.id)}">Paid</button>`;
+    return `<div class="li"><a class="av" href="#/customer/${esc(c.customer.id)}" style="background:${grad(c.customer.name)}" aria-hidden="true" tabindex="-1">${esc(initials(c.customer.name))}</a>
+      <a class="t" href="#/customer/${esc(c.customer.id)}"><b>${esc(c.customer.name)}</b><span class="pill ${late ? "p-late" : "p-soon"}">${late ? c.daysLate + " days late" : "Due " + nice(c.worst.next.due)} · ${ghs(amt)}</span></a>${action}</div>`;
+  }).join("");
+  const dateLine = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short" });
+  return `<div class="hi"><div><small class="date">${dateLine}</small><h1>${hello}</h1></div><a class="me" href="#/settings" aria-label="Settings">${esc(initials(s.ownerName || s.shopName || "A"))}</a></div>
     <section class="hero" aria-label="Summary">
       <small>People owe you</small>
       <div class="big num"><span>GH₵</span>${money(o.owed)}</div>
-      <small>${o.inWeek > 0 ? "↓ " + ghs(o.inWeek) + " came in this week" : "Nothing collected this week yet"}</small>
+      <div class="hpills">${o.late > 0 ? `<span>${ghs(o.late)} late</span>` : `<span>Nobody late</span>`}<span>${ghs(o.dueWeek)} due this week</span></div>
       ${spark(o.trend)}
-      <div class="glass"><div>Late<b class="num">${money(o.late)}</b></div><div>This week<b class="num">${money(o.dueWeek)}</b></div><div>Owing<b>${o.owing}</b></div></div>
+      <small>${o.inWeek > 0 ? "↓ " + ghs(o.inWeek) + " came in this week" : "Nothing collected this week yet"}</small>
     </section>
-    <div class="h"><h2>Chase today</h2><a href="#/customers">See all</a></div>
-    ${chase ? `<div class="rail">${chase}</div>` : `<div class="empty" style="padding:20px">Nobody is late or due in the next 3 days. 🎉</div>`}
-    <div class="h"><h2>For you</h2><a href="#/insights">More</a></div>
+    <nav class="qa" aria-label="Quick actions">
+      <a href="#/sale/new?fresh"><i class="q1">${ico("plus")}</i>New sale</a>
+      <button id="qaPay"><i class="q2">${ico("cash")}</i>Payment</button>
+      <button id="qaRemind"><i class="q3">${ico("wa")}</i>Remind</button>
+      <button id="qaCheck"><i class="q4">${ico("tag")}</i>Price check</button>
+    </nav>
+    <label class="cmd">${ico("search")}<span class="sr">Search customers</span><input id="q" placeholder="Find a customer" autocomplete="off"><kbd>/</kbd></label>
+    <div class="results" id="results"></div>
+    <div class="h"><h2>Today</h2><a href="#/customers">All customers</a></div>
+    ${today ? `<div class="list today">${today}</div>` : `<div class="empty" style="padding:20px">Nobody is late or due in the next 3 days. 🎉</div>`}
+    <div class="h"><h2>This month</h2><a href="#/insights">More</a></div>
     <div class="tiles">
-      <div class="tile">${ico("cash")}<b class="num">${ghs(o.monthIn)}</b>collected this month</div>
-      <div class="tile y">${ico("tag")}<b class="num">${o.avgMargin == null ? "–" : Math.round(o.avgMargin * 100) + "%"}</b>average mark-up on your sales</div>
+      <div class="tile">${ico("cash")}<b class="num">${ghs(o.monthIn)}</b>collected</div>
+      <div class="tile y">${ico("tag")}<b class="num">${o.avgMargin == null ? "–" : Math.round(o.avgMargin * 100) + "%"}</b>average mark-up</div>
     </div>`;
 }
 function mountHome() {
   $("#sample")?.addEventListener("click", async () => { await loadSample(); toast("Sample shop loaded. Clear it in Settings."); render(); });
+  view.querySelectorAll("[data-pay]").forEach((b) => b.addEventListener("click", () => paySheet(b.dataset.pay)));
+  $("#qaPay")?.addEventListener("click", () => pickCustomer("Payment from…", (c) => paySheet(c.id)));
+  $("#qaRemind")?.addEventListener("click", () => pickCustomer("Remind…", (c, st) => { location.hash = `#/remind/${st.worst.sale.id}`; }));
+  $("#qaCheck")?.addEventListener("click", () => priceCheckSheet());
   const q = $("#q"); if (!q) return;
   q.addEventListener("input", async () => {
     const term = q.value.trim().toLowerCase(), box = $("#results");
@@ -132,29 +147,38 @@ async function customer(id) {
   if (!c) return `<div class="top"><a class="iconbtn" href="#/customers" aria-label="Back">${ico("back")}</a><h1>Not found</h1></div><div class="empty">This customer doesn't exist any more.</div>`;
   const cs = customerState(c, data.sales, data.payments, data.today), w = cs.worst;
   const sales = cs.states.sort((a, b) => b.sale.soldOn.localeCompare(a.sale.soldOn));
-  const heroCls = cs.status === "late" ? "is-late" : cs.status === "paid" ? "is-paid" : "";
   const pct = w ? Math.round((w.paid / w.sale.price) * 100) : 100;
   const record = w ? (w.timesLate === 0 && w.timesOnTime > 0 ? "usually pays on time" : w.timesLate > 0 ? `${w.timesLate} payment${w.timesLate > 1 ? "s" : ""} came late before` : "") : "";
-  return `<div class="top"><a class="iconbtn" href="#/customers" aria-label="Back">${ico("back")}</a><h1>${esc(c.name)}</h1><button class="iconbtn" id="editC" aria-label="Edit customer">${ico("gear")}</button></div>
-    <section class="hero ${heroCls}">
-      ${w ? `<small>${esc(w.sale.item)} · sold ${nice(w.sale.soldOn)}</small>
-      <div class="big num"><span>GH₵</span>${money(cs.balance)}<em>left${cs.open.length === 1 ? " of " + money(w.sale.price) : ""}</em></div>
-      <div class="prog"><i style="width:${pct}%"></i></div>
-      <small>${pct}% paid · ${cs.status === "late" ? cs.daysLate + " days late" : w.next ? "next " + ghs(w.next.amount - w.next.paid) + " on " + nice(w.next.due) : ""}${record ? " · " + record : ""}</small>`
-      : `<small>All paid up</small><div class="big num"><span>GH₵</span>0</div><small>${sales.length} sale${sales.length === 1 ? "" : "s"}, nothing owed</small>`}
-    </section>
-    ${w ? `<div class="two" style="margin-top:12px"><a class="btn wa" href="#/remind/${esc(w.sale.id)}">${ico("wa")} Remind</a><button class="btn" id="pay">Record payment</button></div>` : ""}
-    <a class="btn ghost" style="margin-top:9px" href="#/sale/new?c=${esc(c.id)}">${ico("plus")} New sale for ${esc(c.name.split(" ")[0])}</a>
-    ${sales.map((st) => `<div class="h"><h2>${esc(st.sale.item)}</h2><span class="num" style="font-size:12.5px;color:var(--mut)">${ghs(st.sale.price)} · ${nice(st.sale.soldOn)}</span></div>
-      <div class="list tl">${st.rows.map((r) => {
-        const done = r.paid >= r.amount - 0.004, late = !done && r.due < data.today;
-        const sub = done ? (r.paidOn > r.due ? `${nice(r.paidOn)} · ${daysBetween(r.due, r.paidOn)} days late` : `paid ${nice(r.paidOn)}`) : late ? `due ${nice(r.due)} · ${daysBetween(r.due, data.today)} days late` : r.paid > 0 ? `due ${nice(r.due)} · ${ghs(r.paid)} paid so far` : `due ${nice(r.due)}`;
-        return `<div class="li"><span class="d" style="background:${done ? "var(--green)" : late ? "var(--red)" : "var(--line)"}"></span><span class="t"><b>${r.kind === "deposit" ? "Deposit" : "Payment " + r.n}</b><small class="${late ? "late" : ""}">${sub}</small></span><span class="a num">${money(r.amount, 2)}</span></div>`;
-      }).join("") || `<div class="li"><span class="t"><b>Paid in full</b></span></div>`}</div>`).join("")}`;
+  const cover = cs.status === "late" ? "linear-gradient(160deg,#ef6a5f,#7a1d16)" : cs.status === "paid" ? "linear-gradient(160deg,#3fae7a,#0b4f34)" : grad(c.name);
+  const sub = [c.area, cs.open.length ? cs.open.length + " open sale" + (cs.open.length > 1 ? "s" : "") : "nothing owed", record].filter(Boolean).join(" · ");
+  const timeline = (st) => `<div class="list tl">${st.rows.map((r) => {
+      const done = r.paid >= r.amount - 0.004, late = !done && r.due < data.today;
+      const sub = done ? (r.paidOn > r.due ? `${nice(r.paidOn)} · ${daysBetween(r.due, r.paidOn)} days late` : `paid ${nice(r.paidOn)}`) : late ? `due ${nice(r.due)} · ${daysBetween(r.due, data.today)} days late` : r.paid > 0 ? `due ${nice(r.due)} · ${ghs(r.paid)} paid so far` : `due ${nice(r.due)}`;
+      return `<div class="li"><span class="mk ${done ? "ok" : late ? "bad" : ""}">${done ? "✓" : late ? "!" : r.kind === "deposit" ? "D" : r.n}</span><span class="t"><b>${r.kind === "deposit" ? "Deposit" : "Payment " + r.n}</b><small class="${late ? "late" : ""}">${sub}</small></span><span class="a num">${money(r.amount, 2)}</span></div>`;
+    }).join("") || `<div class="li"><span class="t"><b>Paid in full</b></span></div>`}</div>`;
+  const open = sales.filter((st) => st.balance > 0.004);
+  // layout B: an album-style colour cover, tabs, and Remind / Pay always at the bottom
+  return `<header class="cover" style="background:${cover}">
+      <div class="cover-top"><a class="iconbtn glassbtn" href="#/customers" aria-label="Back">${ico("back")}</a><button class="iconbtn glassbtn" id="editC" aria-label="Edit customer">${ico("gear")}</button></div>
+      <h1>${esc(c.name)}</h1><small>${esc(sub)}</small>
+      <div class="cover-amt num">${w ? `GH₵${money(cs.balance)}<em>left${cs.status === "late" ? " · " + cs.daysLate + " days late" : w.next ? " · next " + nice(w.next.due) : ""}</em>` : `GH₵0<em>all paid up</em>`}</div>
+      ${w ? `<div class="prog"><i style="width:${pct}%"></i></div>` : ""}
+    </header>
+    <div class="seg tabs2" role="tablist"><button role="tab" data-tab="pay" aria-selected="true">Payments</button><button role="tab" data-tab="sales" aria-selected="false">Sales (${sales.length})</button></div>
+    <div data-panel="pay">${open.length ? open.map((st) => `<div class="h"><h2>${esc(st.sale.item)}</h2><span class="num" style="font-size:12.5px;color:var(--mut)">${ghs(st.balance)} left of ${ghs(st.sale.price)}</span></div>${timeline(st)}`).join("") : `<div class="empty" style="margin-top:14px">Nothing owed. Every sale is paid up.</div>`}</div>
+    <div data-panel="sales" hidden>
+      <div class="list" style="margin-top:14px">${sales.map((st) => `<div class="li"><span class="mk ${st.balance > 0.004 ? "" : "ok"}">${st.balance > 0.004 ? "₵" : "✓"}</span><span class="t"><b>${esc(st.sale.item)}</b><small>sold ${nice(st.sale.soldOn)} · ${st.balance > 0.004 ? ghs(st.balance) + " left" : "paid up"}</small></span><span class="a num">${ghs(st.sale.price)}</span></div>`).join("")}</div>
+      <a class="btn ghost" style="margin-top:10px" href="#/sale/new?c=${esc(c.id)}">${ico("plus")} New sale for ${esc(c.name.split(" ")[0])}</a>
+    </div>
+    ${w ? `<div class="dock"><a class="btn wa" href="#/remind/${esc(w.sale.id)}">${ico("wa")} Remind</a><button class="btn pri" id="pay">Record payment</button></div>` : `<div class="dock"><a class="btn pri" href="#/sale/new?c=${esc(c.id)}">${ico("plus")} New sale</a></div>`}`;
 }
 function mountCustomer(id) {
   $("#editC")?.addEventListener("click", async () => customerSheet(await db.get("customers", id)));
   $("#pay")?.addEventListener("click", () => paySheet(id));
+  view.querySelectorAll("[data-tab]").forEach((t) => t.addEventListener("click", () => {
+    view.querySelectorAll("[data-tab]").forEach((x) => x.setAttribute("aria-selected", x === t));
+    view.querySelectorAll("[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== t.dataset.tab));
+  }));
 }
 
 async function paySheet(customerId) {
@@ -183,6 +207,43 @@ async function paySheet(customerId) {
   });
 }
 
+// pick a customer who owes something, latest-trouble first, then run what was asked
+async function pickCustomer(title, then) {
+  const data = await load();
+  const cs = data.customers.map((c) => customerState(c, data.sales, data.payments, data.today)).filter((c) => c.open.length)
+    .sort((a, b) => ({ late: 0, due: 1, ok: 2 }[a.status] - { late: 0, due: 1, ok: 2 }[b.status]) || b.daysLate - a.daysLate);
+  openSheet(`<h2 id="sheetTitle">${esc(title)}</h2>${cs.length ? `<div class="list">${cs.map((c, i) => `<button class="li" data-i="${i}"><span class="av" style="background:${grad(c.customer.name)}">${esc(initials(c.customer.name))}</span>
+    <span class="t"><b>${esc(c.customer.name)}</b><small>${statusWord(c)}</small></span><span class="a num">${ghs(c.balance)}</span></button>`).join("")}</div>` : `<div class="empty">Nobody owes you anything right now.</div>`}`,
+    (el) => el.querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => { const c = cs[+b.dataset.i]; sheet.close(); then(c.customer, c); })));
+}
+
+// quick price check without recording a sale
+async function priceCheckSheet() {
+  const st = await db.settings();
+  openSheet(`<h2 id="sheetTitle">Price check</h2>
+    <form id="qc" class="stack" novalidate>
+      <div class="two"><label class="field"><span>You paid (cost)</span><input name="cost" inputmode="decimal" placeholder="1450"></label>
+      <label class="field"><span>Selling for</span><input name="price" inputmode="decimal" placeholder="1600"></label></div>
+      <div class="two"><label class="field"><span>Paid now</span><input name="deposit" inputmode="decimal" placeholder="0"></label>
+      <label class="field"><span>Monthly payments</span><select name="count">${[0, 1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => `<option value="${n}" ${n === 4 ? "selected" : ""}>${n === 0 ? "None, full now" : n}</option>`).join("")}</select></label></div>
+      <div id="qcOut" aria-live="polite"></div>
+    </form>`, (el) => {
+    const f = $("#qc", el), out = $("#qcOut", el);
+    f.addEventListener("input", () => {
+      const cost = num(f.cost.value), price = num(f.price.value), count = +f.count.value, deposit = count ? Math.min(num(f.deposit.value) || 0, price) : price;
+      if (!(cost > 0 && price > 0)) { out.innerHTML = ""; return; }
+      try {
+        const pc = profitCheck({ cost, price, deposit, count, yearlyRate: st.yearlyRate });
+        const safe = lowestSafePrice({ cost, targetMargin: st.targetMargin, deposit, count, yearlyRate: st.yearlyRate });
+        const m = pc.stats["Margin (%)"], target = st.targetMargin * 100;
+        out.innerHTML = `<div class="check ${pc.answer < 0 ? "" : m < target ? "thin" : "good"}"><b>${pc.answer < 0 ? "You'd lose " + ghs(-pc.answer) : "You'd make " + ghs(pc.answer) + " (" + m.toFixed(0) + "%)"}</b>
+          ${m < target ? `To make your ${target.toFixed(0)}%, sell for <u>${ghs(safe.answer)}</u>.` : `That clears your ${target.toFixed(0)}% target.`}</div>`;
+      } catch { out.innerHTML = ""; }
+    });
+    f.addEventListener("change", () => f.dispatchEvent(new Event("input")));
+  });
+}
+
 // ---------- new sale ----------
 let draft = null;
 async function newSale(params) {
@@ -192,20 +253,31 @@ async function newSale(params) {
     draft = { customerId: pre?.id || "", customerName: pre?.name || params.get("name") || "", item: "", cost: "", price: "", how: "plan", deposit: "", count: 4, laterDue: addDays(data.today, 14), firstDue: addDays(data.today, 30) };
   }
   const opts = data.customers.slice().sort((a, b) => a.name.localeCompare(b.name)).map((c) => `<option value="${esc(c.name)}"></option>`).join("");
-  return `<div class="top"><a class="iconbtn" href="#/" aria-label="Close" id="close">${ico("x")}</a><h1>New sale</h1></div>
+  // layout A: three short steps. 1 who and what, 2 the price (with the price check), 3 how they pay
+  return `<div class="top"><a class="iconbtn" href="#/" aria-label="Close" id="close">${ico("x")}</a><h1>New sale</h1><span class="stepno" id="stepNo">1 / 3</span></div>
+    <div class="stepbar" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
     <form id="sf" novalidate>
-      <div class="two"><label class="field"><span>Customer</span><input name="customerName" list="clist" value="${esc(draft.customerName)}" autocomplete="off" required></label>
-      <label class="field"><span>Item</span><input name="item" value="${esc(draft.item)}" placeholder="Samsung A15" required></label></div>
-      <datalist id="clist">${opts}</datalist>
-      <div class="two" style="margin-top:9px"><label class="field"><span>You paid (cost)</span><input name="cost" inputmode="decimal" value="${esc(draft.cost)}" placeholder="0"></label>
-      <label class="field"><span>Selling for</span><input name="price" inputmode="decimal" value="${esc(draft.price)}" placeholder="0" required></label></div>
-      <div id="check" aria-live="polite"></div>
-      <span class="label">How will they pay?</span>
-      <div class="seg" role="group" aria-label="How will they pay">${[["full", "Full now"], ["plan", "Instalments"], ["later", "Later"]].map(([k, v]) => `<button type="button" data-how="${k}" aria-pressed="${draft.how === k}">${v}</button>`).join("")}</div>
-      <div id="howBox" style="margin-top:9px"></div>
-      <div id="plan" aria-live="polite"></div>
+      <div class="stp" data-step="1">
+        <h2 class="ask">Who is buying, and what?</h2>
+        <label class="field"><span>Customer</span><input name="customerName" list="clist" value="${esc(draft.customerName)}" autocomplete="off" required placeholder="Kwame Mensah"></label>
+        <label class="field" style="margin-top:9px"><span>Item</span><input name="item" value="${esc(draft.item)}" placeholder="Samsung A15" required></label>
+        <datalist id="clist">${opts}</datalist>
+      </div>
+      <div class="stp" data-step="2" hidden>
+        <small class="ctx" id="ctx2"></small><h2 class="ask">Set your price</h2>
+        <div class="two"><label class="field"><span>You paid (cost)</span><input name="cost" inputmode="decimal" value="${esc(draft.cost)}" placeholder="0"></label>
+        <label class="field"><span>Selling for</span><input name="price" inputmode="decimal" value="${esc(draft.price)}" placeholder="0" required></label></div>
+        <div id="check" aria-live="polite"></div>
+        <p class="hint">Add what you paid and Akonta checks your profit, counting the wait if they pay over time.</p>
+      </div>
+      <div class="stp" data-step="3" hidden>
+        <small class="ctx" id="ctx3"></small><h2 class="ask">How will they pay?</h2>
+        <div class="seg" role="group" aria-label="How will they pay">${[["full", "Full now"], ["plan", "Instalments"], ["later", "Later"]].map(([k, v]) => `<button type="button" data-how="${k}" aria-pressed="${draft.how === k}">${v}</button>`).join("")}</div>
+        <div id="howBox" style="margin-top:9px"></div>
+        <div id="plan" aria-live="polite"></div>
+      </div>
       <p class="err" id="serr"></p>
-      <button class="btn pri" type="submit" style="margin-top:6px">Save sale</button>
+      <div class="two stepnav"><button type="button" class="btn" id="back" hidden>Back</button><button type="button" class="btn pri" id="next">Next: the price</button><button class="btn pri" type="submit" id="save" hidden>Save sale</button></div>
     </form>`;
 }
 const num = (v) => { const n = parseFloat(String(v ?? "").replace(/,/g, "")); return Number.isFinite(n) ? n : NaN; };
@@ -249,6 +321,31 @@ function mountNewSale(settings) {
     }
     if (pb.dataset.html !== ph) { pb.innerHTML = ph; pb.dataset.html = ph; }
   };
+  let step = 1;
+  const STEP_OF = { customerName: 1, item: 1, cost: 2, price: 2, deposit: 3, count: 3, firstDue: 3, laterDue: 3 };
+  const go = (n) => {
+    step = n;
+    form.querySelectorAll(".stp").forEach((el) => (el.hidden = +el.dataset.step !== n));
+    view.querySelectorAll(".stepbar i").forEach((el, i) => el.classList.toggle("on", i < n));
+    $("#stepNo").textContent = n + " / 3";
+    $("#back").hidden = n === 1; $("#next").hidden = n === 3; $("#save").hidden = n !== 3;
+    $("#next").textContent = n === 1 ? "Next: the price" : "Next: how they pay";
+    const what = `${esc(draft.item || "Item")} for ${esc(draft.customerName || "customer")}`;
+    $("#ctx2").innerHTML = what; $("#ctx3").innerHTML = what + (num(draft.price) > 0 ? " · " + ghs(num(draft.price)) : "");
+    $("#serr").textContent = "";
+    form.querySelector(`.stp[data-step="${n}"] input`)?.focus({ preventScroll: true });
+  };
+  $("#next").addEventListener("click", () => {
+    sync();
+    const err = (n, msg) => { form[n]?.closest(".field")?.classList.add("bad"); $("#serr").textContent = msg; form[n]?.focus(); };
+    form.querySelectorAll(".field").forEach((f) => f.classList.remove("bad"));
+    if (step === 1 && !draft.customerName.trim()) return err("customerName", "Who is buying?");
+    if (step === 1 && !draft.item.trim()) return err("item", "What are they buying?");
+    if (step === 2 && !(num(draft.price) > 0)) return err("price", "Enter the selling price.");
+    go(step + 1);
+  });
+  $("#back").addEventListener("click", () => { sync(); go(step - 1); });
+  form.addEventListener("keydown", (e) => { if (e.key === "Enter" && step < 3 && e.target.tagName === "INPUT") { e.preventDefault(); $("#next").click(); } });
   howBox(); update();
   form.addEventListener("input", update);
   form.addEventListener("change", update);
@@ -263,7 +360,7 @@ function mountNewSale(settings) {
     const err = $("#serr"), name = draft.customerName.trim(), item = draft.item.trim();
     const price = roundMoney(num(draft.price)), cost = num(draft.cost);
     form.querySelectorAll(".field").forEach((f) => f.classList.remove("bad"));
-    const bad = (n, msg) => { form[n]?.closest(".field")?.classList.add("bad"); err.textContent = msg; form[n]?.focus(); };
+    const bad = (n, msg) => { if (STEP_OF[n] && STEP_OF[n] !== step) go(STEP_OF[n]); form[n]?.closest(".field")?.classList.add("bad"); err.textContent = msg; form[n]?.focus(); };
     if (!name) return bad("customerName", "Who is buying?");
     if (!item) return bad("item", "What are they buying?");
     if (!(price > 0)) return bad("price", "Enter the selling price.");

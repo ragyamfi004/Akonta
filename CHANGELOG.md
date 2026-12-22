@@ -4,6 +4,12 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Changed (22 Dec, layout mix A + B)
+- Home leads with today: money owed with late and due-this-week pills, four quick actions (New sale, Payment, Remind, Price check), then a "Today" list with Remind or Paid right on each row.
+- Customer page has an album-style colour cover, Payments and Sales tabs, and Remind and Record payment always at the bottom.
+- New sale is three short steps: who and what, the price (with the price check shown big), and how they pay.
+- New quick price check that works without recording a sale.
+
 ### Added (22 Dec, late afternoon)
 - **The website** is now the front page (`index.html`), in the dark luxury look. Its hero is one 3D world told as you scroll: a glass ₵, then the phone with customer cards flying out (the late one glows red), then the profit landscape with the best price on its peak. It leans toward the mouse, renders only while on screen, is lighter on phones, keeps still for reduced motion, and shows a flat phone when WebGL is missing.
 - The website's last button opens the app.

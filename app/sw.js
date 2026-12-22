@@ -1,6 +1,6 @@
 // Offline: keep the app's own files on the phone, and fonts once they've loaded.
 // Bump VERSION whenever an app file changes, so phones pick up the new one.
-const VERSION = "akonta-v1";
+const VERSION = "akonta-v2";
 const FILES = ["./", "index.html", "app.css", "icon.svg", "manifest.webmanifest",
   "js/main.js", "js/db.js", "js/ledger.js", "js/maths.js", "js/rules.js"];
 
