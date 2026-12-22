@@ -77,7 +77,7 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", be
   // landscape: coloured surface + faint wire grid on top
   const segX = small || lowEnd ? 70 : 110, segZ = Math.round(segX * 0.66);
   const geo = new THREE.PlaneGeometry(22, 14, segX, segZ); geo.rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position, cols = [], lo = new THREE.Color(0x0d0a05), mid = new THREE.Color(0x15402f), hi = new THREE.Color(0x6e5830);
+  const pos = geo.attributes.position, cols = [], lo = new THREE.Color(0x0d0a05), mid = new THREE.Color(0x10241a), hi = new THREE.Color(0x2e2616);
   for (let i = 0; i < pos.count; i++) {
     const y = hill(pos.getX(i), pos.getZ(i)); pos.setY(i, y + FLOOR);
     const t = Math.max(0, Math.min(1, y / 2.1));
@@ -87,7 +87,7 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", be
   world.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05, envMapIntensity: 0.3 })));
   const wg = new THREE.PlaneGeometry(22, 14, 66, 42); wg.rotateX(-Math.PI / 2);
   const wp = wg.attributes.position; for (let i = 0; i < wp.count; i++) wp.setY(i, hill(wp.getX(i), wp.getZ(i)) + FLOOR + 0.02);
-  const wire = new THREE.LineSegments(new THREE.WireframeGeometry(wg), new THREE.LineBasicMaterial({ color: 0xc9a24a, transparent: true, opacity: 0.07 }));
+  const wire = new THREE.LineSegments(new THREE.WireframeGeometry(wg), new THREE.LineBasicMaterial({ color: 0xc9a24a, transparent: true, opacity: 0.12 }));
   world.add(wire); wg.dispose();
   // the best-price light on the peak
   const peak = V(0, hill(0, -1) + FLOOR + 0.2, -1);
