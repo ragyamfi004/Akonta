@@ -1,6 +1,6 @@
 # Design system
 
-> Status: **direction chosen, details in approval.** Robert picked a mix of two directions on 22 December 2026. Exact colours and components are fixed only after he approves the redrawn screens.
+> Status: **approved 22 December 2026** for the app. The public website has its own dark look (black, violet, 3D), still in approval. Tokens live at the top of `app/app.css`.
 
 ## Direction: Midnight + Gold hour
 

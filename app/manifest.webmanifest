@@ -1,0 +1,11 @@
+{
+  "name": "Akonta",
+  "short_name": "Akonta",
+  "description": "The debt book that checks your prices.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#faf6ee",
+  "theme_color": "#0b6b45",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

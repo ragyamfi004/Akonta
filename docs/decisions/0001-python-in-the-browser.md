@@ -19,6 +19,7 @@ Run the Python inside the visitor's browser with [Pyodide](https://pyodide.org),
 - Only pure-Python code and packages Pyodide supports (such as NumPy) can be used.
 - Akonta must work offline, so a service worker caches Pyodide and the `akonta` files after the first visit (see [decision 5](0005-offline-first.md)).
 - Pyodide is a large first download on slow data. If testing with shop owners shows that is too slow, the hot paths (the debt book itself) stay in plain JavaScript and only the heavier maths loads Pyodide on demand.
+- Update, 22 Dec: the price check and plan maths run on every keystroke, so they also exist as a JavaScript copy in `app/js/`. A parity test runs both on the same inputs, so the Python stays the source of truth.
 - If we ever need saved data or accounts, we add a small server then, without rewriting the maths.
 
 ## Options considered

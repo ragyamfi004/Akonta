@@ -26,14 +26,25 @@ flowchart TB
 
 | Layer | Files | Job | Knows nothing about |
 | --- | --- | --- | --- |
-| Screens | `index.html` and screen files | Structure and words | The maths, storage details |
-| Styles | `assets/css/` | The look, from the [design system](DESIGN_SYSTEM.md) | Behaviour |
-| Screen logic | `assets/js/ui.js` and screen scripts | Reads input, shows results, answer first | Formulas |
-| Storage | `assets/js/store.js` (planned) | Saves and reads records in IndexedDB; export and import a backup file | The maths |
-| Engine bridge | `assets/js/engine.js` | Loads Pyodide once, loads `akonta`, calls a function | Which screen is asking |
-| Maths engines | `py/akonta/**` | Pure Python functions that return a `Result` | HTML, the browser, storage |
+| Screens | `app/index.html`, `app/js/main.js` | One function per screen and a small hash router | Formulas, storage details |
+| Styles | `app/app.css` | The look, from the [design system](DESIGN_SYSTEM.md) | Behaviour |
+| Ledger | `app/js/ledger.js` | Balances, lateness, who to chase, home figures, worked out from the records | Screens |
+| Storage | `app/js/db.js` | IndexedDB on the phone; backup file export and import | The maths |
+| Phone maths | `app/js/maths.js`, `app/js/rules.js` | Fast copies of the Python functions the screens need as you type | Screens |
+| Maths engines | `py/akonta/**` | The tested source of truth: pure Python functions that return a `Result` | HTML, the browser, storage |
+| Offline | `app/sw.js`, `app/manifest.webmanifest` | Caches the app so it opens with no data; makes it installable | Everything else |
 
-The most important rule: **the maths never imports anything web-related or storage-related.** That is what lets the same Python run on the phone and under `pytest`.
+The most important rule: **the maths never imports anything web-related or storage-related.**
+
+### Python and the phone
+
+The price check runs on every keystroke, on cheap phones, offline. Waiting for Pyodide there would break the "sale in 20 seconds" target, so the functions the screens need live twice:
+
+- `py/akonta/` is the **source of truth**, tested against hand-worked answers.
+- `app/js/maths.js` and `app/js/rules.js` are line-by-line copies for the phone.
+- `tests/test_parity.py` and `tests/test_routes_reminders.py` run the JavaScript and the Python on the same inputs and fail if any answer, figure or working step differs.
+
+Heavier insight maths (forecasts, routes) can still load the Python through `assets/js/engine.js` when it arrives.
 
 ## The data model (version 1)
 

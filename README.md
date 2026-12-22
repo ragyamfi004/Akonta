@@ -4,7 +4,7 @@
 
 *Akonta* comes from the Twi *akontaabu*, counting.
 
-> Status: in design. The screens are being agreed before any app code is written. See the [roadmap](docs/ROADMAP.md).
+> Status: first working version. Try it at `https://ragyamfi004.github.io/akonta/app/` once GitHub Pages is on. See the [roadmap](docs/ROADMAP.md).
 
 ## Who it's for
 
@@ -42,14 +42,17 @@ source .venv/bin/activate
 pip install -r requirements-dev.txt
 pytest                      # run the maths tests
 
-python3 -m http.server 8000 # then visit http://localhost:8000
+python3 -m http.server 8000 # then visit http://localhost:8000/app/
 ```
 
 ## Repository layout
 
 ```text
 akonta/
-├── index.html              holding page until the app screens are approved
+├── index.html              holding page until the website is approved
+├── app/                    the Akonta app (offline web app)
+│   ├── index.html  app.css  sw.js  manifest.webmanifest
+│   └── js/                 main (screens), ledger, db (storage), maths and rules (phone copies of the Python)
 ├── assets/js/
 │   ├── engine.js           loads Pyodide once and calls the Python maths
 │   └── ui.js               draws a Result: answer first, working on tap
