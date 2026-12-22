@@ -16,10 +16,10 @@ export function beatPos(p) {
   if (p < 2 * hold + 2 * seg) return 1 + smooth((p - 2 * hold - seg) / seg);
   return 2;
 }
-// pick a value from three keyframes by beat position b
-const pick = (b, a0, a1, a2) => (b <= 1 ? [a0, a1, b] : [a1, a2, b - 1]);
-const num = (b, a, c, d) => { const [x, y, t] = pick(b, a, c, d); return x + (y - x) * t; };
-const vec = (b, a, c, d, out) => { const [x, y, t] = pick(b, a, c, d); return out.copy(x).lerp(y, t); };
+// pick the two keyframes around beat position b (one keyframe per beat) and how far between them we are
+const pick = (b, k) => { const i = Math.max(0, Math.min(k.length - 2, Math.floor(b))); return [k[i], k[i + 1], Math.max(0, Math.min(1, b - i))]; };
+const num = (b, k) => { const [x, y, t] = pick(b, k); return x + (y - x) * t; };
+const vec = (b, k, out) => { const [x, y, t] = pick(b, k); return out.copy(x).lerp(y, t); };
 
 // the profit landscape: a hill whose top is the best price
 const hill = (x, z) => 2.0 * Math.exp(-(x * x / 6 + (z + 1) ** 2 / 4)) + 0.6 * Math.exp(-((x + 4) ** 2 + (z - 2) ** 2) / 3) + 0.08 * Math.sin(x * 1.7) * Math.cos(z * 1.3);
@@ -39,7 +39,7 @@ function cardTexture([name, amount, status, col], font) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
-export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", progress, onFrame, onFail } = {}) {
+export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", beat, onFrame, onFail } = {}) {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" }); }
   catch (e) { onFail && onFail(e); return () => {}; }
@@ -134,15 +134,19 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", pr
   const coinGroup = new THREE.Group(); world.add(coinGroup);
   const coins = coinSpots.map(([x, y, z], i) => { const m = new THREE.Mesh(coinGeo, [edge, face, face]); m.userData = { x, y, z, ph: i * 1.3 }; coinGroup.add(m); return m; });
 
-  // poses per beat [glass cedi, all together, landscape]
+  // poses per beat. Hero: 0 glass cedi, 1 all together, 2 landscape.
+  // Then down the page: 3 "Why" (phone alone), 4 features (phone + cards), 5 the maths (low orbit over the landscape), 6 the last call (the cedi again).
   const P = {
-    cam: [V(0.4, 0.8, 5.2), V(0.3, 1.6, 13.5), V(0, 4.2, 9.5)],
-    look: [V(0.6, 0.6, -2.6), V(0.3, -0.2, -1), V(0, -2.4, -1)],
-    cedi: [V(0.6, 0.6, -2.6), V(3.0, 0.9, -1.6), V(3.4, 7.5, -2.6)], cediS: [0.86, 0.62, 0.5], cediRy: [-0.45, -0.6, -0.9],
-    phone: [V(-2.3, -7.5, 0.6), V(-2.3, 0.35, 0.6), V(-3.2, 7.5, 0.2)], phoneRy: [0.9, 0.28, 0.1],
-    cards: [V(-1.3, -6, 0.2), V(-1.3, 0.25, 0.2), V(-1.3, 7, -0.5)], cardsS: [0.3, 0.78, 0.6],
-    coins: [V(0, -9, 0), V(0, 0, 0), V(0, 0, 0)],
-    bars: [1, 0.35, 0.3], fogNear: [14, 14, 30],
+    cam: [V(0.4, 0.8, 5.2), V(0.3, 1.6, 13.5), V(0, 4.2, 9.5), V(-1, 2.5, 12), V(0.3, 1.2, 12.5), V(7, 0.6, 7.5), V(0, 0.6, 7.5)],
+    look: [V(0.6, 0.6, -2.6), V(0.3, -0.2, -1), V(0, -2.4, -1), V(1.5, -0.5, -1), V(0.5, 0, -1), V(0, -2.6, -1), V(0, 0.6, -2.6)],
+    cedi: [V(0.6, 0.6, -2.6), V(3.0, 0.9, -1.6), V(3.4, 7.5, -2.6), V(3.4, 7.5, -2.6), V(3.6, 1.6, -4), V(-1.5, 2.4, -6), V(0.4, 0.6, -2.6)],
+    cediS: [0.86, 0.62, 0.5, 0.5, 0.5, 0.6, 0.8], cediRy: [-0.45, -0.6, -0.9, -0.9, -0.6, 0.4, -0.3],
+    phone: [V(-2.3, -7.5, 0.6), V(-2.3, 0.35, 0.6), V(-3.2, 7.5, 0.2), V(3.0, 0.1, 0.3), V(0.9, 0.6, 0.4), V(-3.2, 8, 0.2), V(-3.5, -8, 0.2)],
+    phoneRy: [0.9, 0.28, 0.1, -0.45, 0.2, 0.1, 0.1],
+    cards: [V(-1.3, -6, 0.2), V(-1.3, 0.25, 0.2), V(-1.3, 7, -0.5), V(-1.3, 7, -0.5), V(1.6, 0.45, 0.0), V(-1.3, 8, -0.5), V(-1.3, -8, -0.5)],
+    cardsS: [0.3, 0.78, 0.6, 0.6, 0.62, 0.6, 0.6], cardsOn: [0, 1, 0, 0, 1, 0, 0],
+    coins: [V(0, -9, 0), V(0, 0, 0), V(0, 0, 0), V(0, 0, 0), V(0, 0, 0), V(0, 0, 0), V(0, 0, 0)],
+    bars: [1, 0.35, 0.3, 0.3, 0.35, 0.2, 1], fogNear: [14, 14, 30, 20, 14, 30, 14],
   };
   const tmp = V(0, 0, 0), look = V(0, 0, 0);
 
@@ -165,23 +169,23 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", pr
   function frame(dt) {
     t += dt;
     cur.x += (target.x - cur.x) * (reduced ? 1 : 0.06); cur.y += (target.y - cur.y) * (reduced ? 1 : 0.06);
-    const b = beatPos(progress());
+    const b = beat();
     const zoom = portrait ? 1.55 : 1, sx = portrait ? 0.5 : 1, sk = portrait ? 0.72 : 1; // phones: pull things toward the middle and shrink them
 
-    vec(b, ...P.cam, camera.position); camera.position.z *= zoom; camera.position.y *= portrait ? 1.1 : 1;
-    vec(b, ...P.look, look); camera.lookAt(look);
+    vec(b, P.cam, camera.position); camera.position.z *= zoom; camera.position.y *= portrait ? 1.1 : 1;
+    vec(b, P.look, look); camera.lookAt(look);
     world.rotation.y = cur.x * 0.12; world.rotation.x = cur.y * 0.05;
 
-    vec(b, ...P.cedi, cedi.position); cedi.position.x *= sx; cedi.position.y += Math.sin(t * 0.7) * 0.08;
+    vec(b, P.cedi, cedi.position); cedi.position.x *= sx; cedi.position.y += Math.sin(t * 0.7) * 0.08;
     const first = Math.max(0, 1 - b); // phones: the opening cedi sits smaller and lower, under the buttons
-    cedi.scale.setScalar(num(b, ...P.cediS) * sk * (portrait ? 1 - 0.3 * first : 1)); if (portrait) cedi.position.y -= first * 0.9;
-    cedi.rotation.set(0.1 + cur.y * 0.25, num(b, ...P.cediRy) + Math.sin(t * 0.3) * 0.15 + cur.x * 0.5, 0);
+    cedi.scale.setScalar(num(b, P.cediS) * sk * (portrait ? 1 - 0.3 * first : 1)); if (portrait) cedi.position.y -= first * 0.9;
+    cedi.rotation.set(0.1 + cur.y * 0.25, num(b, P.cediRy) + Math.sin(t * 0.3) * 0.15 + cur.x * 0.5, 0);
 
-    vec(b, ...P.phone, phone.position); phone.position.x *= sx; phone.position.y += Math.sin(t * 0.8) * 0.05;
-    phone.rotation.set(0.04 + cur.y * 0.12, num(b, ...P.phoneRy) + cur.x * 0.3, 0); phone.scale.setScalar(0.82 * sk);
+    vec(b, P.phone, phone.position); phone.position.x *= sx; phone.position.y += Math.sin(t * 0.8) * 0.05;
+    phone.rotation.set(0.04 + cur.y * 0.12, num(b, P.phoneRy) + cur.x * 0.3, 0); phone.scale.setScalar(0.82 * sk);
 
-    vec(b, ...P.cards, cards.position); cards.position.x *= sx; cards.scale.setScalar(num(b, ...P.cardsS) * sk);
-    const cardsOn = Math.max(0, 1 - Math.abs(b - 1) * 1.4); // only fully there in the middle
+    vec(b, P.cards, cards.position); cards.position.x *= sx; cards.scale.setScalar(num(b, P.cardsS) * sk);
+    const cardsOn = Math.max(0, num(b, P.cardsOn) * 1.4 - 0.4); // only fully there on their beats
     pathMats[0].opacity = cardsOn; pathMats[1].opacity = 0.18 * cardsOn;
     cardMeshes.forEach((m, i) => {
       const u = m.userData, flow = u.u + Math.sin(t * 0.4 + i) * 0.012;
@@ -191,12 +195,12 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", pr
     lateGlow.position.copy(cardMeshes[0].position).add(V(0, 0, -0.05)); lateGlow.rotation.y = cardMeshes[0].rotation.y;
     lateGlow.material.opacity = cardsOn * (0.45 + 0.3 * Math.sin(t * 3.2));
 
-    const barO = num(b, ...P.bars); barMats.forEach((m) => (m.opacity = barO));
-    scene.fog.near = num(b, ...P.fogNear);
+    const barO = num(b, P.bars); barMats.forEach((m) => (m.opacity = barO));
+    scene.fog.near = num(b, P.fogNear);
     const pulse = 1 + Math.sin(t * 2.4) * 0.12; halo.scale.setScalar(pulse); haloMat.opacity = 0.18 + 0.1 * Math.sin(t * 2.4);
-    peakLight.intensity = 20 + 10 * Math.max(0, b - 1);
+    peakLight.intensity = 20 + 10 * Math.max(0, 1 - Math.abs(b - 2));
 
-    vec(b, ...P.coins, coinGroup.position);
+    vec(b, P.coins, coinGroup.position);
     for (const c of coins) {
       const u = c.userData;
       c.position.set(u.x + Math.sin(t * 0.3 + u.ph) * 0.15, u.y + Math.sin(t * 0.6 + u.ph) * 0.25, u.z);

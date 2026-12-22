@@ -50,6 +50,10 @@ a{color:inherit}
 .hero{position:relative;height:330svh;isolation:isolate}
 .pin{position:sticky;top:0;height:100svh;overflow:clip}
 .pin::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(40% 50% at 68% 45%,rgba(124,92,255,.22),transparent 70%),radial-gradient(30% 30% at 15% 20%,rgba(196,181,253,.07),transparent 70%)}
+/* the 3D lives behind the whole page; --dim darkens it under the sections so the words stay readable */
+.bg3d{position:fixed;inset:0;z-index:0;--dim:0}
+.bg3d::after{content:"";position:absolute;inset:0;background:#07060b;opacity:var(--dim);pointer-events:none}
+main,footer{position:relative;z-index:1}
 #hero3d{position:absolute;inset:0;width:100%;height:100%;display:block}
 .pin::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(7,6,11,.82) 0%,rgba(7,6,11,.55) 30%,transparent 52%)}
 .copywrap{z-index:1}.pricetag,.scrollhint{z-index:1}
@@ -155,7 +159,7 @@ h2 em{font-style:normal;color:var(--mut)}
 .t p{margin:0;color:var(--ink2);font-size:15px}
 
 /* final cta */
-.final{position:relative;margin:40px auto 0;padding:80px 32px;border-radius:32px;text-align:center;overflow:hidden;background:radial-gradient(60% 80% at 50% 0%,rgba(124,92,255,.35),transparent 70%),var(--s1);border:1px solid var(--line)}
+.final{position:relative;margin:40px auto 0;padding:80px 32px;border-radius:32px;text-align:center;overflow:hidden;background:radial-gradient(60% 80% at 50% 0%,rgba(124,92,255,.35),transparent 70%),rgba(13,12,19,.5);border:1px solid var(--line);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
 .final h2{margin:16px auto;max-width:700px}
 .final .sub{margin:0 auto 28px}
 footer{padding:48px 0 40px;color:var(--mut);font-size:14px}
@@ -199,11 +203,14 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;
   <a class="btn p cta" href="#start">Try free<span class="long">beta</span></a>
 </nav>
 
+<div class="bg3d" aria-hidden="true">
+  <canvas id="hero3d"></canvas>
+  <div class="fallback"><div class="ph"></div></div>
+</div>
+
 <main id="main">
 <header class="hero" id="top">
   <div class="pin">
-    <canvas id="hero3d" aria-hidden="true"></canvas>
-    <div class="fallback" aria-hidden="true"><div class="ph"></div></div>
     <div class="wrap copywrap">
       <div class="beat-copy">
         <span class="eyebrow"><b>Free</b>Works with no data · Made in Ghana</span>
