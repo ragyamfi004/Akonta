@@ -20,7 +20,7 @@ const hashOf = (name) => { let h = 0; for (const ch of String(name)) h = (h * 31
 const grad = (name) => { const [a, b, c] = ART[hashOf(name) % ART.length];
   return `radial-gradient(120% 90% at 88% 8%,${c} 0%,transparent 55%),radial-gradient(110% 90% at 8% 100%,${b} 0%,transparent 62%),linear-gradient(135deg,${a},${b})`; };
 const artTile = (name, cls = "") => `<span class="art ${cls}" style="background:${grad(name)}" aria-hidden="true"><i>${esc(initials(name))}</i></span>`;
-const statusWord = (c) => c.status === "late" ? `<span class="late">${c.daysLate}d late</span>` : c.status === "due" ? `<span class="dueC">Due ${nice(c.worst.next.due)}</span>` : c.status === "paid" ? `<span class="okC">Paid up</span>` : `<span class="okC">On track</span>`;
+const statusWord = (c) => c.status === "late" ? `<span class="late">${c.daysLate} day${c.daysLate === 1 ? "" : "s"} late</span>` : c.status === "due" ? `<span class="dueC">Due ${nice(c.worst.next.due)}</span>` : c.status === "paid" ? `<span class="okC">Paid up</span>` : `<span class="okC">On track</span>`;
 
 function toast(msg) {
   document.querySelector(".toast")?.remove();
@@ -67,7 +67,7 @@ async function home() {
   if (!data.customers.length) {
     return `${head}
       <section class="feature empty-feature"><small class="eyebrow">Akwaaba${name}</small><h2>Your debt book is empty</h2><p>Record a sale on credit and Akonta keeps every payment, tells you who to chase, and checks your price.</p>
-        <div class="pills"><a class="pillbtn pri" href="#/sale/new?fresh">${ico("plus")} Record a sale</a><button class="pillbtn" id="sample">Try a sample shop</button></div></section>`;
+        <div class="pills"><a class="pillbtn pri" href="#/sale/new?fresh">${ico("plus")} New sale</a><button class="pillbtn" id="sample">Try a sample shop</button></div></section>`;
   }
   const states = data.customers.map((c) => customerState(c, data.sales, data.payments, data.today));
   const stack = o.chase.slice(0, 3);
@@ -94,10 +94,10 @@ async function home() {
       ${stack.length ? `<div class="fan" aria-hidden="true">${stack.map((c, i) => `<span class="fan${i}">${artTile(c.customer.name)}</span>`).join("")}</div>` : ""}
     </section>
     <nav class="actions" aria-label="Quick actions">
-      <a class="pillbtn pri" href="#/sale/new?fresh">${ico("plus")}New sale</a>
-      <button class="pillbtn" id="qaPay">${ico("cash")}Payment</button>
-      <button class="pillbtn" id="qaRemind">${ico("wa")}Remind</button>
-      <button class="pillbtn" id="qaCheck">${ico("tag")}Price check</button>
+      <a class="qa pri" href="#/sale/new?fresh">${ico("plus")}<span>New sale</span></a>
+      <button class="qa" id="qaPay">${ico("cash")}<span>Payment</span></button>
+      <button class="qa" id="qaRemind">${ico("wa")}<span>Remind</span></button>
+      <button class="qa" id="qaCheck">${ico("tag")}<span>Price check</span></button>
     </nav>
     <div class="homegrid"><div class="col-a">
       <div class="h"><h2>Chase first</h2><a href="#/customers">See all</a></div>
@@ -171,19 +171,19 @@ async function customer(id) {
   const tracks = (st) => `<div class="tracks plain">${st.rows.map((r, i) => {
       const done = r.paid >= r.amount - 0.004, late = !done && r.due < data.today;
       const sub = done ? (r.paidOn > r.due ? `paid ${nice(r.paidOn)} · ${daysBetween(r.due, r.paidOn)} days late` : `paid ${nice(r.paidOn)}`) : late ? `due ${nice(r.due)} · ${daysBetween(r.due, data.today)} days late` : r.paid > 0 ? `due ${nice(r.due)} · ${ghs(r.paid)} paid so far` : `due ${nice(r.due)}`;
-      return `<div class="track ${done ? "is-done" : late ? "is-late" : ""}"><span class="no">${done ? "✓" : late ? "!" : r.kind === "deposit" ? "D" : r.n}</span><span class="t"><b>${r.kind === "deposit" ? "Deposit" : "Payment " + r.n}</b><small class="${late ? "late" : ""}">${sub}</small></span><span class="amt num">${money(r.amount, 2)}</span></div>`;
+      return `<div class="track ${done ? "is-done" : late ? "is-late" : ""}"><span class="no">${done ? "✓" : late ? "!" : r.kind === "deposit" ? "D" : r.n}</span><span class="t"><b>${r.kind === "deposit" ? "Deposit" : "Payment " + r.n}</b><small class="${late ? "late" : ""}">${sub}</small></span><span class="amt num">${ghs(r.amount)}</span></div>`;
     }).join("") || `<div class="track"><span class="t"><b>Paid in full</b></span></div>`}</div>`;
   const open = sales.filter((st) => st.balance > 0.004);
   const [ca, cb] = ART[hashOf(c.name) % ART.length];
   // an album page: big artwork, title, two pill buttons, payments listed like tracks
   return `<div class="ambient" style="background:radial-gradient(60% 100% at 20% 0%,${ca}55,transparent 70%),radial-gradient(50% 90% at 80% 0%,${cb}44,transparent 70%)" aria-hidden="true"></div>
-    <div class="navrow"><a class="iconbtn" href="#/customers" aria-label="Back">${ico("back")}</a><button class="iconbtn" id="editC" aria-label="Edit customer">${ico("gear")}</button></div>
+    <div class="navrow"><a class="iconbtn" href="#/customers" aria-label="Back">${ico("back")}</a><button class="iconbtn" id="editC" aria-label="Edit customer">${ico("edit")}</button></div>
     <header class="albumhead">
       <div class="bigart" data-tilt>${artTile(c.name, "xl")}</div>
       <div class="ah-copy">
         <small class="eyebrow ${cs.status === "late" ? "late" : ""}">${cs.status === "late" ? cs.daysLate + " days late" : cs.status === "paid" ? "All paid up" : cs.status === "due" ? "Payment due soon" : "On track"}</small>
         <h1>${esc(c.name)}</h1><p class="sub">${esc(sub)}</p>
-        <div class="big num"><span>GH₵</span>${money(cs.balance)}<em>${w ? "left" + (cs.open.length === 1 ? " of " + money(w.sale.price) : "") : "owed"}</em></div>
+        <div class="big num"><span>GH₵</span>${money(cs.balance)}<em>${w ? "left" + (cs.open.length === 1 ? " of " + ghs(w.sale.price) : "") : "owed"}</em></div>
         ${w ? `<div class="prog"><i style="width:${pct}%"></i></div><small class="meta">${pct}% paid${w.next ? " · next " + ghs(w.next.amount - w.next.paid) + " on " + nice(w.next.due) : ""}</small>` : ""}
         <div class="pills dock">${w ? `<a class="pillbtn pri lg" href="#/remind/${esc(w.sale.id)}">${ico("wa")} Remind</a><button class="pillbtn lg" id="pay">${ico("cash")} Record payment</button>` : `<a class="pillbtn pri lg" href="#/sale/new?c=${esc(c.id)}">${ico("plus")} New sale</a>`}</div>
       </div>
@@ -217,7 +217,7 @@ async function paySheet(customerId) {
       <div class="two"><label class="field"><span>Date</span><input name="date" type="date" value="${data.today}" max="${data.today}"></label>
       <label class="field"><span>How</span><select name="method"><option>MoMo</option><option>Cash</option><option>Bank</option></select></label></div>
       <p class="err" id="perr"></p>
-      <button class="btn gr" type="submit">Save payment</button>
+      <button class="btn gr" type="submit">Record payment</button>
     </form>`, (el) => {
     $("#pf", el).addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -301,7 +301,7 @@ async function newSale(params) {
         <div id="plan" aria-live="polite"></div>
       </div>
       <p class="err" id="serr"></p>
-      <div class="two stepnav"><button type="button" class="btn" id="back" hidden>Back</button><button type="button" class="btn pri" id="next">Next: the price</button><button class="btn pri" type="submit" id="save" hidden>Save sale</button></div>
+      <div class="two stepnav"><button type="button" class="btn" id="back" hidden>Back</button><button type="button" class="btn pri" id="next">Next</button><button class="btn pri" type="submit" id="save" hidden>Save sale</button></div>
     </form>`;
 }
 const num = (v) => { const n = parseFloat(String(v ?? "").replace(/,/g, "")); return Number.isFinite(n) ? n : NaN; };
@@ -353,7 +353,7 @@ function mountNewSale(settings) {
     view.querySelectorAll(".stepbar i").forEach((el, i) => el.classList.toggle("on", i < n));
     $("#stepNo").textContent = n + " / 3";
     $("#back").hidden = n === 1; $("#next").hidden = n === 3; $("#save").hidden = n !== 3;
-    $("#next").textContent = n === 1 ? "Next: the price" : "Next: how they pay";
+    $("#next").textContent = "Next";
     const what = `${esc(draft.item || "Item")} for ${esc(draft.customerName || "customer")}`;
     $("#ctx2").innerHTML = what; $("#ctx3").innerHTML = what + (num(draft.price) > 0 ? " · " + ghs(num(draft.price)) : "");
     $("#serr").textContent = "";
@@ -499,6 +499,7 @@ function mountSettings() {
   const form = $("#setf");
   form.querySelectorAll("[data-theme]").forEach((b) => b.addEventListener("click", () => {
     form.querySelectorAll("[data-theme]").forEach((x) => x.setAttribute("aria-pressed", x === b)); applyTheme(b.dataset.theme);
+    db.settings().then((s) => db.saveSettings({ ...s, theme: b.dataset.theme })); // saved at once, like a switch
   }));
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -550,13 +551,14 @@ async function loadSample() {
 // "Up next": the most urgent customer, always one tap away (like a mini player)
 async function upNext(hash) {
   const bar = $("#upnext"); if (!bar) return;
-  if (!/^#\/?$|^#\/customers$|^#\/insights$|^#\/settings$/.test(hash)) { bar.hidden = true; return; }
+  const hide = () => { bar.hidden = true; document.body.classList.remove("has-upnext"); };
+  if (!/^#\/?$|^#\/customers$/.test(hash)) { hide(); return; }
   const data = await load(), c = overview(data, data.today).chase[0];
-  if (!c) { bar.hidden = true; return; }
+  if (!c) { hide(); return; }
   const late = c.status === "late";
   bar.innerHTML = `<a class="un-main" href="#/customer/${esc(c.customer.id)}">${artTile(c.customer.name, "sm")}<span class="t"><small>Up next</small><b>${esc(c.customer.name)}</b><small class="${late ? "late" : "soon"}">${late ? ghs(c.lateAmount) + " · " + c.daysLate + " days late" : ghs(c.worst.next.amount - c.worst.next.paid) + " · due " + nice(c.worst.next.due)}</small></span></a>
     ${late ? `<a class="un-btn" href="#/remind/${esc(c.worst.sale.id)}" aria-label="Remind ${esc(c.customer.name)}">${ico("wa")}</a>` : `<button class="un-btn" id="unPay" aria-label="Record payment">${ico("cash")}</button>`}`;
-  bar.hidden = false;
+  bar.hidden = false; document.body.classList.add("has-upnext");
   $("#unPay")?.addEventListener("click", () => paySheet(c.customer.id));
 }
 
