@@ -293,7 +293,7 @@ dialog::backdrop{background:rgba(0,0,0,.55);backdrop-filter:blur(6px)}
 @media (min-width:1000px){
   .tabbar{left:0;top:0;bottom:0;transform:none;width:240px;height:auto;border-radius:0;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:2px;padding:22px 12px;box-shadow:inset -1px 0 0 var(--line);background:var(--mat)}
   .tabbar .brand{display:flex;align-items:center;gap:10px;font:700 19px Inter;letter-spacing:-.02em;color:var(--ink);padding:4px 10px 22px;order:-2}
-  .tabbar .bmark{width:28px;height:28px;border-radius:8px;background:radial-gradient(120% 90% at 85% 10%,var(--orchid),transparent 55%),linear-gradient(135deg,var(--acc2),var(--deep));box-shadow:0 6px 16px -6px var(--acc2)}
+  .tabbar .bmark{width:28px;height:28px;border-radius:8px;background:url(icon.svg) center/cover;box-shadow:0 6px 16px -6px var(--acc2)}
   .tabbar a{flex-direction:row;justify-content:flex-start;gap:12px;width:auto;height:38px;padding:0 10px;border-radius:8px;color:var(--ink);font-size:14px;font-weight:500}
   .tabbar a .ico{width:19px;height:19px;color:var(--acc)}
   .tabbar a:hover{background:rgba(255,255,255,.05)}
