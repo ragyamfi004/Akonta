@@ -83,7 +83,7 @@ akonta/
 
 ## Author
 
-Built by **Robert Adjei Gyamfi**, BSc Computer Science, University of Ghana, with Claude as a pair programmer and tutor.
+Built by **Robert Adjei Gyamfi**, BSc Mathematical Sciences, University of Ghana, with Claude as a pair programmer and tutor.
 
 ## Licence
 
