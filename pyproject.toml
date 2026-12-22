@@ -1,0 +1,9 @@
+[project]
+name = "akonta"
+version = "0.1.0"
+description = "The maths engine behind Akonta"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+pythonpath = ["py"]
+testpaths = ["tests"]
