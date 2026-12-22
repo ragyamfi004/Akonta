@@ -1,6 +1,6 @@
 # Roadmap
 
-Christmas break build, 22 December 2026 to 4 January 2027. Claude writes the code and explains it; Robert reviews, changes and learns. No screen is built before Robert approves how it looks.
+Christmas break build, 22 December 2026 to 4 January 2027. Robert builds, reviews and tests every change. No screen is built before Robert approves how it looks.
 
 | Day | Build | Maths |
 | --- | --- | --- |
