@@ -41,13 +41,15 @@ function cardTexture([name, amount, status, col], font) {
 
 export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", beat, onFrame, onFail } = {}) {
   let renderer;
-  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" }); }
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2, alpha: true, powerPreference: "high-performance" }); }
   catch (e) { onFail && onFail(e); return () => {}; }
 
   const small = matchMedia("(max-width: 760px)").matches;
   const lowEnd = (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, lowEnd || small ? 1.5 : 2));
+  // pixel budget: 1.5x at most (1x on modest machines); drops further by itself if frames run slow
+  const DPR_STEPS = [Math.min(devicePixelRatio, lowEnd ? 1 : 1.5), 1, 0.8].filter((d, i, a) => i === 0 || d < a[0]);
+  let dprIdx = 0; renderer.setPixelRatio(DPR_STEPS[0]);
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
@@ -70,7 +72,7 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", be
   }
 
   // landscape: coloured surface + faint wire grid on top
-  const segX = small || lowEnd ? 90 : 150, segZ = Math.round(segX * 0.66);
+  const segX = small || lowEnd ? 70 : 110, segZ = Math.round(segX * 0.66);
   const geo = new THREE.PlaneGeometry(22, 14, segX, segZ); geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position, cols = [], lo = new THREE.Color(0x0e0a1d), mid = new THREE.Color(0x5b3fd6), hi = new THREE.Color(0xe7ddff);
   for (let i = 0; i < pos.count; i++) {
@@ -86,15 +88,16 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", be
   world.add(wire); wg.dispose();
   // the best-price light on the peak
   const peak = V(0, hill(0, -1) + FLOOR + 0.2, -1);
-  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 32, 32), new THREE.MeshBasicMaterial({ color: 0xffffff })); orb.position.copy(peak); world.add(orb);
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff })); orb.position.copy(peak); world.add(orb);
   const haloMat = new THREE.MeshBasicMaterial({ color: 0xa78bfa, transparent: true, opacity: 0.25, depthWrite: false });
-  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.38, 32, 32), haloMat); halo.position.copy(peak); world.add(halo);
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.38, 20, 14), haloMat); halo.position.copy(peak); world.add(halo);
   const peakLight = new THREE.PointLight(0xc4b5fd, 25, 8); peakLight.position.copy(peak).add(V(0, 0.6, 0)); world.add(peakLight);
 
   // glass cedi
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, transmission: 1, thickness: 1.2, ior: 1.45, iridescence: 0.6, clearcoat: 1, attenuationColor: new THREE.Color(0xd9ccff), attenuationDistance: 3 });
+  // glass look without "transmission", which re-draws the whole scene a second time every frame
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0xcdbcff, roughness: 0.04, metalness: 0.2, transparent: true, opacity: 0.26, iridescence: 1, iridescenceIOR: 1.6, clearcoat: 1, envMapIntensity: 2.2, emissive: 0x2a1670, emissiveIntensity: 0.35, depthWrite: false, side: THREE.DoubleSide });
   const s = new THREE.Shape(); s.absarc(0, 0, 2, 0.75, Math.PI * 2 - 0.75, false); s.absarc(0, 0, 1.25, Math.PI * 2 - 0.75, 0.75, true);
-  const cg = new THREE.ExtrudeGeometry(s, { depth: 0.7, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.1, bevelSegments: small ? 4 : 8, curveSegments: small ? 48 : 80 }); cg.center();
+  const cg = new THREE.ExtrudeGeometry(s, { depth: 0.7, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.1, bevelSegments: small ? 3 : 5, curveSegments: small ? 36 : 56 }); cg.center();
   const cedi = new THREE.Group(); cedi.add(new THREE.Mesh(cg, glass));
   const stroke = new THREE.Mesh(new THREE.BoxGeometry(0.26, 5, 0.5), glass); stroke.rotation.z = -0.12; stroke.position.x = 0.1; cedi.add(stroke);
   world.add(cedi);
@@ -102,19 +105,19 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", be
   // phone showing the app
   const phone = new THREE.Group(), W = 2.05, H = 4.25, D = 0.22;
   const pg = new THREE.ExtrudeGeometry(roundedRect(W, H, 0.34), { depth: D, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 6, curveSegments: 24 }); pg.translate(0, 0, -D / 2);
-  phone.add(new THREE.Mesh(pg, new THREE.MeshPhysicalMaterial({ color: 0x1a1824, metalness: 0.85, roughness: 0.28, clearcoat: 1 })));
+  phone.add(new THREE.Mesh(pg, new THREE.MeshStandardMaterial({ color: 0x1a1824, metalness: 0.85, roughness: 0.25 })));
   const sg = new THREE.ShapeGeometry(roundedRect(W - 0.16, H - 0.16, 0.28), 24), uv = sg.attributes.uv, sp = sg.attributes.position;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, sp.getX(i) / (W - 0.16) + 0.5, sp.getY(i) / (H - 0.16) + 0.5);
   const screenTex = drawScreen(fontFamily);
-  const scr = new THREE.Mesh(sg, new THREE.MeshPhysicalMaterial({ map: screenTex, emissive: 0xffffff, emissiveMap: screenTex, emissiveIntensity: 0.75, roughness: 0.15, clearcoat: 1 }));
+  const scr = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ map: screenTex, emissive: 0xffffff, emissiveMap: screenTex, emissiveIntensity: 0.75, roughness: 0.15 }));
   scr.position.z = D / 2 + 0.065; phone.add(scr); world.add(phone);
 
   // customer cards flying along a violet path from the phone
   const cards = new THREE.Group(); world.add(cards);
   const curve = new THREE.CatmullRomCurve3([V(-0.2, 0.4, 0.4), V(1.6, 1.6, 0.2), V(3.4, 1.2, -0.8), V(4.2, -0.4, -1.8), V(3.0, -1.8, -2.6)]);
   const pathMats = [new THREE.MeshBasicMaterial({ color: 0xb69cff, transparent: true }), new THREE.MeshBasicMaterial({ color: 0x7c5cff, transparent: true, opacity: 0.18 })];
-  cards.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 160, 0.018, 8), pathMats[0]));
-  cards.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 160, 0.07, 8), pathMats[1]));
+  cards.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 100, 0.018, 5), pathMats[0]));
+  cards.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 100, 0.07, 6), pathMats[1]));
   const cardMeshes = PEOPLE.map((p, i) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.88), new THREE.MeshBasicMaterial({ map: cardTexture(p, fontFamily), transparent: true, depthWrite: false }));
     m.userData = { u: 0.2 + i * 0.22, scale: 1 - i * 0.07, ry: -0.4 - i * 0.15 };
@@ -128,7 +131,7 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", be
   cards.add(lateGlow);
 
   // coins drifting through the scene
-  const coinGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.07, small ? 32 : 56), ft = coinTexture();
+  const coinGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.07, small ? 24 : 36), ft = coinTexture();
   const edge = new THREE.MeshStandardMaterial({ color: 0xb9b2d4, metalness: 1, roughness: 0.25 }), face = new THREE.MeshStandardMaterial({ map: ft, metalness: 0.9, roughness: 0.3 });
   const coinSpots = [[-2.6, -1.6, 0.6], [2.2, -2.2, 0.8], [-2.2, 2.2, -1.2], [3.6, 2.4, -1.5], [-3.4, 0.6, -2.4], [1.0, 2.8, -3.2]].slice(0, small ? 4 : 6);
   const coinGroup = new THREE.Group(); world.add(coinGroup);
@@ -214,7 +217,22 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", be
       onFrame({ beat: b, label: { x: (v.x + 1) / 2, y: (1 - v.y) / 2 } });
     }
   }
-  function loop(now) { frame(Math.min((now - last) / 1000, 0.05)); last = now; if (running) raf = requestAnimationFrame(loop); }
+  // When nobody scrolls or moves the mouse for 1.5 s, only the gentle drift is left, so draw every other frame.
+  // If frames still come slowly, lower the pixel budget one step (at most twice).
+  let lastInput = performance.now(), skip = false, slow = 0, seen = 0;
+  const poke = () => (lastInput = performance.now());
+  addEventListener("scroll", poke, { passive: true }); addEventListener("pointermove", poke, { passive: true });
+  function loop(now) {
+    if (running) raf = requestAnimationFrame(loop);
+    const gap = now - last, idle = now - lastInput > 1500;
+    if (idle && (skip = !skip)) return;
+    if (!idle) { seen++; if (gap > 24) slow++; }
+    if (seen >= 90) {
+      if (slow > 45 && dprIdx < DPR_STEPS.length - 1) { renderer.setPixelRatio(DPR_STEPS[++dprIdx]); resize(); }
+      seen = slow = 0;
+    }
+    frame(Math.min(gap / 1000, 0.05)); last = now;
+  }
   function setRunning(on) {
     on = on && !reduced && !document.hidden; if (on === running) return; running = on;
     if (on) { last = performance.now(); raf = requestAnimationFrame(loop); } else cancelAnimationFrame(raf);
@@ -227,7 +245,7 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", be
   resize(); frame(0); setRunning(true);
   return { render: () => frame(0), dispose() {
     setRunning(false); io.disconnect(); ro.disconnect();
-    removeEventListener("pointermove", onPointer); removeEventListener("scroll", onScroll); document.removeEventListener("visibilitychange", onVis);
+    removeEventListener("pointermove", onPointer); removeEventListener("scroll", onScroll); removeEventListener("scroll", poke); removeEventListener("pointermove", poke); document.removeEventListener("visibilitychange", onVis);
     scene.traverse((o) => { o.geometry && o.geometry.dispose(); const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach((x) => { x.map && x.map.dispose(); x.dispose(); }); });
     envTex.dispose(); renderer.dispose();
   } };
