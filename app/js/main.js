@@ -69,7 +69,7 @@ async function home() {
       <a class="t" href="#/customer/${esc(c.customer.id)}"><b>${esc(c.customer.name)}</b><span class="pill ${late ? "p-late" : "p-soon"}">${late ? c.daysLate + " days late" : "Due " + nice(c.worst.next.due)} · ${ghs(amt)}</span></a>${action}</div>`;
   }).join("");
   const dateLine = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short" });
-  return `<div class="hi"><div><small class="date">${dateLine}</small><h1>${hello}</h1></div><a class="me" href="#/settings" aria-label="Settings">${esc(initials(s.ownerName || s.shopName || "A"))}</a></div>
+  return `<div class="homegrid"><div class="col-a"><div class="hi"><div><small class="date">${dateLine}</small><h1>${hello}</h1></div><a class="me" href="#/settings" aria-label="Settings">${esc(initials(s.ownerName || s.shopName || "A"))}</a></div>
     <section class="hero" aria-label="Summary">
       <small>People owe you</small>
       <div class="big num"><span>GH₵</span>${money(o.owed)}</div>
@@ -84,14 +84,14 @@ async function home() {
       <button id="qaCheck"><i class="q4">${ico("tag")}</i>Price check</button>
     </nav>
     <label class="cmd">${ico("search")}<span class="sr">Search customers</span><input id="q" placeholder="Find a customer" autocomplete="off"><kbd>/</kbd></label>
-    <div class="results" id="results"></div>
-    <div class="h"><h2>Today</h2><a href="#/customers">All customers</a></div>
+    <div class="results" id="results"></div></div>
+    <div class="col-b"><div class="h"><h2>Today</h2><a href="#/customers">All customers</a></div>
     ${today ? `<div class="list today">${today}</div>` : `<div class="empty" style="padding:20px">Nobody is late or due in the next 3 days. 🎉</div>`}
     <div class="h"><h2>This month</h2><a href="#/insights">More</a></div>
     <div class="tiles">
       <div class="tile">${ico("cash")}<b class="num">${ghs(o.monthIn)}</b>collected</div>
       <div class="tile y">${ico("tag")}<b class="num">${o.avgMargin == null ? "–" : Math.round(o.avgMargin * 100) + "%"}</b>average mark-up</div>
-    </div>`;
+    </div></div></div>`;
 }
 function mountHome() {
   $("#sample")?.addEventListener("click", async () => { await loadSample(); toast("Sample shop loaded. Clear it in Settings."); render(); });
@@ -164,13 +164,15 @@ async function customer(id) {
       <div class="cover-amt num">${w ? `GH₵${money(cs.balance)}<em>left${cs.status === "late" ? " · " + cs.daysLate + " days late" : w.next ? " · next " + nice(w.next.due) : ""}</em>` : `GH₵0<em>all paid up</em>`}</div>
       ${w ? `<div class="prog"><i style="width:${pct}%"></i></div>` : ""}
     </header>
+    ${w ? `<div class="dock"><a class="btn wa" href="#/remind/${esc(w.sale.id)}">${ico("wa")} Remind</a><button class="btn pri" id="pay">Record payment</button></div>` : `<div class="dock"><a class="btn pri" href="#/sale/new?c=${esc(c.id)}">${ico("plus")} New sale</a></div>`}
+    <div class="custbody">
     <div class="seg tabs2" role="tablist"><button role="tab" data-tab="pay" aria-selected="true">Payments</button><button role="tab" data-tab="sales" aria-selected="false">Sales (${sales.length})</button></div>
     <div data-panel="pay">${open.length ? open.map((st) => `<div class="h"><h2>${esc(st.sale.item)}</h2><span class="num" style="font-size:12.5px;color:var(--mut)">${ghs(st.balance)} left of ${ghs(st.sale.price)}</span></div>${timeline(st)}`).join("") : `<div class="empty" style="margin-top:14px">Nothing owed. Every sale is paid up.</div>`}</div>
     <div data-panel="sales" hidden>
       <div class="list" style="margin-top:14px">${sales.map((st) => `<div class="li"><span class="mk ${st.balance > 0.004 ? "" : "ok"}">${st.balance > 0.004 ? "₵" : "✓"}</span><span class="t"><b>${esc(st.sale.item)}</b><small>sold ${nice(st.sale.soldOn)} · ${st.balance > 0.004 ? ghs(st.balance) + " left" : "paid up"}</small></span><span class="a num">${ghs(st.sale.price)}</span></div>`).join("")}</div>
       <a class="btn ghost" style="margin-top:10px" href="#/sale/new?c=${esc(c.id)}">${ico("plus")} New sale for ${esc(c.name.split(" ")[0])}</a>
     </div>
-    ${w ? `<div class="dock"><a class="btn wa" href="#/remind/${esc(w.sale.id)}">${ico("wa")} Remind</a><button class="btn pri" id="pay">Record payment</button></div>` : `<div class="dock"><a class="btn pri" href="#/sale/new?c=${esc(c.id)}">${ico("plus")} New sale</a></div>`}`;
+    </div>`;
 }
 function mountCustomer(id) {
   $("#editC")?.addEventListener("click", async () => customerSheet(await db.get("customers", id)));
@@ -543,6 +545,7 @@ async function render() {
   const html = await route[2](match);
   const changed = hash !== lastRoute; lastRoute = hash;
   view.innerHTML = `<div class="${changed ? "view" : ""}">${html}</div>`;
+  view.dataset.screen = route[1];
   document.querySelectorAll(".tabbar a").forEach((a) => (a.dataset.tab === route[1] ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   if (route[3]) await route[3](match);
   if (changed) { scrollTo(0, 0); view.focus({ preventScroll: true }); }

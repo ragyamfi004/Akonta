@@ -233,3 +233,50 @@ dialog::backdrop{background:rgba(10,10,8,.45);backdrop-filter:blur(2px)}
 .stepnav:has(#back[hidden]){grid-template-columns:1fr}
 .stp .check{padding:14px 15px;font-size:13.5px;margin:12px 0}
 .stp .check b{font-size:18px;margin-bottom:2px}
+
+/* ---- computer screens (22 Dec): side navigation, wider content, two columns ---- */
+.tabbar .lbl,.tabbar .brand{display:none}
+@media (min-width:640px) and (max-width:999px){.shell{max-width:680px}}
+@media (min-width:1000px){
+  body{min-height:100vh}
+  .tabbar{left:0;top:0;bottom:0;transform:none;width:232px;height:auto;border-radius:0;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:4px;padding:22px 14px;box-shadow:none;border:0;border-right:1px solid var(--line);background:var(--bg)}
+  .tabbar .brand{display:flex;align-items:center;gap:10px;font:800 19px "Plus Jakarta Sans";color:var(--ink);padding:4px 10px 22px;width:auto;height:auto}
+  .tabbar .bmark{width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,var(--gold),var(--green));box-shadow:0 6px 14px -6px var(--green)}
+  .tabbar a{width:auto;height:44px;display:flex;align-items:center;justify-content:flex-start;gap:12px;padding:0 12px;border-radius:12px;color:var(--ink2);font:600 14px Inter;transition:background .15s}
+  .tabbar a:hover{background:var(--soft)}
+  .tabbar a[aria-current=page]{background:var(--card);color:var(--green);box-shadow:var(--sh1)}
+  .tabbar .lbl{display:inline}
+  .tabbar .plus{order:-1;width:auto;height:46px;margin-bottom:14px;justify-content:center;background:var(--plus);color:var(--plusInk);box-shadow:0 8px 18px -10px rgba(0,0,0,.5)}
+  .tabbar .plus:hover,.tabbar .plus[aria-current=page]{background:var(--plus);color:var(--plusInk);filter:brightness(1.1)}
+  .tabbar .brand{order:-2}
+  .shell{max-width:none;margin:0 0 0 232px;padding:28px clamp(24px,4vw,56px) 48px}
+  #view>div{max-width:1180px;margin:0 auto}
+  #view[data-screen=customers]>div,#view[data-screen=insights]>div,#view[data-screen=settings]>div{max-width:820px}
+  #view[data-screen=sale]>div{max-width:620px}
+  #view:has(.cover)>div{max-width:1080px}
+  .homegrid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:32px;align-items:start}
+  .homegrid .col-b>.h:first-child{margin-top:6px}
+  .hero .big{font-size:52px}
+  .tiles{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+  .cover{margin:0;border-radius:28px;padding:22px 28px 26px}
+  .cover-top{margin-bottom:26px}
+  .cover h1{font-size:34px}
+  .dock{position:static;transform:none;width:auto;display:flex;gap:10px;margin:16px 0 4px}
+  .dock .btn{width:auto;min-width:190px;box-shadow:none}
+  #view:has(.dock){padding-bottom:0}
+  .custbody{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:start}
+  .custbody .tabs2{display:none}
+  #view .custbody [data-panel][hidden]{display:block!important}
+  .custbody [data-panel=sales] .list{margin-top:20px!important}
+  .custbody [data-panel=sales]::before{content:"All sales";display:block;font:800 16px "Plus Jakarta Sans";margin:20px 0 -8px}
+  dialog .sheet{top:50%;bottom:auto;transform:translate(-50%,-50%);border-radius:26px;width:min(520px,calc(100% - 48px));animation:pop .22s var(--ease);box-shadow:0 30px 80px -20px rgba(0,0,0,.45)}
+  dialog .sheet .grab{display:none}
+  @keyframes pop{from{opacity:0;transform:translate(-50%,-46%)}}
+  .toast{bottom:32px;left:calc(50% + 116px)}
+  .rail{margin:0;padding:0 0 6px}
+}
+@media (min-width:1600px){#view>div{max-width:1320px}.homegrid{gap:44px}}
+/* big monitors and TVs: scale everything up so it fills the screen instead of looking tiny */
+@media (min-width:1800px){html{zoom:1.15}}
+@media (min-width:2300px){html{zoom:1.4}}
+@media (min-width:3200px){html{zoom:1.9}}

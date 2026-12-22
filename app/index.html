@@ -31,11 +31,12 @@
 </svg>
 <div class="shell"><div id="banner"></div><main id="view" tabindex="-1"></main></div>
 <nav class="tabbar" aria-label="Main">
-  <a href="#/" data-tab="home" aria-label="Home"><svg class="ico"><use href="#i-home"/></svg></a>
-  <a href="#/customers" data-tab="customers" aria-label="Customers"><svg class="ico"><use href="#i-users"/></svg></a>
-  <a href="#/sale/new" class="plus" data-tab="sale" aria-label="New sale"><svg class="ico"><use href="#i-plus"/></svg></a>
-  <a href="#/insights" data-tab="insights" aria-label="Insights"><svg class="ico"><use href="#i-trend"/></svg></a>
-  <a href="#/settings" data-tab="settings" aria-label="Settings"><svg class="ico"><use href="#i-gear"/></svg></a>
+  <a class="brand" href="#/" aria-hidden="true" tabindex="-1"><span class="bmark"></span>Akonta</a>
+  <a href="#/" data-tab="home" aria-label="Home"><svg class="ico"><use href="#i-home"/></svg><span class="lbl">Home</span></a>
+  <a href="#/customers" data-tab="customers" aria-label="Customers"><svg class="ico"><use href="#i-users"/></svg><span class="lbl">Customers</span></a>
+  <a href="#/sale/new" class="plus" data-tab="sale" aria-label="New sale"><svg class="ico"><use href="#i-plus"/></svg><span class="lbl">New sale</span></a>
+  <a href="#/insights" data-tab="insights" aria-label="Insights"><svg class="ico"><use href="#i-trend"/></svg><span class="lbl">Insights</span></a>
+  <a href="#/settings" data-tab="settings" aria-label="Settings"><svg class="ico"><use href="#i-gear"/></svg><span class="lbl">Settings</span></a>
 </nav>
 <dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
 <script type="module" src="js/main.js"></script>
