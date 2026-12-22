@@ -12,8 +12,13 @@ const ghs = (x) => "GH₵" + money(x, Number.isInteger(roundMoney(x)) ? 0 : 2);
 const ico = (n) => `<svg class="ico"><use href="#i-${n}"/></svg>`;
 const initials = (n) => String(n || "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 const nice = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-const PALETTE = [["#ef6a5f", "#8a1d16"], ["#f2c94c", "#a8780c"], ["#3aa7c9", "#1f4f6b"], ["#7bd389", "#0b6b45"], ["#c49cf0", "#5b3a8a"], ["#f29e4c", "#9a4a0c"]];
-const grad = (name) => { let h = 0; for (const ch of String(name)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; const [a, b] = PALETTE[h % PALETTE.length]; return `linear-gradient(140deg,${a},${b})`; };
+// Every customer gets their own "album artwork": a soft mesh of three colours picked from their name
+const ART = [["#ff6b6b", "#7b2ff7", "#ffb86b"], ["#00c6ff", "#0052d4", "#9be7ff"], ["#f7971e", "#e94057", "#ffd200"], ["#8e2de2", "#4a00e0", "#ff6fd8"],
+  ["#11998e", "#0b486b", "#38ef7d"], ["#fc466b", "#3f5efb", "#fdbb2d"], ["#c471f5", "#6a11cb", "#fa71cd"], ["#f857a6", "#5b247a", "#ff9a8b"], ["#43cea2", "#185a9d", "#d4fc79"]];
+const hashOf = (name) => { let h = 0; for (const ch of String(name)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
+const grad = (name) => { const [a, b, c] = ART[hashOf(name) % ART.length];
+  return `radial-gradient(120% 90% at 88% 8%,${c} 0%,transparent 55%),radial-gradient(110% 90% at 8% 100%,${b} 0%,transparent 62%),linear-gradient(135deg,${a},${b})`; };
+const artTile = (name, cls = "") => `<span class="art ${cls}" style="background:${grad(name)}" aria-hidden="true"><i>${esc(initials(name))}</i></span>`;
 const statusWord = (c) => c.status === "late" ? `<span class="late">${c.daysLate}d late</span>` : c.status === "due" ? `<span class="dueC">Due ${nice(c.worst.next.due)}</span>` : c.status === "paid" ? `<span class="okC">Paid up</span>` : `<span class="okC">On track</span>`;
 
 function toast(msg) {
@@ -27,9 +32,11 @@ async function load() {
   return { customers, sales, payments, settings, today: todayISO() };
 }
 
+// Dark is the default look; "light" is the only other choice
 function applyTheme(theme) {
-  if (theme === "auto") document.documentElement.removeAttribute("data-theme");
-  else document.documentElement.setAttribute("data-theme", theme);
+  if (theme === "light") document.documentElement.setAttribute("data-theme", "light");
+  else document.documentElement.removeAttribute("data-theme");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "light" ? "#ffffff" : "#000000");
 }
 
 // ---------- sheet (bottom drawer) ----------
@@ -53,45 +60,56 @@ function spark(points) {
 
 async function home() {
   const data = await load(), s = data.settings, o = overview(data, data.today);
-  const hello = greet() + (s.ownerName ? ", " + esc(s.ownerName) : "");
+  const name = s.ownerName ? ", " + esc(s.ownerName) : "";
+  const dateLine = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  const head = `<header class="lt"><div><small class="eyebrow">${dateLine}</small><h1>Today</h1></div><a class="me" href="#/settings" aria-label="Settings" style="background:${grad(s.ownerName || "A")}">${esc(initials(s.ownerName || s.shopName || "A"))}</a></header>`;
   if (!data.customers.length) {
-    return `<div class="hi"><h1>Akwaaba${s.ownerName ? ", " + esc(s.ownerName) : ""}</h1><a class="me" href="#/settings" aria-label="Settings">${esc(initials(s.ownerName || "A"))}</a></div>
-      <div class="hero"><small>People owe you</small><div class="big num"><span>GH₵</span>0</div><small>Record your first credit sale to start.</small></div>
-      <div class="empty" style="margin-top:16px">${ico("cash")}<b>Your debt book is empty</b>Add a sale and Akonta keeps track of every payment, and reminds you who to chase.
-        <div><a class="btn pri" href="#/sale/new">${ico("plus")} Record a sale</a></div>
-        <div><button class="btn ghost" id="sample" style="width:auto;margin-top:6px">Or try it with a sample shop</button></div></div>`;
+    return `${head}
+      <section class="feature empty-feature"><small class="eyebrow">Akwaaba${name}</small><h2>Your debt book is empty</h2><p>Record a sale on credit and Akonta keeps every payment, tells you who to chase, and checks your price.</p>
+        <div class="pills"><a class="pillbtn pri" href="#/sale/new?fresh">${ico("plus")} Record a sale</a><button class="pillbtn" id="sample">Try a sample shop</button></div></section>`;
   }
-  // "Today": who to chase, each with its action right on the row (layout A)
-  const today = o.chase.slice(0, 6).map((c) => {
+  const states = data.customers.map((c) => customerState(c, data.sales, data.payments, data.today));
+  const stack = o.chase.slice(0, 3);
+  const glow = stack.length ? (() => { const [x, y] = ART[hashOf(stack[0].customer.name) % ART.length]; return `radial-gradient(70% 90% at 85% 20%,${x}66,transparent 60%),radial-gradient(60% 80% at 60% 100%,${y}55,transparent 60%),`; })() : "";
+  // "Today": who to chase, each with its action right on the row
+  const today = o.chase.slice(0, 6).map((c, i) => {
     const late = c.status === "late", amt = late ? c.lateAmount : c.worst.next.amount - c.worst.next.paid;
-    const action = late ? `<a class="mini-btn wa" href="#/remind/${esc(c.worst.sale.id)}">${ico("wa")}Remind</a>` : `<button class="mini-btn" data-pay="${esc(c.customer.id)}">Paid</button>`;
-    return `<div class="li"><a class="av" href="#/customer/${esc(c.customer.id)}" style="background:${grad(c.customer.name)}" aria-hidden="true" tabindex="-1">${esc(initials(c.customer.name))}</a>
-      <a class="t" href="#/customer/${esc(c.customer.id)}"><b>${esc(c.customer.name)}</b><span class="pill ${late ? "p-late" : "p-soon"}">${late ? c.daysLate + " days late" : "Due " + nice(c.worst.next.due)} · ${ghs(amt)}</span></a>${action}</div>`;
+    const action = late ? `<a class="pillbtn sm pri" href="#/remind/${esc(c.worst.sale.id)}">${ico("wa")}Remind</a>` : `<button class="pillbtn sm" data-pay="${esc(c.customer.id)}">Paid</button>`;
+    return `<div class="track"><span class="no">${i + 1}</span><a href="#/customer/${esc(c.customer.id)}" tabindex="-1" aria-hidden="true">${artTile(c.customer.name, "sm")}</a>
+      <a class="t" href="#/customer/${esc(c.customer.id)}"><b>${esc(c.customer.name)}</b><small class="${late ? "late" : "soon"}">${late ? c.daysLate + " days late" : "Due " + nice(c.worst.next.due)} · <span class="ph-amt">${ghs(amt)} · </span>${esc(c.worst.sale.item)}</small></a>
+      <span class="amt num">${ghs(amt)}</span>${action}</div>`;
   }).join("");
-  const dateLine = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short" });
-  return `<div class="homegrid"><div class="col-a"><div class="hi"><div><small class="date">${dateLine}</small><h1>${hello}</h1></div><a class="me" href="#/settings" aria-label="Settings">${esc(initials(s.ownerName || s.shopName || "A"))}</a></div>
-    <section class="hero" aria-label="Summary">
-      <small>People owe you</small>
-      <div class="big num"><span>GH₵</span>${money(o.owed)}</div>
-      <div class="hpills">${o.late > 0 ? `<span>${ghs(o.late)} late</span>` : `<span>Nobody late</span>`}<span>${ghs(o.dueWeek)} due this week</span></div>
-      ${spark(o.trend)}
-      <small>${o.inWeek > 0 ? "↓ " + ghs(o.inWeek) + " came in this week" : "Nothing collected this week yet"}</small>
+  const shelf = states.slice().sort((x, y) => y.balance - x.balance).map((c) => `<a class="album" href="#/customer/${esc(c.customer.id)}" data-tilt>${artTile(c.customer.name)}
+      <b>${esc(c.customer.name)}</b><small>${c.balance > 0 ? ghs(c.balance) + " left" : "Paid up"}</small></a>`).join("");
+  return `${head}
+    <label class="search">${ico("search")}<span class="sr">Search customers</span><input id="q" placeholder="Find a customer" autocomplete="off"><kbd>/</kbd></label>
+    <div class="results" id="results"></div>
+    <section class="feature" style="background:${glow}radial-gradient(90% 120% at 0% 0%,#7c5cff55,transparent 60%),var(--s2)" aria-label="Summary">
+      <div class="fcopy"><small class="eyebrow">Owed to you</small>
+        <div class="big num"><span>GH₵</span>${money(o.owed)}</div>
+        <div class="chips">${o.late > 0 ? `<span class="chip late">${ghs(o.late)} late</span>` : `<span class="chip">Nobody late</span>`}<span class="chip">${ghs(o.dueWeek)} due this week</span></div>
+        ${spark(o.trend)}
+        <small class="meta">${o.inWeek > 0 ? ghs(o.inWeek) + " came in this week" : "Nothing collected this week yet"} · ${o.owing} customer${o.owing === 1 ? "" : "s"} owing</small></div>
+      ${stack.length ? `<div class="fan" aria-hidden="true">${stack.map((c, i) => `<span class="fan${i}">${artTile(c.customer.name)}</span>`).join("")}</div>` : ""}
     </section>
-    <nav class="qa" aria-label="Quick actions">
-      <a href="#/sale/new?fresh"><i class="q1">${ico("plus")}</i>New sale</a>
-      <button id="qaPay"><i class="q2">${ico("cash")}</i>Payment</button>
-      <button id="qaRemind"><i class="q3">${ico("wa")}</i>Remind</button>
-      <button id="qaCheck"><i class="q4">${ico("tag")}</i>Price check</button>
+    <nav class="actions" aria-label="Quick actions">
+      <a class="pillbtn pri" href="#/sale/new?fresh">${ico("plus")}New sale</a>
+      <button class="pillbtn" id="qaPay">${ico("cash")}Payment</button>
+      <button class="pillbtn" id="qaRemind">${ico("wa")}Remind</button>
+      <button class="pillbtn" id="qaCheck">${ico("tag")}Price check</button>
     </nav>
-    <label class="cmd">${ico("search")}<span class="sr">Search customers</span><input id="q" placeholder="Find a customer" autocomplete="off"><kbd>/</kbd></label>
-    <div class="results" id="results"></div></div>
-    <div class="col-b"><div class="h"><h2>Today</h2><a href="#/customers">All customers</a></div>
-    ${today ? `<div class="list today">${today}</div>` : `<div class="empty" style="padding:20px">Nobody is late or due in the next 3 days. 🎉</div>`}
-    <div class="h"><h2>This month</h2><a href="#/insights">More</a></div>
-    <div class="tiles">
-      <div class="tile">${ico("cash")}<b class="num">${ghs(o.monthIn)}</b>collected</div>
-      <div class="tile y">${ico("tag")}<b class="num">${o.avgMargin == null ? "–" : Math.round(o.avgMargin * 100) + "%"}</b>average mark-up</div>
-    </div></div></div>`;
+    <div class="homegrid"><div class="col-a">
+      <div class="h"><h2>Chase first</h2><a href="#/customers">See all</a></div>
+      ${today ? `<div class="tracks">${today}</div>` : `<div class="empty">Nobody is late or due in the next 3 days. 🎉</div>`}
+    </div><div class="col-b">
+      <div class="h"><h2>This month</h2><a href="#/insights">Insights</a></div>
+      <div class="tiles">
+        <div class="tile t1"><small>Collected</small><b class="num">${ghs(o.monthIn)}</b></div>
+        <div class="tile t2"><small>Average mark-up</small><b class="num">${o.avgMargin == null ? "–" : Math.round(o.avgMargin * 100) + "%"}</b></div>
+      </div>
+    </div></div>
+    <div class="h"><h2>Your customers</h2><a href="#/customers">See all</a></div>
+    <div class="shelf">${shelf}</div>`;
 }
 function mountHome() {
   $("#sample")?.addEventListener("click", async () => { await loadSample(); toast("Sample shop loaded. Clear it in Settings."); render(); });
@@ -114,10 +132,9 @@ async function customers() {
   const data = await load();
   const cs = data.customers.map((c) => customerState(c, data.sales, data.payments, data.today))
     .sort((a, b) => ({ late: 0, due: 1, ok: 2, paid: 3 }[a.status] - { late: 0, due: 1, ok: 2, paid: 3 }[b.status]) || b.daysLate - a.daysLate || b.balance - a.balance);
-  return `<div class="top"><h1>Customers</h1><button class="iconbtn" id="addC" aria-label="Add customer">${ico("plus")}</button></div>
-    ${cs.length ? `<div class="list">${cs.map((c) => `<a class="li" href="#/customer/${esc(c.customer.id)}"><span class="av" style="background:${grad(c.customer.name)}">${esc(initials(c.customer.name))}</span>
-      <span class="t"><b>${esc(c.customer.name)}</b><small>${esc([c.customer.area, c.open.length ? c.open.length + " open sale" + (c.open.length > 1 ? "s" : "") : "No open sales"].filter(Boolean).join(" · "))}</small></span>
-      <span class="a num">${ghs(c.balance)}<small>${statusWord(c)}</small></span></a>`).join("")}</div>`
+  return `<header class="lt"><div><small class="eyebrow">${cs.length} customer${cs.length === 1 ? "" : "s"}</small><h1>Customers</h1></div><button class="iconbtn" id="addC" aria-label="Add customer">${ico("plus")}</button></header>
+    ${cs.length ? `<div class="grid">${cs.map((c) => `<a class="album" href="#/customer/${esc(c.customer.id)}" data-tilt>${artTile(c.customer.name)}
+      <b>${esc(c.customer.name)}</b><small>${c.balance > 0 ? ghs(c.balance) + " · " : ""}${statusWord(c)}</small></a>`).join("")}</div>`
       : `<div class="empty">${ico("users")}<b>No customers yet</b>They're added when you record a sale, or here.</div>`}`;
 }
 function mountCustomers() { $("#addC")?.addEventListener("click", () => customerSheet()); }
@@ -149,30 +166,34 @@ async function customer(id) {
   const sales = cs.states.sort((a, b) => b.sale.soldOn.localeCompare(a.sale.soldOn));
   const pct = w ? Math.round((w.paid / w.sale.price) * 100) : 100;
   const record = w ? (w.timesLate === 0 && w.timesOnTime > 0 ? "usually pays on time" : w.timesLate > 0 ? `${w.timesLate} payment${w.timesLate > 1 ? "s" : ""} came late before` : "") : "";
-  const cover = cs.status === "late" ? "linear-gradient(160deg,#ef6a5f,#7a1d16)" : cs.status === "paid" ? "linear-gradient(160deg,#3fae7a,#0b4f34)" : grad(c.name);
   const sub = [c.area, cs.open.length ? cs.open.length + " open sale" + (cs.open.length > 1 ? "s" : "") : "nothing owed", record].filter(Boolean).join(" · ");
-  const timeline = (st) => `<div class="list tl">${st.rows.map((r) => {
+  const tracks = (st) => `<div class="tracks plain">${st.rows.map((r, i) => {
       const done = r.paid >= r.amount - 0.004, late = !done && r.due < data.today;
-      const sub = done ? (r.paidOn > r.due ? `${nice(r.paidOn)} · ${daysBetween(r.due, r.paidOn)} days late` : `paid ${nice(r.paidOn)}`) : late ? `due ${nice(r.due)} · ${daysBetween(r.due, data.today)} days late` : r.paid > 0 ? `due ${nice(r.due)} · ${ghs(r.paid)} paid so far` : `due ${nice(r.due)}`;
-      return `<div class="li"><span class="mk ${done ? "ok" : late ? "bad" : ""}">${done ? "✓" : late ? "!" : r.kind === "deposit" ? "D" : r.n}</span><span class="t"><b>${r.kind === "deposit" ? "Deposit" : "Payment " + r.n}</b><small class="${late ? "late" : ""}">${sub}</small></span><span class="a num">${money(r.amount, 2)}</span></div>`;
-    }).join("") || `<div class="li"><span class="t"><b>Paid in full</b></span></div>`}</div>`;
+      const sub = done ? (r.paidOn > r.due ? `paid ${nice(r.paidOn)} · ${daysBetween(r.due, r.paidOn)} days late` : `paid ${nice(r.paidOn)}`) : late ? `due ${nice(r.due)} · ${daysBetween(r.due, data.today)} days late` : r.paid > 0 ? `due ${nice(r.due)} · ${ghs(r.paid)} paid so far` : `due ${nice(r.due)}`;
+      return `<div class="track ${done ? "is-done" : late ? "is-late" : ""}"><span class="no">${done ? "✓" : late ? "!" : r.kind === "deposit" ? "D" : r.n}</span><span class="t"><b>${r.kind === "deposit" ? "Deposit" : "Payment " + r.n}</b><small class="${late ? "late" : ""}">${sub}</small></span><span class="amt num">${money(r.amount, 2)}</span></div>`;
+    }).join("") || `<div class="track"><span class="t"><b>Paid in full</b></span></div>`}</div>`;
   const open = sales.filter((st) => st.balance > 0.004);
-  // layout B: an album-style colour cover, tabs, and Remind / Pay always at the bottom
-  return `<header class="cover" style="background:${cover}">
-      <div class="cover-top"><a class="iconbtn glassbtn" href="#/customers" aria-label="Back">${ico("back")}</a><button class="iconbtn glassbtn" id="editC" aria-label="Edit customer">${ico("gear")}</button></div>
-      <h1>${esc(c.name)}</h1><small>${esc(sub)}</small>
-      <div class="cover-amt num">${w ? `GH₵${money(cs.balance)}<em>left${cs.status === "late" ? " · " + cs.daysLate + " days late" : w.next ? " · next " + nice(w.next.due) : ""}</em>` : `GH₵0<em>all paid up</em>`}</div>
-      ${w ? `<div class="prog"><i style="width:${pct}%"></i></div>` : ""}
+  const [ca, cb] = ART[hashOf(c.name) % ART.length];
+  // an album page: big artwork, title, two pill buttons, payments listed like tracks
+  return `<div class="ambient" style="background:radial-gradient(60% 100% at 20% 0%,${ca}55,transparent 70%),radial-gradient(50% 90% at 80% 0%,${cb}44,transparent 70%)" aria-hidden="true"></div>
+    <div class="navrow"><a class="iconbtn" href="#/customers" aria-label="Back">${ico("back")}</a><button class="iconbtn" id="editC" aria-label="Edit customer">${ico("gear")}</button></div>
+    <header class="albumhead">
+      <div class="bigart" data-tilt>${artTile(c.name, "xl")}</div>
+      <div class="ah-copy">
+        <small class="eyebrow ${cs.status === "late" ? "late" : ""}">${cs.status === "late" ? cs.daysLate + " days late" : cs.status === "paid" ? "All paid up" : cs.status === "due" ? "Payment due soon" : "On track"}</small>
+        <h1>${esc(c.name)}</h1><p class="sub">${esc(sub)}</p>
+        <div class="big num"><span>GH₵</span>${money(cs.balance)}<em>${w ? "left" + (cs.open.length === 1 ? " of " + money(w.sale.price) : "") : "owed"}</em></div>
+        ${w ? `<div class="prog"><i style="width:${pct}%"></i></div><small class="meta">${pct}% paid${w.next ? " · next " + ghs(w.next.amount - w.next.paid) + " on " + nice(w.next.due) : ""}</small>` : ""}
+        <div class="pills dock">${w ? `<a class="pillbtn pri lg" href="#/remind/${esc(w.sale.id)}">${ico("wa")} Remind</a><button class="pillbtn lg" id="pay">${ico("cash")} Record payment</button>` : `<a class="pillbtn pri lg" href="#/sale/new?c=${esc(c.id)}">${ico("plus")} New sale</a>`}</div>
+      </div>
     </header>
-    ${w ? `<div class="dock"><a class="btn wa" href="#/remind/${esc(w.sale.id)}">${ico("wa")} Remind</a><button class="btn pri" id="pay">Record payment</button></div>` : `<div class="dock"><a class="btn pri" href="#/sale/new?c=${esc(c.id)}">${ico("plus")} New sale</a></div>`}
-    <div class="custbody">
-    <div class="seg tabs2" role="tablist"><button role="tab" data-tab="pay" aria-selected="true">Payments</button><button role="tab" data-tab="sales" aria-selected="false">Sales (${sales.length})</button></div>
-    <div data-panel="pay">${open.length ? open.map((st) => `<div class="h"><h2>${esc(st.sale.item)}</h2><span class="num" style="font-size:12.5px;color:var(--mut)">${ghs(st.balance)} left of ${ghs(st.sale.price)}</span></div>${timeline(st)}`).join("") : `<div class="empty" style="margin-top:14px">Nothing owed. Every sale is paid up.</div>`}</div>
-    <div data-panel="sales" hidden>
-      <div class="list" style="margin-top:14px">${sales.map((st) => `<div class="li"><span class="mk ${st.balance > 0.004 ? "" : "ok"}">${st.balance > 0.004 ? "₵" : "✓"}</span><span class="t"><b>${esc(st.sale.item)}</b><small>sold ${nice(st.sale.soldOn)} · ${st.balance > 0.004 ? ghs(st.balance) + " left" : "paid up"}</small></span><span class="a num">${ghs(st.sale.price)}</span></div>`).join("")}</div>
-      <a class="btn ghost" style="margin-top:10px" href="#/sale/new?c=${esc(c.id)}">${ico("plus")} New sale for ${esc(c.name.split(" ")[0])}</a>
-    </div>
-    </div>`;
+    <div class="custbody"><div>
+      ${open.length ? open.map((st) => `<div class="h"><h2>${esc(st.sale.item)}</h2><span class="meta num">${ghs(st.balance)} left of ${ghs(st.sale.price)}</span></div>${tracks(st)}`).join("") : `<div class="empty" style="margin-top:18px">Nothing owed. Every sale is paid up.</div>`}
+    </div><div>
+      <div class="h"><h2>All sales</h2><span class="meta">${sales.length}</span></div>
+      <div class="tracks plain">${sales.map((st) => `<div class="track ${st.balance > 0.004 ? "" : "is-done"}"><span class="no">${st.balance > 0.004 ? "₵" : "✓"}</span><span class="t"><b>${esc(st.sale.item)}</b><small>sold ${nice(st.sale.soldOn)} · ${st.balance > 0.004 ? ghs(st.balance) + " left" : "paid up"}</small></span><span class="amt num">${ghs(st.sale.price)}</span></div>`).join("")}</div>
+      <a class="pillbtn wide" style="margin-top:12px" href="#/sale/new?c=${esc(c.id)}">${ico("plus")} New sale for ${esc(c.name.split(" ")[0])}</a>
+    </div></div>`;
 }
 function mountCustomer(id) {
   $("#editC")?.addEventListener("click", async () => customerSheet(await db.get("customers", id)));
@@ -440,21 +461,21 @@ function mountRemind(saleId) {
 // ---------- insights & settings ----------
 async function insights() {
   const data = await load(), o = overview(data, data.today);
-  return `<div class="top"><h1>Insights</h1></div>
-    <div class="tiles">
-      <div class="tile">${ico("cash")}<b class="num">${ghs(o.monthIn)}</b>collected this month</div>
-      <div class="tile y">${ico("tag")}<b class="num">${o.avgMargin == null ? "–" : Math.round(o.avgMargin * 100) + "%"}</b>average mark-up</div>
-      <div class="tile m">${ico("trend")}<b>Likely sales next month</b>Arrives 29 Dec</div>
-      <div class="tile m">${ico("users")}<b>Reliable and risky payers</b>Arrives 30 Dec</div>
-      <div class="tile m">${ico("route")}<b>Collection route</b>Arrives 31 Dec</div>
-      <div class="tile m">${ico("box")}<b>Reorder alerts</b>Arrives 2 Jan</div>
-    </div>`;
+  const soon = [["trend", "Likely sales next month", "Forecasts from your own sales", "Arrives 29 Dec", "Sales forecast"], ["users", "Reliable and risky payers", "Groups customers by how they pay", "Arrives 30 Dec", "Payer groups"],
+    ["route", "Collection route", "The shortest trip to collect in person", "Arrives 31 Dec", "Route"], ["box", "Reorder alerts", "When to restock, and how much", "Arrives 2 Jan", "Reorder"]];
+  return `<header class="lt"><div><small class="eyebrow">This month</small><h1>Insights</h1></div></header>
+    <div class="tiles big">
+      <div class="tile t1"><small>Collected</small><b class="num">${ghs(o.monthIn)}</b></div>
+      <div class="tile t2"><small>Average mark-up</small><b class="num">${o.avgMargin == null ? "–" : Math.round(o.avgMargin * 100) + "%"}</b></div>
+    </div>
+    <div class="h"><h2>Coming soon</h2></div>
+    <div class="grid">${soon.map(([i, t, d, when, art]) => `<div class="album soon">${artTile(art)}<em class="badge">${when}</em><b>${t}</b><small>${d}</small></div>`).join("")}</div>`;
 }
 
 async function settingsView() {
   const s = await db.settings(), keep = await db.persistent();
   const lb = s.lastBackup ? `Last backup ${nice(s.lastBackup.slice(0, 10))}` : "No backup yet";
-  return `<div class="top"><h1>Settings</h1></div>
+  return `<header class="lt"><div><small class="eyebrow">Your shop</small><h1>Settings</h1></div></header>
     <form id="setf" class="stack" novalidate>
       <div class="two"><label class="field"><span>Your name</span><input name="ownerName" value="${esc(s.ownerName)}" placeholder="Ama"></label>
       <label class="field"><span>Shop name</span><input name="shopName" value="${esc(s.shopName)}" placeholder="Ama's Phones"></label></div>
@@ -462,7 +483,7 @@ async function settingsView() {
       <div class="two"><label class="field"><span>Profit target (%)</span><input name="targetMargin" inputmode="decimal" value="${Math.round(s.targetMargin * 1000) / 10}"></label>
       <label class="field"><span>Value of money (% a year)</span><input name="yearlyRate" inputmode="decimal" value="${Math.round(s.yearlyRate * 1000) / 10}"></label></div>
       <span class="label">Look</span>
-      <div class="seg" role="group" aria-label="Look">${[["auto", "Phone"], ["light", "Day"], ["dark", "Night"]].map(([k, v]) => `<button type="button" data-theme="${k}" aria-pressed="${s.theme === k}">${v}</button>`).join("")}</div>
+      <div class="seg two-seg" role="group" aria-label="Look">${[["dark", "Dark"], ["light", "Light"]].map(([k, v]) => `<button type="button" data-theme="${k}" aria-pressed="${(s.theme === "light" ? "light" : "dark") === k}">${v}</button>`).join("")}</div>
       <button class="btn pri" type="submit">Save settings</button>
     </form>
     <div class="h"><h2>Backup</h2><span style="font-size:12px;color:var(--mut)">${lb}</span></div>
@@ -525,6 +546,33 @@ async function loadSample() {
   await mk(3, "Samsung A15", 1450, 1700, 400, -12, 4, 0);
 }
 
+// "Up next": the most urgent customer, always one tap away (like a mini player)
+async function upNext(hash) {
+  const bar = $("#upnext"); if (!bar) return;
+  if (!/^#\/?$|^#\/customers$|^#\/insights$|^#\/settings$/.test(hash)) { bar.hidden = true; return; }
+  const data = await load(), c = overview(data, data.today).chase[0];
+  if (!c) { bar.hidden = true; return; }
+  const late = c.status === "late";
+  bar.innerHTML = `<a class="un-main" href="#/customer/${esc(c.customer.id)}">${artTile(c.customer.name, "sm")}<span class="t"><small>Up next</small><b>${esc(c.customer.name)}</b><small class="${late ? "late" : "soon"}">${late ? ghs(c.lateAmount) + " · " + c.daysLate + " days late" : ghs(c.worst.next.amount - c.worst.next.paid) + " · due " + nice(c.worst.next.due)}</small></span></a>
+    ${late ? `<a class="un-btn" href="#/remind/${esc(c.worst.sale.id)}" aria-label="Remind ${esc(c.customer.name)}">${ico("wa")}</a>` : `<button class="un-btn" id="unPay" aria-label="Record payment">${ico("cash")}</button>`}`;
+  bar.hidden = false;
+  $("#unPay")?.addEventListener("click", () => paySheet(c.customer.id));
+}
+
+// gentle 3D tilt on artwork under the pointer (computers only, off for reduced motion)
+const canTilt = matchMedia("(hover: hover) and (pointer: fine)").matches && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+function tilt() {
+  if (!canTilt) return;
+  view.querySelectorAll("[data-tilt]").forEach((el) => {
+    el.addEventListener("pointermove", (e) => {
+      const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+      el.style.setProperty("--rx", (-y * 10).toFixed(2) + "deg"); el.style.setProperty("--ry", (x * 12).toFixed(2) + "deg");
+      el.style.setProperty("--gx", (x + 0.5) * 100 + "%"); el.style.setProperty("--gy", (y + 0.5) * 100 + "%");
+    });
+    el.addEventListener("pointerleave", () => { el.style.removeProperty("--rx"); el.style.removeProperty("--ry"); });
+  });
+}
+
 // ---------- router ----------
 const routes = [
   [/^#\/?$/, "home", () => home(), mountHome],
@@ -544,8 +592,11 @@ async function render() {
   if (!hash.startsWith("#/remind")) tone = null;
   const html = await route[2](match);
   const changed = hash !== lastRoute; lastRoute = hash;
-  view.innerHTML = `<div class="${changed ? "view" : ""}">${html}</div>`;
-  view.dataset.screen = route[1];
+  const swap = () => { view.innerHTML = `<div class="${changed ? "view" : ""}">${html}</div>`; view.dataset.screen = hash.startsWith("#/customer/") ? "album" : route[1]; };
+  // smooth page change where the browser supports it (cheap: the browser does the animation)
+  if (changed && document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) await document.startViewTransition(swap).updateCallbackDone; else swap();
+  upNext(hash);
+  tilt();
   document.querySelectorAll(".tabbar a").forEach((a) => (a.dataset.tab === route[1] ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   if (route[3]) await route[3](match);
   if (changed) { scrollTo(0, 0); view.focus({ preventScroll: true }); }

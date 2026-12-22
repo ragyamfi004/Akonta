@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b6b45">
+<meta name="theme-color" content="#000000">
 <title>Akonta</title>
 <meta name="description" content="The debt book that checks your prices. Works offline.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -30,6 +30,7 @@
   <symbol id="i-cash" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></symbol>
 </svg>
 <div class="shell"><div id="banner"></div><main id="view" tabindex="-1"></main></div>
+<aside id="upnext" class="upnext" aria-label="Up next" hidden></aside>
 <nav class="tabbar" aria-label="Main">
   <a class="brand" href="#/" aria-hidden="true" tabindex="-1"><span class="bmark"></span>Akonta</a>
   <a href="#/" data-tab="home" aria-label="Home"><svg class="ico"><use href="#i-home"/></svg><span class="lbl">Home</span></a>

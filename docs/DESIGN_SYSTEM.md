@@ -1,19 +1,28 @@
 # Design system
 
-> Status: **approved 22 December 2026** for the app. The public website has its own dark look (black, violet, 3D scroll story), approved the same day. Tokens live at the top of `app/app.css`.
+> Status: **Apple Music-inspired look, chosen 22 December 2026** (Robert's brief: Apple Music as the only visual reference, dark foundation, controlled purple). It replaces the earlier cream "Midnight + Gold hour" look. Tokens live at the top of `app/app.css`.
 
-## Direction: Midnight + Gold hour
+## Direction
 
-| From | Keep |
-| --- | --- |
-| **A, Midnight** (Linear, Raycast) | Quiet, sharp layout; a search bar that finds a customer or starts a sale; a thin trend line under the main number; dark mode that looks deliberate, not inverted |
-| **B, Gold hour** (Apple Music, Stripe) | A rich hero card with green, gold and blue light behind the main number; customers as colourful album-style cards; "For you" tiles; a floating tab bar with a centre "+" |
+- **Dark first:** true black background, charcoal and graphite layers, soft white text, muted grey metadata. A light look is available in Settings.
+- **One accent:** violet (`#8b5cf6`, `#a78bfa`). Red only for late money, gold for due soon, green for paid.
+- **Artwork:** every customer gets their own generated "album artwork" (a three-colour mesh from their name, with initials). It appears on cards, lists, the home stack and the customer page.
+- **Type:** Inter (closest open font to Apple's), large bold page titles (34–40 px), small uppercase eyebrows, tabular numbers.
+- **Materials:** translucent blurred bars for the tab bar, sidebar and "Up next"; soft shadows; thin 1 px borders.
 
-## Screen layouts (mix of layout A and B, chosen 22 Dec)
+## Screen layouts
 
-- **Home, "Today first":** owed amount with late and due-this-week pills, four quick actions (New sale, Payment, Remind, Price check), a "Today" list with the action on each row, then this month's two numbers.
-- **Customer, "album cover":** a full-width colour cover (red when late, green when paid up), Payments and Sales tabs, and Remind and Record payment fixed at the bottom.
-- **New sale, three steps:** who and what, then the price with the price check shown big, then how they pay.
+- **Home ("Today"):** large title, search, a feature card with the amount owed and a fanned 3D stack of the customers to chase, pill quick actions, "Chase first" as a numbered track list with Remind or Paid on each row, this month's numbers, then a shelf of customer artwork.
+- **Customers:** an artwork grid, like an album library.
+- **Customer:** an album page. Big artwork, name, amount left, Remind and Record payment pills, payments listed like tracks, all sales beside them on computers.
+- **Up next:** a mini-player bar with the most urgent customer and a one-tap Remind or Pay.
+- **New sale:** three steps (who and what, price with the price check, how they pay).
+- **Computers:** translucent sidebar, two columns, centred pop-ups, scaling on big monitors.
+
+## Depth and motion
+
+- CSS 3D only inside the app (fanned artwork stack, artwork that tilts toward the pointer on computers), so it stays fast on 4 GB machines and cheap phones. Real WebGL 3D lives on the website.
+- Page changes use the browser's View Transitions where supported; lists fade in one after another; buttons scale on press. All motion is off with "reduce motion".
 
 ## Rules that already hold
 

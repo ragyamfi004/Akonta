@@ -4,6 +4,11 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Changed (22 Dec, Apple Music-inspired look)
+- New dark look led by artwork: every customer has generated album-style artwork; the customer page is an album page with payments as tracks; Customers is an artwork grid; Insights uses editorial tiles.
+- "Up next" mini bar with the most urgent customer and one-tap Remind or Pay.
+- Translucent tab bar and sidebar, Inter type with large titles, violet accent, smooth page transitions and light CSS 3D (artwork stack and tilt). Light look kept as an option in Settings.
+
 ### Changed (22 Dec, layout mix A + B)
 - Home leads with today: money owed with late and due-this-week pills, four quick actions (New sale, Payment, Remind, Price check), then a "Today" list with Remind or Paid right on each row.
 - Customer page has an album-style colour cover, Payments and Sales tabs, and Remind and Record payment always at the bottom.
