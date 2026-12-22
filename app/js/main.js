@@ -13,14 +13,38 @@ const ico = (n) => `<svg class="ico"><use href="#i-${n}"/></svg>`;
 const initials = (n) => String(n || "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 const nice = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 // Every customer gets their own "album artwork": a soft mesh of three colours picked from their name
-const ART = [ // Ghana gold covers: gold, forest green and kente red, with deep browns. Each customer gets one of these.
-  ["#e0a526", "#5a3a08", "#ffe08a"], ["#1f8a5b", "#0a2e20", "#9fe0b8"], ["#d2452f", "#4a120b", "#ffb199"], ["#0e4d36", "#06150f", "#e0a526"],
-  ["#c98a2b", "#2a1a08", "#f7d38a"], ["#2f9e6e", "#123c2a", "#f2c14e"], ["#a8321f", "#2a0c07", "#f2c14e"], ["#e8c062", "#7a5214", "#fff0c2"], ["#3b6b4a", "#141f17", "#e8604a"]];
+const ART = [ // woven covers: flat cloth colours (base, band, thread), no gradients
+  ["#1f8a5b", "#f2c14e", "#0b0906"], ["#c43d28", "#f2c14e", "#0b0906"], ["#e3a92b", "#0e4d36", "#c43d28"], ["#0e4d36", "#e3a92b", "#f7f1e6"],
+  ["#2a2219", "#e3a92b", "#1f8a5b"], ["#a8321f", "#0e4d36", "#f2c14e"], ["#f2c14e", "#2a2219", "#c43d28"], ["#174f3a", "#f7f1e6", "#e3a92b"], ["#5a2a14", "#f2c14e", "#1f8a5b"]];
 const hashOf = (name) => { let h = 0; for (const ch of String(name)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
-const grad = (name) => { const [a, b, c] = ART[hashOf(name) % ART.length];
-  return `radial-gradient(120% 90% at 88% 8%,${c} 0%,transparent 55%),radial-gradient(110% 90% at 8% 100%,${b} 0%,transparent 62%),linear-gradient(135deg,${a},${b})`; };
-const artTile = (name, cls = "") => `<span class="art ${cls}" style="background:${grad(name)}" aria-hidden="true"><i>${esc(initials(name))}</i></span>`;
+// Each customer's cover is a small woven cloth: flat colour, bands and blocks picked from their name. No gradients.
+const light = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 150; };
+const weave = (name) => {
+  const h = hashOf(name), [a, b, c] = ART[h % ART.length], kind = (h >> 4) % 3, k = (h >> 7) % 4;
+  let g = "";
+  if (kind === 0) { // bands across the top, like strip cloth
+    g = `<rect y="0" width="100" height="${18 + k * 3}" fill="${b}"/><rect y="${22 + k * 3}" width="100" height="5" fill="${c}"/><rect y="${31 + k * 3}" width="100" height="9" fill="${b}"/>`
+      + [0, 1, 2, 3, 4].map((i) => `<rect x="${i * 22 + 4}" y="${4 + k}" width="10" height="10" fill="${c}"/>`).join("");
+  } else if (kind === 1) { // blocks in the top right, like a kente square
+    g = `<rect x="46" y="0" width="54" height="54" fill="${b}"/><rect x="46" y="0" width="27" height="27" fill="${c}"/><rect x="73" y="27" width="27" height="27" fill="${c}"/>`
+      + `<rect x="0" y="58" width="100" height="4" fill="${b}"/><rect x="${10 + k * 6}" y="0" width="4" height="100" fill="${c}" opacity=".9"/>`;
+  } else { // rings from one corner
+    g = [70, 54, 38, 22].map((r, i) => `<circle cx="100" cy="0" r="${r + k * 2}" fill="${i % 2 ? a : (i === 0 ? b : c)}"/>`).join("");
+  }
+  const svg = encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'>${g.replace(/"/g, "'")}</svg>`).replace(/'/g, "%27");
+  return { bg: `${a} url('data:image/svg+xml,${svg}') center/cover`, ink: light(a) ? "#14110c" : "#fff" };
+};
+const grad = (name) => weave(name).bg;
+const artTile = (name, cls = "") => { const w = weave(name); return `<span class="art ${cls}" style="background:${w.bg};--artInk:${w.ink}" aria-hidden="true"><i>${esc(initials(name))}</i></span>`; };
 const statusWord = (c) => c.status === "late" ? `<span class="late">${c.daysLate} day${c.daysLate === 1 ? "" : "s"} late</span>` : c.status === "due" ? `<span class="dueC">Due ${nice(c.worst.next.due)}</span>` : c.status === "paid" ? `<span class="okC">Paid up</span>` : `<span class="okC">On track</span>`;
+
+// The one celebration in the app: the gold cedi coin flips once when a payment is recorded.
+function coinFlip() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const c = document.createElement("div"); c.className = "coinflip"; c.setAttribute("aria-hidden", "true");
+  c.innerHTML = `<img src="coin.svg" alt="" width="96" height="96">`;
+  document.body.append(c); setTimeout(() => c.remove(), 1300);
+}
 
 function toast(msg) {
   document.querySelector(".toast")?.remove();
@@ -71,7 +95,6 @@ async function home() {
   }
   const states = data.customers.map((c) => customerState(c, data.sales, data.payments, data.today));
   const stack = o.chase.slice(0, 3);
-  const glow = stack.length ? (() => { const [x, y] = ART[hashOf(stack[0].customer.name) % ART.length]; return `radial-gradient(70% 90% at 85% 20%,${x}66,transparent 60%),radial-gradient(60% 80% at 60% 100%,${y}55,transparent 60%),`; })() : "";
   // "Today": who to chase, each with its action right on the row
   const today = o.chase.slice(0, 6).map((c, i) => {
     const late = c.status === "late", amt = late ? c.lateAmount : c.worst.next.amount - c.worst.next.paid;
@@ -85,7 +108,7 @@ async function home() {
   return `${head}
     <label class="search">${ico("search")}<span class="sr">Search customers</span><input id="q" placeholder="Find a customer" autocomplete="off"><kbd>/</kbd></label>
     <div class="results" id="results"></div>
-    <section class="feature" style="background:${glow}radial-gradient(90% 120% at 0% 0%,color-mix(in srgb,var(--acc2) 33%,transparent),transparent 60%),var(--s2)" aria-label="Summary">
+    <section class="feature ledger" aria-label="Summary">
       <div class="fcopy"><small class="eyebrow">Owed to you</small>
         <div class="big num"><span>GH₵</span>${money(o.owed)}</div>
         <div class="chips">${o.late > 0 ? `<span class="chip late">${ghs(o.late)} late</span>` : `<span class="chip">Nobody late</span>`}<span class="chip">${ghs(o.dueWeek)} due this week</span></div>
@@ -174,9 +197,8 @@ async function customer(id) {
       return `<div class="track ${done ? "is-done" : late ? "is-late" : ""}"><span class="no">${done ? "✓" : late ? "!" : r.kind === "deposit" ? "D" : r.n}</span><span class="t"><b>${r.kind === "deposit" ? "Deposit" : "Payment " + r.n}</b><small class="${late ? "late" : ""}">${sub}</small></span><span class="amt num">${ghs(r.amount)}</span></div>`;
     }).join("") || `<div class="track"><span class="t"><b>Paid in full</b></span></div>`}</div>`;
   const open = sales.filter((st) => st.balance > 0.004);
-  const [ca, cb] = ART[hashOf(c.name) % ART.length];
   // an album page: big artwork, title, two pill buttons, payments listed like tracks
-  return `<div class="ambient" style="background:radial-gradient(60% 100% at 20% 0%,${ca}55,transparent 70%),radial-gradient(50% 90% at 80% 0%,${cb}44,transparent 70%)" aria-hidden="true"></div>
+  return `<div class="cloth" style="background:${weave(c.name).bg}" aria-hidden="true"></div>
     <div class="navrow"><a class="iconbtn" href="#/customers" aria-label="Back">${ico("back")}</a><button class="iconbtn" id="editC" aria-label="Edit customer">${ico("edit")}</button></div>
     <header class="albumhead">
       <div class="bigart" data-tilt>${artTile(c.name, "xl")}</div>
@@ -226,7 +248,7 @@ async function paySheet(customerId) {
       if (!(amount > 0)) { $("#perr", el).textContent = "Enter an amount more than 0."; return; }
       if (amount > target.balance + 0.004) { $("#perr", el).textContent = `That's more than the ${ghs(target.balance)} left.`; return; }
       await db.put("payments", { id: db.uid(), saleId: target.sale.id, customerId, amount, paidOn: f.get("date") || data.today, method: f.get("method"), createdAt: Date.now() });
-      sheet.close(); toast(`${ghs(amount)} recorded`); render();
+      sheet.close(); coinFlip(); toast(`${ghs(amount)} recorded`); render();
     });
   });
 }

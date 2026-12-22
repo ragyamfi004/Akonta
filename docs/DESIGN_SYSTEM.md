@@ -33,3 +33,13 @@
 - **Tap targets at least 44 px;** works at 360 px wide.
 - **Fonts:** Plus Jakarta Sans for numbers and headings, Inter for text.
 - **Ghana colours** (green, gold, red, black) carry meaning: green is money in, gold is due soon, red is late.
+
+## Ledger and cloth (22 Dec 2026)
+
+Robert's bar: Akonta is for established business people, so it must never look like a generic template. No purple. No gradient glows.
+
+- **Flat surfaces only.** No colour fades or glows anywhere; depth comes from layering and thin lines.
+- **Woven covers.** Each customer's cover is a flat "cloth" (bands, blocks or rings) generated from their name (`weave()` in `app/js/main.js`), in gold, forest green, kente red and brown. Inspired by strip cloth, not copied from any real pattern.
+- **The ledger page.** The Today card, the website's notebook card and its closing call are debt-book pages: faint ruled lines and a red margin line. Price checks get a coloured margin: red loss, gold thin, green good.
+- **Ledger numbers.** Money is set in Geist Mono so figures line up like an account book; headings in Geist, the website's family.
+- **The coin moment.** The gold cedi coin flips once when a payment is recorded (skipped for reduced motion). It is the only celebration in the app.

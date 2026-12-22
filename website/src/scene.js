@@ -20,14 +20,16 @@ export function drawScreen(fontFamily) {
   const g = c.getContext("2d");
   const F = (w, s) => `${w} ${s}px ${fontFamily}`;
   const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
-  const art = (x, y, s, r, [a, b, o], ini) => {
+  const art = (x, y, s, r, [a, b, o], ini) => { // flat woven cover, as in the app: base colour with cloth bands
     g.save(); rr(x, y, s, s, r); g.clip();
-    let lg = g.createLinearGradient(x, y, x + s, y + s); lg.addColorStop(0, a); lg.addColorStop(1, b); g.fillStyle = lg; g.fillRect(x, y, s, s);
-    const rg = g.createRadialGradient(x + s * 0.85, y + s * 0.1, 0, x + s * 0.85, y + s * 0.1, s * 0.9); rg.addColorStop(0, o); rg.addColorStop(1, o + "00");
-    g.fillStyle = rg; g.fillRect(x, y, s, s); g.restore();
+    g.fillStyle = a; g.fillRect(x, y, s, s);
+    g.fillStyle = b; g.fillRect(x, y, s, s * 0.2); g.fillRect(x, y + s * 0.3, s, s * 0.1);
+    g.fillStyle = o; g.fillRect(x, y + s * 0.23, s, s * 0.05); for (let i = 0; i < 5; i++) g.fillRect(x + i * s * 0.22 + s * 0.04, y + s * 0.05, s * 0.1, s * 0.1);
+    g.restore();
     if (ini) { g.fillStyle = "#fff"; g.font = F(800, Math.round(s * 0.26)); g.fillText(ini, x + s * 0.1, y + s * 0.88); }
   };
-  const KM = ["#e0a526", "#5a3a08", "#ffe08a"], EA = ["#1f8a5b", "#0a2e20", "#9fe0b8"], YB = ["#d2452f", "#4a120b", "#ffb199"];
+
+  const KM = ["#1f8a5b", "#f2c14e", "#0b0906"], EA = ["#c43d28", "#f2c14e", "#0b0906"], YB = ["#5a2a14", "#f2c14e", "#1f8a5b"];
   g.fillStyle = "#0b0906"; g.fillRect(0, 0, W, H);
   g.fillStyle = "#f7f1e6"; g.font = F(600, 26); g.fillText("9:41", 48, 66);
   g.fillStyle = "#f2c14e"; g.fillText("● Offline", W - 170, 66);
@@ -37,9 +39,9 @@ export function drawScreen(fontFamily) {
   g.fillStyle = "rgba(247,241,230,.48)"; g.font = F(500, 25); g.fillText("Find a customer", 86, 262);
   // feature card: violet glow and a fanned stack of covers
   rr(40, 310, W - 80, 380, 36); g.save(); g.clip();
-  g.fillStyle = "#1d1912"; g.fillRect(40, 310, W - 80, 380);
-  let rad = g.createRadialGradient(W - 80, 320, 0, W - 80, 320, 360); rad.addColorStop(0, "rgba(227,169,43,.6)"); rad.addColorStop(1, "rgba(227,169,43,0)"); g.fillStyle = rad; g.fillRect(40, 310, W - 80, 380);
-  rad = g.createRadialGradient(80, 700, 0, 80, 700, 300); rad.addColorStop(0, "rgba(31,138,91,.45)"); rad.addColorStop(1, "rgba(31,138,91,0)"); g.fillStyle = rad; g.fillRect(40, 310, W - 80, 380);
+  g.fillStyle = "#14110c"; g.fillRect(40, 310, W - 80, 380); // a ledger page: ruled lines and a red margin
+  g.fillStyle = "rgba(247,241,230,.07)"; for (let ly = 342; ly < 690; ly += 32) g.fillRect(40, ly, W - 80, 2);
+  g.fillStyle = "rgba(232,96,74,.55)"; g.fillRect(62, 310, 2, 380);
   [[EA, 0.22, 26], [YB, 0.12, 12], [KM, 0.02, 0]].forEach(([p, rot, dx]) => { g.save(); g.translate(430 + dx, 470); g.rotate(rot); art(-80, -80, 160, 26, p, p === KM ? "KM" : ""); g.restore(); });
   g.restore();
   g.fillStyle = "rgba(247,241,230,.72)"; g.font = F(700, 20); g.fillText("OWED TO YOU", 76, 370);

@@ -25,14 +25,17 @@ const vec = (b, k, out) => { const [x, y, t] = pick(b, k); return out.copy(x).le
 const hill = (x, z) => 2.0 * Math.exp(-(x * x / 6 + (z + 1) ** 2 / 4)) + 0.6 * Math.exp(-((x + 4) ** 2 + (z - 2) ** 2) / 3) + 0.08 * Math.sin(x * 1.7) * Math.cos(z * 1.3);
 const FLOOR = -3.4;
 
-const PEOPLE = [["Kwame M.", "GH₵600", "9 days late", "#e8604a"], ["Efua A.", "GH₵250", "Pays tomorrow", "#f2c14e"], ["Yaw B.", "GH₵120", "Due Friday", "#e3a92b"], ["Abena O.", "GH₵1,300", "On track", "#47c08a"]];
+// name, amount, status, status colour, woven cover (base, band, thread) as in the app
+const PEOPLE = [["Kwame M.", "GH₵600", "9 days late", "#e8604a", ["#1f8a5b", "#f2c14e", "#0b0906"]], ["Efua A.", "GH₵250", "Pays tomorrow", "#f2c14e", ["#c43d28", "#f2c14e", "#0b0906"]], ["Yaw B.", "GH₵120", "Due Friday", "#d8cfbf", ["#5a2a14", "#f2c14e", "#1f8a5b"]], ["Abena O.", "GH₵1,300", "On track", "#47c08a", ["#e3a92b", "#0e4d36", "#c43d28"]]];
 
-function cardTexture([name, amount, status, col], font) {
+function cardTexture([name, amount, status, col, [a, b, o]], font) {
   const c = document.createElement("canvas"); c.width = 600; c.height = 220; const g = c.getContext("2d");
   g.fillStyle = "rgba(29,25,18,.94)"; g.beginPath(); g.roundRect(2, 2, 596, 216, 40); g.fill();
   g.strokeStyle = "rgba(255,255,255,.16)"; g.lineWidth = 3; g.stroke();
-  g.fillStyle = col; g.beginPath(); g.arc(82, 110, 44, 0, 7); g.fill();
-  g.fillStyle = "#fff"; g.font = `800 34px ${font}`; g.textAlign = "center"; g.fillText(name.split(" ").map((w) => w[0]).join(""), 82, 122);
+  if (col === "#e8604a") { g.fillStyle = col; g.fillRect(22, 30, 6, 160); } // late: a red margin mark, not a glow
+  g.save(); g.beginPath(); g.roundRect(40, 66, 88, 88, 18); g.clip(); g.fillStyle = a; g.fillRect(40, 66, 88, 88);
+  g.fillStyle = b; g.fillRect(40, 66, 88, 18); g.fillRect(40, 92, 88, 8); g.fillStyle = o; g.fillRect(40, 85, 88, 5); g.restore();
+  g.fillStyle = "#fff"; g.font = `800 34px ${font}`; g.font = `800 26px ${font}`; g.textAlign = "left"; g.fillText(name.split(" ").map((w) => w[0]).join(""), 50, 144);
   g.textAlign = "left"; g.font = `700 38px ${font}`; g.fillText(name, 150, 96);
   g.font = `600 28px ${font}`; g.fillStyle = col; g.fillText(status, 150, 146);
   g.fillStyle = "#fff"; g.textAlign = "right"; g.font = `700 38px ${font}`; g.fillText(amount, 566, 122);
@@ -123,12 +126,6 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", be
     m.userData = { u: 0.2 + i * 0.22, scale: 1 - i * 0.07, ry: -0.4 - i * 0.15 };
     cards.add(m); return m;
   });
-  // red glow behind the late customer's card
-  const gc = document.createElement("canvas"); gc.width = 256; gc.height = 128; const gx = gc.getContext("2d");
-  const gr = gx.createRadialGradient(128, 64, 0, 128, 64, 128); gr.addColorStop(0, "rgba(232,96,74,1)"); gr.addColorStop(1, "rgba(232,96,74,0)");
-  gx.setTransform(1, 0, 0, 0.5, 0, 32); gx.fillStyle = gr; gx.fillRect(0, 0, 256, 256);
-  const lateGlow = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.8), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(gc), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
-  cards.add(lateGlow);
 
   // coins drifting through the scene
   const coinGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.07, small ? 24 : 36), ft = coinTexture();
@@ -195,8 +192,6 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", be
       m.position.copy(curve.getPoint(Math.min(0.98, flow))); m.position.y += Math.sin(t * 1.1 + i) * 0.04;
       m.rotation.y = u.ry; m.scale.setScalar(u.scale); m.material.opacity = Math.min(1, cardsOn * 1.5 - i * 0.08);
     });
-    lateGlow.position.copy(cardMeshes[0].position).add(V(0, 0, -0.05)); lateGlow.rotation.y = cardMeshes[0].rotation.y;
-    lateGlow.material.opacity = cardsOn * (0.45 + 0.3 * Math.sin(t * 3.2));
 
     const barO = num(b, P.bars); barMats.forEach((m) => (m.opacity = barO));
     scene.fog.near = num(b, P.fogNear);

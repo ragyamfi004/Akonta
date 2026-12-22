@@ -42,7 +42,7 @@ a{color:inherit}
 .btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;font:600 15px Geist,sans-serif;text-decoration:none;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--ink);cursor:pointer;transition:transform var(--fast) var(--ease),background var(--fast),box-shadow var(--mid) var(--ease)}
 .btn:hover{background:rgba(255,255,255,.08)}
 .btn:active{transform:scale(.97)}
-.btn.p{background:linear-gradient(180deg,#e9b53a,#c98a12);border-color:transparent;color:#1a1206;box-shadow:0 1px 0 rgba(255,255,255,.25) inset,0 10px 30px -10px #e3a92bcc}
+.btn.p{background:#e3a92b;border-color:transparent;color:#1a1206;box-shadow:0 1px 0 rgba(255,255,255,.25) inset,0 10px 30px -10px #e3a92bcc}
 .btn.p:hover{box-shadow:0 1px 0 rgba(255,255,255,.3) inset,0 14px 40px -10px #e3a92b}
 .btn svg{width:16px;height:16px;transition:transform var(--fast) var(--ease)}
 .btn:hover svg{transform:translateX(3px)}
@@ -50,7 +50,7 @@ a{color:inherit}
 /* hero: a tall block; the 3D stays pinned while you scroll through three beats */
 .hero{position:relative;height:330svh;isolation:isolate}
 .pin{position:sticky;top:0;height:100svh;overflow:clip}
-.pin::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(40% 50% at 68% 45%,rgba(227,169,43,.22),transparent 70%),radial-gradient(30% 30% at 15% 20%,rgba(247,214,138,.07),transparent 70%)}
+.pin::before{content:"";position:absolute;inset:0;z-index:-1;background:none}
 /* the 3D lives behind the whole page; --dim darkens it under the sections so the words stay readable */
 .bg3d{position:fixed;inset:0;z-index:0;--dim:0}
 .bg3d::after{content:"";position:absolute;inset:0;background:#0b0906;opacity:var(--dim);pointer-events:none}
@@ -66,7 +66,7 @@ main,footer{position:relative;z-index:1}
 .eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--lav);border:1px solid rgba(247,214,138,.2);background:rgba(227,169,43,.08);padding:5px 12px 5px 6px;border-radius:999px}
 .eyebrow b{font-weight:600;background:var(--violet);color:#1a1206;border-radius:999px;padding:1px 8px;font-size:12px}
 h1{font-size:clamp(38px,4.6vw,64px);line-height:1.02;letter-spacing:-.045em;margin:22px 0 18px;font-weight:700}
-.grad{background:linear-gradient(100deg,#fff 10%,#f7d68a 55%,#e9b53a 95%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.grad{color:#f2c14e}
 .lead{font-size:clamp(17px,1.6vw,20px);color:var(--ink2);max-width:520px;margin:0 0 30px}
 .ctas{display:flex;gap:12px;flex-wrap:wrap}
 .facts{display:flex;gap:22px;margin-top:34px;color:var(--mut);font-size:14px;flex-wrap:wrap}
@@ -78,7 +78,7 @@ h1{font-size:clamp(38px,4.6vw,64px);line-height:1.02;letter-spacing:-.045em;marg
 @keyframes hint{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
 .fallback{display:none;position:absolute;inset:0;place-items:center;padding-left:40%}
 .no-webgl #hero3d{display:none}.no-webgl .fallback{display:grid}
-.fallback .ph{width:240px;height:490px;border-radius:40px;background:linear-gradient(160deg,#1f1d2b,#14110c);border:1px solid var(--line2);box-shadow:var(--e2),0 0 80px -20px #e3a92b;transform:rotateY(-14deg) rotateX(4deg)}
+.fallback .ph{width:240px;height:490px;border-radius:40px;background:#1d1912;border:1px solid var(--line2);box-shadow:var(--e2),0 0 80px -20px #e3a92b;transform:rotateY(-14deg) rotateX(4deg)}
 
 /* sections */
 section{position:relative;padding:104px 0}
@@ -89,7 +89,7 @@ h2 em{font-style:normal;color:var(--mut)}
 
 /* story */
 .story{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center;margin-top:56px}
-.note{position:relative;padding:28px;border-radius:var(--r3);background:linear-gradient(180deg,var(--s2),var(--s1));border:1px solid var(--line);box-shadow:var(--e2)}
+.note{position:relative;padding:28px;border-radius:var(--r3);background:var(--s1) repeating-linear-gradient(180deg,transparent 0 31px,var(--line) 31px 32px);border:1px solid var(--line);box-shadow:var(--e2)}
 .note .line{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px dashed var(--line2);font-size:15px;color:var(--ink2)}
 .note .line:last-child{border-bottom:0}
 .note .line s{color:var(--mut)}
@@ -110,9 +110,9 @@ h2 em{font-style:normal;color:var(--mut)}
 
 /* bento */
 .bento{display:grid;grid-template-columns:repeat(6,1fr);gap:16px;margin-top:56px;perspective:1400px}
-.card{position:relative;grid-column:span 2;min-height:250px;padding:26px;border-radius:var(--r3);background:linear-gradient(180deg,var(--s2),var(--s1));border:1px solid var(--line);box-shadow:var(--e1);overflow:hidden;transform-style:preserve-3d;transition:transform var(--mid) var(--ease),border-color var(--mid)}
+.card{position:relative;grid-column:span 2;min-height:250px;padding:26px;border-radius:var(--r3);background:var(--s1);border:1px solid var(--line);box-shadow:var(--e1);overflow:hidden;transform-style:preserve-3d;transition:transform var(--mid) var(--ease),border-color var(--mid)}
 .card:hover{border-color:var(--line2)}
-.card::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(400px circle at var(--mx,50%) var(--my,0%),rgba(242,193,78,.12),transparent 40%);opacity:0;transition:opacity var(--mid)}
+.card::after{content:"";position:absolute;inset:0;pointer-events:none;background:none;opacity:0;transition:opacity var(--mid)}
 .card:hover::after{opacity:1}
 .card.w3{grid-column:span 3}.card.w4{grid-column:span 4}
 .card h3{margin:0 0 6px;font-size:20px;letter-spacing:-.02em}
@@ -132,7 +132,7 @@ h2 em{font-style:normal;color:var(--mut)}
 .tones span{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--line2);color:var(--ink2)}
 .tones .on{background:var(--violet);border-color:var(--violet);color:#1a1206}
 .off{display:flex;align-items:center;gap:14px}
-.off .ring{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,rgba(227,169,43,.25),transparent 70%);border:1px solid rgba(247,214,138,.25)}
+.off .ring{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:var(--s2);border:1px solid rgba(247,214,138,.25)}
 .spark{width:100%;height:80px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips span{font-size:13px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.03);border:1px solid var(--line);color:var(--ink2)}
@@ -148,7 +148,7 @@ h2 em{font-style:normal;color:var(--mut)}
 
 /* steps */
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:56px;counter-reset:s}
-.step{padding:26px;border-radius:var(--r3);border:1px solid var(--line);background:linear-gradient(180deg,var(--s1),transparent)}
+.step{padding:26px;border-radius:var(--r3);border:1px solid var(--line);background:var(--s1)}
 .step::before{counter-increment:s;content:"0" counter(s);font:600 13px var(--mono);color:var(--lav)}
 .step h3{margin:14px 0 6px;font-size:19px;letter-spacing:-.02em}
 .step p{margin:0;color:var(--ink2);font-size:15px}
@@ -160,7 +160,7 @@ h2 em{font-style:normal;color:var(--mut)}
 .t p{margin:0;color:var(--ink2);font-size:15px}
 
 /* final cta */
-.final{position:relative;margin:40px auto 0;padding:80px 32px;border-radius:32px;text-align:center;overflow:hidden;background:radial-gradient(60% 80% at 50% 0%,rgba(227,169,43,.35),transparent 70%),rgba(20,17,12,.5);border:1px solid var(--line);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.final{position:relative;margin:40px auto 0;padding:80px 32px;border-radius:32px;text-align:center;overflow:hidden;background:var(--s1) repeating-linear-gradient(180deg,transparent 0 31px,var(--line) 31px 32px);border:1px solid var(--line);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
 .final h2{margin:16px auto;max-width:700px}
 .final .sub{margin:0 auto 28px}
 footer{padding:48px 0 40px;color:var(--mut);font-size:14px}
@@ -196,6 +196,9 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;
   .nav .cta .long{display:none}
   .final{padding:56px 20px}
 }
+/* ledger pages: the notebook card and the closing call get the red margin line, like the app's Today card */
+.note::before,.final::before{content:"";position:absolute;left:22px;top:0;bottom:0;width:1px;background:rgba(232,96,74,.5);pointer-events:none}
+.note{padding-left:44px}
 </style>
 </head>
 <body>

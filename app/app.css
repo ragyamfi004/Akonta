@@ -61,15 +61,14 @@ a{color:inherit;text-decoration:none}
 
 /* artwork */
 .art{position:relative;display:block;aspect-ratio:1;border-radius:var(--r2);overflow:hidden;box-shadow:0 10px 24px -14px rgba(0,0,0,.9),inset 0 0 0 1px rgba(255,255,255,.08)}
-.art::after{content:"";position:absolute;inset:0;background:radial-gradient(80% 60% at var(--gx,30%) var(--gy,0%),rgba(255,255,255,.22),transparent 60%);mix-blend-mode:soft-light}
+
 .art i{position:absolute;left:9%;bottom:7%;font:800 clamp(18px,28%,64px)/1 Inter;font-style:normal;color:rgba(255,255,255,.9);letter-spacing:-.04em;text-shadow:0 2px 14px rgba(0,0,0,.25)}
 .art.sm{width:44px;height:44px;border-radius:8px;flex:none}.art.sm i{font-size:15px;left:7px;bottom:5px}
 .art.xl{border-radius:var(--r3)}.art.xl i{font-size:64px}
 
 /* feature (hero) */
 .feature{position:relative;border-radius:var(--r4);padding:20px;overflow:hidden;isolation:isolate;margin-top:14px;display:flex;align-items:center;gap:16px;min-height:200px;box-shadow:inset 0 0 0 1px var(--line)}
-.feature::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,transparent 30%,rgba(0,0,0,.35));pointer-events:none}
-:root[data-theme=light] .feature::before{background:none}
+.feature::before{content:"";position:absolute;left:22px;top:0;bottom:0;width:1px;z-index:-1;background:color-mix(in srgb,var(--red) 55%,transparent);pointer-events:none} /* the red margin line of a ledger page */
 .fcopy{flex:1;min-width:0}
 .feature .big,.albumhead .big{font:800 46px/1 Inter;letter-spacing:-.04em;margin:8px 0 10px}
 .big span{font-size:20px;color:var(--ink2);margin-right:4px;font-weight:700;letter-spacing:-.01em}
@@ -80,7 +79,7 @@ a{color:inherit;text-decoration:none}
 .chip.late{background:color-mix(in srgb,var(--red) 18%,transparent);color:var(--red)}
 .spark{display:block;width:100%;height:34px;margin:12px 0 4px;color:var(--acc)}
 .feature .meta{display:block}
-.empty-feature{display:block;background:radial-gradient(80% 120% at 100% 0%,color-mix(in srgb,var(--acc2) 47%,transparent),transparent 60%),radial-gradient(70% 100% at 0% 100%,color-mix(in srgb,var(--orchid) 27%,transparent),transparent 60%),var(--s2)}
+.empty-feature{display:block;background:var(--s1)}
 .empty-feature h2{font-size:28px;margin:6px 0 6px;font-weight:800}.empty-feature p{color:var(--ink2);margin:0 0 16px;max-width:440px}
 /* fanned stack of artwork: light CSS 3D, no WebGL */
 .fan{position:relative;width:132px;height:150px;flex:none;perspective:700px;transform-style:preserve-3d}
@@ -143,12 +142,12 @@ a{color:inherit;text-decoration:none}
 .tile{border-radius:var(--r3);padding:14px;min-height:96px;display:flex;flex-direction:column;justify-content:space-between;background:var(--s2);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden;position:relative}
 .tile small{font-size:12.5px;color:var(--ink2);font-weight:500}
 .tile b{font:800 24px Inter;letter-spacing:-.03em}
-.tile.t1{background:radial-gradient(90% 120% at 100% 0%,color-mix(in srgb,var(--green) 25%,transparent),transparent 60%),var(--s2)}
-.tile.t2{background:radial-gradient(90% 120% at 100% 0%,color-mix(in srgb,var(--acc) 35%,transparent),transparent 60%),var(--s2)}
+.tile.t1{background:var(--s1)}
+.tile.t2{background:var(--s1)}
 .tiles.big .tile{min-height:130px}.tiles.big .tile b{font-size:32px}
 
 /* customer album page */
-.ambient{position:absolute;left:-18px;right:-18px;top:-60px;height:460px;z-index:-1;pointer-events:none;filter:blur(10px);mask-image:linear-gradient(#000,transparent)}
+
 #view>div{position:relative;isolation:isolate}
 .navrow{display:flex;justify-content:space-between;margin:6px 0 8px}
 .albumhead{display:flex;flex-direction:column;align-items:center;text-align:center;gap:16px}
@@ -159,7 +158,7 @@ a{color:inherit;text-decoration:none}
 .albumhead .sub{margin:0;color:var(--ink2);font-size:14px}
 .albumhead .big{font-size:34px;margin:12px 0 8px}
 .prog{height:4px;border-radius:99px;background:var(--s4);overflow:hidden;max-width:420px;margin:0 auto 6px}
-.prog i{display:block;height:100%;background:linear-gradient(90deg,var(--acc2),var(--orchid));border-radius:99px;transition:width .8s var(--ease)}
+.prog i{display:block;height:100%;background:var(--acc2);border-radius:99px;transition:width .8s var(--ease)}
 .albumhead .pills{justify-content:center;margin-top:16px}
 .albumhead .pills .pillbtn{flex:1;max-width:220px}
 .custbody>div:empty{display:none}
@@ -199,9 +198,9 @@ a{color:inherit;text-decoration:none}
 .seg button{padding:8px 6px;border-radius:8px;border:0;background:none;cursor:pointer;min-height:36px;color:var(--ink2);transition:background .2s,color .2s}
 .seg button[aria-pressed=true]{background:var(--s4);color:var(--ink);font-weight:600;box-shadow:0 2px 8px -2px rgba(0,0,0,.4)}
 .label{font-size:13px;color:var(--mut);margin:18px 4px 8px;display:block}
-.check{border-radius:var(--r3);padding:14px 16px;font-size:13.5px;line-height:1.5;margin:12px 0;color:#fff;position:relative;overflow:hidden;background:radial-gradient(100% 140% at 100% 0%,color-mix(in srgb,var(--red) 55%,transparent),transparent 60%),color-mix(in srgb,var(--red) 14%,var(--card))}
-.check.good{background:radial-gradient(100% 140% at 100% 0%,color-mix(in srgb,var(--green) 45%,transparent),transparent 60%),color-mix(in srgb,var(--green) 12%,var(--card))}
-.check.thin{background:radial-gradient(100% 140% at 100% 0%,color-mix(in srgb,var(--acc) 60%,transparent),transparent 60%),radial-gradient(80% 120% at 0% 100%,color-mix(in srgb,var(--orchid) 30%,transparent),transparent 60%),color-mix(in srgb,var(--deep) 45%,var(--card))}
+.check{border-radius:var(--r3);padding:14px 16px;font-size:13.5px;line-height:1.5;margin:12px 0;color:#fff;position:relative;overflow:hidden;background:var(--card)}
+.check.good{background:var(--card)}
+.check.thin{background:var(--card)}
 .check b{display:block;font:800 19px Inter;letter-spacing:-.02em;margin-bottom:2px}
 .check u{text-decoration:none;font-weight:700;color:#ffd77a}
 .check button{background:rgba(255,255,255,.16);border:0;color:#fff;border-radius:999px;padding:6px 12px;font:600 12.5px Inter;margin-top:10px;cursor:pointer;backdrop-filter:blur(10px)}
@@ -220,7 +219,7 @@ a{color:inherit;text-decoration:none}
 .stp .field+.field{margin-top:10px}
 
 /* working ("Why?") */
-.hero{position:relative;border-radius:var(--r4);padding:16px;color:var(--ink);overflow:hidden;background:radial-gradient(100% 140% at 100% 0%,color-mix(in srgb,var(--acc) 45%,transparent),transparent 60%),var(--s2)}
+.hero{position:relative;border-radius:var(--r4);padding:16px;color:var(--ink);overflow:hidden;background:var(--s1)}
 .hero small{font-size:12.5px;color:var(--ink2);display:block}
 .hero .big{font:800 40px/1.05 Inter;letter-spacing:-.04em;margin:6px 0 3px}
 .gauge{position:relative;height:6px;border-radius:99px;background:linear-gradient(90deg,var(--red) 0 25%,var(--gold) 25% 45%,var(--green) 45%);margin:14px 0 6px}
@@ -235,7 +234,7 @@ a{color:inherit;text-decoration:none}
 .tones{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px}
 .tones button{font-size:14px;border:0;border-radius:99px;padding:8px 16px;background:var(--s3);cursor:pointer;min-height:38px;color:var(--ink);transition:background .2s}
 .tones button[aria-pressed=true]{background:var(--acc2);color:var(--accInk)}
-.chat{background:radial-gradient(80% 100% at 100% 0%,color-mix(in srgb,var(--acc) 15%,transparent),transparent 60%),var(--s1);border-radius:var(--r4);padding:16px;box-shadow:inset 0 0 0 1px var(--line)}
+.chat{background:var(--s1);border-radius:var(--r4);padding:16px;box-shadow:inset 0 0 0 1px var(--line)}
 .bub{background:var(--bubble);color:var(--bubbleInk);border-radius:18px 18px 4px 18px;padding:12px 14px;font-size:15px;line-height:1.5;white-space:pre-wrap;margin-left:10%}
 .hint{font-size:12.5px;color:var(--mut);margin:12px 4px}
 
@@ -329,7 +328,6 @@ dialog::backdrop{background:rgba(0,0,0,.55);backdrop-filter:blur(6px)}
   .prog{margin:0 0 6px}
   .albumhead .pills{justify-content:flex-start}.albumhead .pills .pillbtn{flex:none}
   .custbody{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:40px;align-items:start;margin-top:10px}
-  .ambient{height:560px;left:-64px;right:-64px;top:-80px}
   .upnext{left:auto;right:28px;transform:none;bottom:24px;width:360px;animation-name:rise2}
   @keyframes rise2{from{opacity:0;transform:translateY(16px)}}
   .toast{top:24px;left:calc(50% + 120px)}
@@ -343,3 +341,25 @@ dialog::backdrop{background:rgba(0,0,0,.55);backdrop-filter:blur(6px)}
 .album.soon .art i{display:none}
 .ph-amt{display:none}
 @media (max-width:639px){.tracks .track:has(.pillbtn) .amt{display:none}.ph-amt{display:inline}}
+
+/* ===== Ledger and cloth: flat surfaces, no glows. Money is set in a ledger typeface. ===== */
+.num,.big,.amt{font-family:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace!important;letter-spacing:-.03em}
+h1,h2,.lt h1{font-family:Geist,Inter,system-ui,sans-serif;letter-spacing:-.04em}
+.art i{color:var(--artInk,#fff);text-shadow:none}
+.feature.ledger{background:var(--s1) repeating-linear-gradient(180deg,transparent 0 31px,var(--line) 31px 32px);box-shadow:inset 0 0 0 1px var(--line)}
+.feature.ledger>*:not(.fan){padding-left:18px}
+.empty-feature{background:var(--s1) repeating-linear-gradient(180deg,transparent 0 31px,var(--line) 31px 32px)}
+.tile.t1,.tile.t2{box-shadow:inset 0 0 0 1px var(--line)}
+.tile.t1 b{color:var(--green)}.tile.t2 b{color:var(--acc)}
+.check,.check.good,.check.thin{box-shadow:inset 0 0 0 1px var(--line);border-left:4px solid var(--red)}
+.check.good{border-left-color:var(--green)}.check.thin{border-left-color:var(--gold)}
+.hero{box-shadow:inset 0 0 0 1px var(--line)}
+.feature.ledger .chip{white-space:nowrap;font-size:11.5px}
+.fan .art{box-shadow:0 14px 30px -14px rgba(0,0,0,.9),inset 0 0 0 1px rgba(255,255,255,.12)}
+/* customer page: a strip of the customer's own cloth across the top, instead of a glow */
+.cloth{height:10px;margin:-2px -18px 10px;border-radius:0 0 4px 4px;background-size:cover!important}
+@media(min-width:1000px){.cloth{margin:-30px 0 18px;border-radius:0 0 6px 6px;height:12px}}
+/* coin flip: one turn and a lift, then gone */
+.coinflip{position:fixed;left:50%;top:38%;z-index:70;pointer-events:none;perspective:600px;transform:translate(-50%,-50%)}
+.coinflip img{display:block;border-radius:24px;box-shadow:0 30px 60px -20px rgba(0,0,0,.8);animation:flip 1.2s var(--ease) forwards}
+@keyframes flip{0%{transform:translateY(40px) rotateY(0) scale(.6);opacity:0}25%{opacity:1}70%{transform:translateY(-10px) rotateY(720deg) scale(1);opacity:1}100%{transform:translateY(-30px) rotateY(720deg) scale(.9);opacity:0}}
