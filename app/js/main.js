@@ -63,7 +63,7 @@ async function home() {
   const data = await load(), s = data.settings, o = overview(data, data.today);
   const name = s.ownerName ? ", " + esc(s.ownerName) : "";
   const dateLine = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
-  const head = `<header class="lt"><div><small class="eyebrow">${dateLine}</small><h1>Today</h1></div><a class="me" href="#/settings" aria-label="Settings" style="background:${grad(s.ownerName || "A")}">${esc(initials(s.ownerName || s.shopName || "A"))}</a></header>`;
+  const head = `<a class="tosite" href="../" aria-label="Back to the Akonta website">${ico("back")}Website</a><header class="lt"><div><small class="eyebrow">${dateLine}</small><h1>Today</h1></div><a class="me" href="#/settings" aria-label="Settings" style="background:${grad(s.ownerName || "A")}">${esc(initials(s.ownerName || s.shopName || "A"))}</a></header>`;
   if (!data.customers.length) {
     return `${head}
       <section class="feature empty-feature"><small class="eyebrow">Akwaaba${name}</small><h2>Your debt book is empty</h2><p>Record a sale on credit and Akonta keeps every payment, tells you who to chase, and checks your price.</p>
