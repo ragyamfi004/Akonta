@@ -95,7 +95,7 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", be
 
   // glass cedi
   // glass look without "transmission", which re-draws the whole scene a second time every frame
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0xcdbcff, roughness: 0.04, metalness: 0.2, transparent: true, opacity: 0.26, iridescence: 1, iridescenceIOR: 1.6, clearcoat: 1, envMapIntensity: 2.2, emissive: 0x2a1670, emissiveIntensity: 0.35, depthWrite: false, side: THREE.DoubleSide });
+  const glass = new THREE.MeshStandardMaterial({ color: 0xcdbcff, roughness: 0.08, metalness: 0.35, transparent: true, opacity: 0.3, envMapIntensity: 2.4, emissive: 0x2a1670, emissiveIntensity: 0.45, depthWrite: false });
   const s = new THREE.Shape(); s.absarc(0, 0, 2, 0.75, Math.PI * 2 - 0.75, false); s.absarc(0, 0, 1.25, Math.PI * 2 - 0.75, 0.75, true);
   const cg = new THREE.ExtrudeGeometry(s, { depth: 0.7, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.1, bevelSegments: small ? 3 : 5, curveSegments: small ? 36 : 56 }); cg.center();
   const cedi = new THREE.Group(); cedi.add(new THREE.Mesh(cg, glass));
@@ -168,11 +168,11 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", be
   }
   const ro = new ResizeObserver(() => { resize(); frame(0); }); ro.observe(canvas);
 
-  let t = 0, last = performance.now(), running = false, raf = 0;
+  let t = 0, last = performance.now(), running = false, raf = 0, forceBeat = null;
   function frame(dt) {
     t += dt;
     cur.x += (target.x - cur.x) * (reduced ? 1 : 0.06); cur.y += (target.y - cur.y) * (reduced ? 1 : 0.06);
-    const b = beat();
+    const b = forceBeat ?? beat();
     const zoom = portrait ? 1.55 : 1, sx = portrait ? 0.5 : 1, sk = portrait ? 0.72 : 1; // phones: pull things toward the middle and shrink them
 
     vec(b, P.cam, camera.position); camera.position.z *= zoom; camera.position.y *= portrait ? 1.1 : 1;
@@ -227,8 +227,8 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", be
     const gap = now - last, idle = now - lastInput > 1500;
     if (idle && (skip = !skip)) return;
     if (!idle) { seen++; if (gap > 24) slow++; }
-    if (seen >= 90) {
-      if (slow > 45 && dprIdx < DPR_STEPS.length - 1) { renderer.setPixelRatio(DPR_STEPS[++dprIdx]); resize(); }
+    if (seen >= 30) {
+      if (slow > 12 && dprIdx < DPR_STEPS.length - 1) { renderer.setPixelRatio(DPR_STEPS[++dprIdx]); resize(); }
       seen = slow = 0;
     }
     frame(Math.min(gap / 1000, 0.05)); last = now;
@@ -242,7 +242,18 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", be
   const onVis = () => setRunning(visible); document.addEventListener("visibilitychange", onVis);
   const onScroll = () => { if (!running && visible) frame(0); }; addEventListener("scroll", onScroll, { passive: true }); // reduced motion: still follows scroll, no drift
 
-  resize(); frame(0); setRunning(true);
+  // Warm-up before the first scroll: the browser prepares every shader and picture only when it first draws them,
+  // which made the first seconds of scrolling stutter. Draw every pose once now, with nothing hidden, so it's all ready.
+  resize();
+  const culled = [];
+  scene.traverse((o) => {
+    if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; }
+    const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach((x) => { for (const k of ["map", "emissiveMap"]) if (x[k]) renderer.initTexture(x[k]); });
+  });
+  renderer.compile(scene, camera);
+  for (let i = 0; i <= 6; i += 0.5) { forceBeat = i; frame(0); }
+  forceBeat = null; culled.forEach((o) => (o.frustumCulled = true));
+  frame(0); setRunning(true);
   return { render: () => frame(0), dispose() {
     setRunning(false); io.disconnect(); ro.disconnect();
     removeEventListener("pointermove", onPointer); removeEventListener("scroll", onScroll); removeEventListener("scroll", poke); removeEventListener("pointermove", poke); document.removeEventListener("visibilitychange", onVis);
