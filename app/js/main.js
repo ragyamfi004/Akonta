@@ -13,9 +13,9 @@ const ico = (n) => `<svg class="ico"><use href="#i-${n}"/></svg>`;
 const initials = (n) => String(n || "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 const nice = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 // Every customer gets their own "album artwork": a soft mesh of three colours picked from their name
-const ART = [ // Akonta's own artwork palette: hand-picked trios that sit with the iris accent
-  ["#7b55e8", "#2e1670", "#e58ad4"], ["#f07a86", "#4a1840", "#edb862"], ["#4f6cf0", "#1b1650", "#b59cff"], ["#edb862", "#7a2f2a", "#ffd9a6"],
-  ["#5fc4a4", "#173847", "#b59cff"], ["#e58ad4", "#3a1c8c", "#ffb7c9"], ["#56a8d6", "#1c2558", "#d2c4ff"], ["#b46cf2", "#46124e", "#ff9f86"], ["#ff9f86", "#5b2ee0", "#ffd3c2"]];
+const ART = [ // Ghana gold covers: gold, forest green and kente red, with deep browns. Each customer gets one of these.
+  ["#e0a526", "#5a3a08", "#ffe08a"], ["#1f8a5b", "#0a2e20", "#9fe0b8"], ["#d2452f", "#4a120b", "#ffb199"], ["#0e4d36", "#06150f", "#e0a526"],
+  ["#c98a2b", "#2a1a08", "#f7d38a"], ["#2f9e6e", "#123c2a", "#f2c14e"], ["#a8321f", "#2a0c07", "#f2c14e"], ["#e8c062", "#7a5214", "#fff0c2"], ["#3b6b4a", "#141f17", "#e8604a"]];
 const hashOf = (name) => { let h = 0; for (const ch of String(name)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
 const grad = (name) => { const [a, b, c] = ART[hashOf(name) % ART.length];
   return `radial-gradient(120% 90% at 88% 8%,${c} 0%,transparent 55%),radial-gradient(110% 90% at 8% 100%,${b} 0%,transparent 62%),linear-gradient(135deg,${a},${b})`; };
@@ -37,7 +37,7 @@ async function load() {
 function applyTheme(theme) {
   if (theme === "light") document.documentElement.setAttribute("data-theme", "light");
   else document.documentElement.removeAttribute("data-theme");
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "light" ? "#fcfbfe" : "#050407");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "light" ? "#fbf8f1" : "#0b0906");
 }
 
 // ---------- sheet (bottom drawer) ----------

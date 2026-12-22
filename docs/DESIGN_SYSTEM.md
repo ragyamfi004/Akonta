@@ -5,7 +5,7 @@
 ## Direction
 
 - **Dark first:** true black background, charcoal and graphite layers, soft white text, muted grey metadata. A light look is available in Settings.
-- **One accent:** violet (`#8b5cf6`, `#a78bfa`). Red only for late money, gold for due soon, green for paid.
+- **Colours: "Ghana gold"** (Robert chose it 22 Dec, replacing violet because violet on black looked generic). Warm black `#0b0906`, gold for actions `#e3a92b` / `#f2c14e`, forest green `#0e4d36` / `#2f9e6e`, kente red `#e8604a` only for late money. The interface stays neutral; colour comes from the customer covers (gold, green and red sets in `ART`). The logo is a gold cedi coin (`app/coin.svg`).
 - **Artwork:** every customer gets their own generated "album artwork" (a three-colour mesh from their name, with initials). It appears on cards, lists, the home stack and the customer page.
 - **Type:** Inter (closest open font to Apple's), large bold page titles (34–40 px), small uppercase eyebrows, tabular numbers.
 - **Materials:** translucent blurred bars for the tab bar, sidebar and "Up next"; soft shadows; thin 1 px borders.
