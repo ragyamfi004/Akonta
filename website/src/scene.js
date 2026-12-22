@@ -14,49 +14,62 @@ export function roundedRect(w, h, r) {
 
 // The phone's screen is drawn with the 2D canvas: the app's real home screen layout.
 export function drawScreen(fontFamily) {
+  // the phone shows the real app: dark, violet, artwork-led (same palette as app/app.css)
   const W = 620, H = 1300, c = document.createElement("canvas");
   c.width = W; c.height = H;
   const g = c.getContext("2d");
   const F = (w, s) => `${w} ${s}px ${fontFamily}`;
   const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
-  g.fillStyle = "#0b0e0c"; g.fillRect(0, 0, W, H);
-  g.fillStyle = "#eef1ec"; g.font = F(600, 26); g.fillText("9:41", 48, 66);
-  g.fillStyle = "#3fd18f"; g.fillText("● Offline", W - 170, 66);
-  g.fillStyle = "#eef1ec"; g.font = F(800, 44); g.fillText("Good evening, Ama", 40, 150);
-  rr(40, 185, W - 80, 74, 22); g.fillStyle = "#121714"; g.fill(); g.strokeStyle = "#232a26"; g.lineWidth = 2; g.stroke();
-  g.fillStyle = "#7f8a83"; g.font = F(500, 26); g.fillText("Search or add a sale", 92, 232);
-  // hero card with green, gold and blue light
-  rr(40, 290, W - 80, 420, 44); g.save(); g.clip();
-  g.fillStyle = "#0f3a28"; g.fillRect(40, 290, W - 80, 420);
-  let rad = g.createRadialGradient(W - 60, 300, 0, W - 60, 300, 330); rad.addColorStop(0, "rgba(233,183,48,.9)"); rad.addColorStop(1, "rgba(233,183,48,0)");
-  g.fillStyle = rad; g.fillRect(40, 290, W - 80, 420);
-  rad = g.createRadialGradient(60, 720, 0, 60, 720, 320); rad.addColorStop(0, "rgba(31,158,192,.9)"); rad.addColorStop(1, "rgba(31,158,192,0)");
-  g.fillStyle = rad; g.fillRect(40, 290, W - 80, 420);
+  const art = (x, y, s, r, [a, b, o], ini) => {
+    g.save(); rr(x, y, s, s, r); g.clip();
+    let lg = g.createLinearGradient(x, y, x + s, y + s); lg.addColorStop(0, a); lg.addColorStop(1, b); g.fillStyle = lg; g.fillRect(x, y, s, s);
+    const rg = g.createRadialGradient(x + s * 0.85, y + s * 0.1, 0, x + s * 0.85, y + s * 0.1, s * 0.9); rg.addColorStop(0, o); rg.addColorStop(1, o + "00");
+    g.fillStyle = rg; g.fillRect(x, y, s, s); g.restore();
+    if (ini) { g.fillStyle = "#fff"; g.font = F(800, Math.round(s * 0.26)); g.fillText(ini, x + s * 0.1, y + s * 0.88); }
+  };
+  const KM = ["#edb862", "#7a2f2a", "#ffd9a6"], EA = ["#e58ad4", "#3a1c8c", "#ffb7c9"], YB = ["#7b55e8", "#2e1670", "#e58ad4"];
+  g.fillStyle = "#050407"; g.fillRect(0, 0, W, H);
+  g.fillStyle = "#f4f1fa"; g.font = F(600, 26); g.fillText("9:41", 48, 66);
+  g.fillStyle = "#b59cff"; g.fillText("● Offline", W - 170, 66);
+  g.fillStyle = "rgba(236,230,250,.48)"; g.font = F(700, 20); g.fillText("TUESDAY 22 DECEMBER", 40, 128);
+  g.fillStyle = "#f4f1fa"; g.font = F(800, 64); g.fillText("Today", 40, 192);
+  rr(40, 220, W - 80, 66, 18); g.fillStyle = "#15121c"; g.fill();
+  g.fillStyle = "rgba(236,230,250,.48)"; g.font = F(500, 25); g.fillText("Find a customer", 86, 262);
+  // feature card: violet glow and a fanned stack of covers
+  rr(40, 310, W - 80, 380, 36); g.save(); g.clip();
+  g.fillStyle = "#15121c"; g.fillRect(40, 310, W - 80, 380);
+  let rad = g.createRadialGradient(W - 80, 320, 0, W - 80, 320, 360); rad.addColorStop(0, "rgba(123,85,232,.75)"); rad.addColorStop(1, "rgba(123,85,232,0)"); g.fillStyle = rad; g.fillRect(40, 310, W - 80, 380);
+  rad = g.createRadialGradient(80, 700, 0, 80, 700, 300); rad.addColorStop(0, "rgba(229,138,212,.4)"); rad.addColorStop(1, "rgba(229,138,212,0)"); g.fillStyle = rad; g.fillRect(40, 310, W - 80, 380);
+  [[EA, 0.22, 26], [YB, 0.12, 12], [KM, 0.02, 0]].forEach(([p, rot, dx]) => { g.save(); g.translate(430 + dx, 470); g.rotate(rot); art(-80, -80, 160, 26, p, p === KM ? "KM" : ""); g.restore(); });
   g.restore();
-  g.fillStyle = "rgba(255,255,255,.85)"; g.font = F(500, 26); g.fillText("People owe you", 76, 350);
-  g.fillStyle = "#fff"; g.font = F(800, 96); g.fillText("4,860", 168, 450);
-  g.font = F(700, 38); g.fillStyle = "rgba(255,255,255,.7)"; g.fillText("GH₵", 76, 448);
-  g.font = F(500, 24); g.fillStyle = "rgba(255,255,255,.85)"; g.fillText("↓ GH₵1,240 came in this week", 76, 494);
-  g.beginPath(); [26, 22, 25, 16, 19, 10, 13, 5, 8].forEach((v, i) => { const x = 76 + i * 58, y = 520 + v * 2.2; i ? g.lineTo(x, y) : g.moveTo(x, y); });
-  g.strokeStyle = "#3fd18f"; g.lineWidth = 4; g.stroke();
-  [["Late", "980", "#ff8a7d"], ["This week", "1,350", "#fff"], ["Customers", "12", "#fff"]].forEach(([k, v, col], i) => {
-    const x = 76 + i * 160; rr(x, 590, 144, 92, 22); g.fillStyle = "rgba(255,255,255,.16)"; g.fill();
-    g.fillStyle = "rgba(255,255,255,.85)"; g.font = F(500, 20); g.fillText(k, x + 18, 626);
-    g.fillStyle = col; g.font = F(700, 30); g.fillText(v, x + 18, 664);
+  g.fillStyle = "rgba(236,230,250,.72)"; g.font = F(700, 20); g.fillText("OWED TO YOU", 76, 370);
+  g.fillStyle = "rgba(236,230,250,.72)"; g.font = F(700, 34); g.fillText("GH₵", 76, 450);
+  g.fillStyle = "#fff"; g.font = F(800, 84); g.fillText("4,860", 156, 452);
+  rr(76, 482, 170, 40, 20); g.fillStyle = "rgba(240,122,134,.22)"; g.fill(); g.fillStyle = "#f07a86"; g.font = F(600, 20); g.fillText("GH₵980 late", 94, 509);
+  g.beginPath(); [26, 22, 25, 16, 19, 10, 13, 5, 8].forEach((v, i) => { const x = 76 + i * 34, y = 590 + v * 2; i ? g.lineTo(x, y) : g.moveTo(x, y); });
+  g.strokeStyle = "#b59cff"; g.lineWidth = 4; g.stroke();
+  g.fillStyle = "rgba(236,230,250,.48)"; g.font = F(500, 20); g.fillText("GH₵1,240 came in this week", 76, 660);
+  // pill actions
+  [["+ New sale", 1, 190], ["Payment", 0, 150], ["Remind", 0, 140]].forEach(([t, pri, w], i, a) => {
+    const x = 40 + a.slice(0, i).reduce((s, q) => s + q[2] + 14, 0);
+    rr(x, 714, w, 58, 29); g.fillStyle = pri ? "#7b55e8" : "#1e1a27"; g.fill(); g.fillStyle = "#fff"; g.font = F(600, 23); g.fillText(t, x + 24, 751);
   });
-  g.fillStyle = "#eef1ec"; g.font = F(800, 32); g.fillText("Chase today", 40, 780);
-  g.fillStyle = "#3fd18f"; g.font = F(600, 22); g.fillText("See all", W - 120, 780);
-  [["KM", "#ef6a5f", "#8a1d16", "9d late", "Kwame M.", "GH₵ 600"], ["EA", "#f2c94c", "#a8780c", "Tmrw", "Efua A.", "GH₵ 250"], ["YB", "#3aa7c9", "#1f4f6b", "Fri", "Yaw B.", "GH₵ 120"]].forEach(([ini, a, b, tag, nm, amt], i) => {
-    const x = 40 + i * 186; const lg = g.createLinearGradient(x, 810, x + 170, 980); lg.addColorStop(0, a); lg.addColorStop(1, b);
-    rr(x, 810, 170, 170, 34); g.fillStyle = lg; g.fill();
-    g.fillStyle = "#fff"; g.font = F(800, 40); g.fillText(ini, x + 20, 958);
-    g.fillStyle = "rgba(0,0,0,.4)"; rr(x + 170 - 104, 826, 90, 34, 17); g.fill(); g.fillStyle = "#fff"; g.font = F(600, 18); g.fillText(tag, x + 170 - 92, 849);
-    g.fillStyle = "#eef1ec"; g.font = F(600, 24); g.fillText(nm, x + 2, 1020);
-    g.fillStyle = "#7f8a83"; g.font = F(500, 21); g.fillText(amt, x + 2, 1052);
+  g.fillStyle = "#f4f1fa"; g.font = F(800, 34); g.fillText("Chase first", 40, 836);
+  g.fillStyle = "#b59cff"; g.font = F(600, 22); g.fillText("See all", W - 120, 836);
+  [["Kwame Mensah", "9 days late · GH₵600", "#f07a86", KM, "KM", 1], ["Efua Asante", "Due tomorrow · GH₵250", "#edb862", EA, "EA", 0], ["Yaw Boateng", "Due Friday · GH₵120", "rgba(236,230,250,.48)", YB, "YB", 0]].forEach(([nm, sub, col, p, ini, late], i) => {
+    const y = 866 + i * 92;
+    g.fillStyle = "rgba(236,230,250,.48)"; g.font = F(600, 22); g.fillText(String(i + 1), 46, y + 46);
+    art(80, y + 6, 70, 14, p, ini);
+    g.fillStyle = "#f4f1fa"; g.font = F(600, 25); g.fillText(nm, 170, y + 36);
+    g.fillStyle = col; g.font = F(500, 20); g.fillText(sub, 170, y + 66);
+    rr(W - 160, y + 20, 120, 46, 23); g.fillStyle = late ? "#7b55e8" : "#1e1a27"; g.fill(); g.fillStyle = "#fff"; g.font = F(600, 20); g.fillText(late ? "Remind" : "Paid", W - (late ? 136 : 122), y + 50);
+    if (i < 2) { g.fillStyle = "rgba(236,230,250,.08)"; g.fillRect(170, y + 86, W - 210, 2); }
   });
-  rr(30, 1150, W - 60, 110, 40); g.fillStyle = "#151b17"; g.fill();
-  rr(W / 2 - 44, 1161, 88, 88, 28); g.fillStyle = "#3fd18f"; g.fill();
-  g.fillStyle = "#08130d"; g.fillRect(W / 2 - 3, 1185, 6, 40); g.fillRect(W / 2 - 20, 1202, 40, 6);
+  // floating tab bar
+  rr(30, 1160, W - 60, 104, 36); g.fillStyle = "rgba(30,26,39,.95)"; g.fill();
+  rr(W / 2 - 34, 1178, 68, 68, 22); g.fillStyle = "#7b55e8"; g.fill();
+  g.fillStyle = "#fff"; g.fillRect(W / 2 - 3, 1196, 6, 32); g.fillRect(W / 2 - 16, 1209, 32, 6);
+  [100, 190, W - 190, W - 100].forEach((x, i) => { g.beginPath(); g.arc(x, 1212, 14, 0, Math.PI * 2); g.fillStyle = i === 0 ? "#b59cff" : "rgba(236,230,250,.35)"; g.fill(); });
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   return tex;

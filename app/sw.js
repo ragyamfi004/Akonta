@@ -1,7 +1,7 @@
 // Offline: keep the app's own files on the phone, and fonts once they've loaded.
 // Bump VERSION whenever an app file changes, so phones pick up the new one.
-const VERSION = "akonta-v7";
-const FILES = ["./", "index.html", "app.css", "icon.svg", "icon-180.png", "icon-192.png", "icon-512.png", "manifest.webmanifest",
+const VERSION = "akonta-v8";
+const FILES = ["./", "index.html", "app.css", "logo.svg", "icon-180.png", "icon-192.png", "icon-512.png", "manifest.webmanifest",
   "js/main.js", "js/db.js", "js/ledger.js", "js/maths.js", "js/rules.js"];
 
 self.addEventListener("install", (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
