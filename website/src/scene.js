@@ -37,7 +37,7 @@ export function drawScreen(fontFamily) {
   g.fillStyle = "#f7f1e6"; g.font = F(800, 64); g.fillText("Today", 40, 192);
   rr(40, 220, W - 80, 66, 18); g.fillStyle = "#1d1912"; g.fill();
   g.fillStyle = "rgba(247,241,230,.48)"; g.font = F(500, 25); g.fillText("Find a customer", 86, 262);
-  // feature card: violet glow and a fanned stack of covers
+  // feature card: ledger page and a fanned stack of covers
   rr(40, 310, W - 80, 380, 36); g.save(); g.clip();
   g.fillStyle = "#14110c"; g.fillRect(40, 310, W - 80, 380); // a ledger page: ruled lines and a red margin
   g.fillStyle = "rgba(247,241,230,.07)"; for (let ly = 342; ly < 690; ly += 32) g.fillRect(40, ly, W - 80, 2);

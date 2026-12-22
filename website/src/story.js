@@ -64,41 +64,39 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", be
   const world = new THREE.Group(); scene.add(world); // the pointer tilts this a little
 
   // lights
-  const key = new THREE.PointLight(0xe3a92b, 70, 30); key.position.set(-4, 3, 5); scene.add(key);
-  const sun = new THREE.DirectionalLight(0xffffff, 1.3); sun.position.set(3, 5, 3); scene.add(sun);
+  const key = new THREE.PointLight(0xe3a92b, 26, 30); key.position.set(-4, 3, 5); scene.add(key);
+  const sun = new THREE.DirectionalLight(0xffffff, 0.9); sun.position.set(3, 5, 3); scene.add(sun);
 
-  // violet light bars far behind: the glass bends them
+  // quiet light bars far behind: the glass bends them
   const barMats = [];
-  for (const [x, c] of [[-3, 0xe3a92b], [-0.8, 0xf7d68a], [1.6, 0x1f8a5b], [3.6, 0xf2c14e]]) {
+  for (const [x, c] of [[-3, 0x6e5422], [-0.8, 0x4a3d26], [1.6, 0x174f3a], [3.6, 0x5c4820]]) {
     const m = new THREE.MeshBasicMaterial({ color: c, transparent: true, fog: false }); barMats.push(m);
-    const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 16), m); bar.position.set(x, 2, -9); bar.rotation.z = 0.35; world.add(bar);
+    const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 16), m); bar.position.set(x, 2, -9); bar.rotation.z = 0.35; world.add(bar);
   }
 
   // landscape: coloured surface + faint wire grid on top
   const segX = small || lowEnd ? 70 : 110, segZ = Math.round(segX * 0.66);
   const geo = new THREE.PlaneGeometry(22, 14, segX, segZ); geo.rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position, cols = [], lo = new THREE.Color(0x0d0a05), mid = new THREE.Color(0x1f8a5b), hi = new THREE.Color(0xf7d68a);
+  const pos = geo.attributes.position, cols = [], lo = new THREE.Color(0x0d0a05), mid = new THREE.Color(0x15402f), hi = new THREE.Color(0x6e5830);
   for (let i = 0; i < pos.count; i++) {
     const y = hill(pos.getX(i), pos.getZ(i)); pos.setY(i, y + FLOOR);
     const t = Math.max(0, Math.min(1, y / 2.1));
     cols.push(...(t < 0.5 ? lo.clone().lerp(mid, t * 2) : mid.clone().lerp(hi, (t - 0.5) * 2)).toArray());
   }
   geo.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
-  world.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.2 })));
+  world.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05, envMapIntensity: 0.3 })));
   const wg = new THREE.PlaneGeometry(22, 14, 66, 42); wg.rotateX(-Math.PI / 2);
   const wp = wg.attributes.position; for (let i = 0; i < wp.count; i++) wp.setY(i, hill(wp.getX(i), wp.getZ(i)) + FLOOR + 0.02);
-  const wire = new THREE.LineSegments(new THREE.WireframeGeometry(wg), new THREE.LineBasicMaterial({ color: 0xf2c14e, transparent: true, opacity: 0.2 }));
+  const wire = new THREE.LineSegments(new THREE.WireframeGeometry(wg), new THREE.LineBasicMaterial({ color: 0xc9a24a, transparent: true, opacity: 0.07 }));
   world.add(wire); wg.dispose();
   // the best-price light on the peak
   const peak = V(0, hill(0, -1) + FLOOR + 0.2, -1);
-  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff })); orb.position.copy(peak); world.add(orb);
-  const haloMat = new THREE.MeshBasicMaterial({ color: 0xf2c14e, transparent: true, opacity: 0.25, depthWrite: false });
-  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.38, 20, 14), haloMat); halo.position.copy(peak); world.add(halo);
-  const peakLight = new THREE.PointLight(0xffe08a, 25, 8); peakLight.position.copy(peak).add(V(0, 0.6, 0)); world.add(peakLight);
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), new THREE.MeshStandardMaterial({ color: 0xe3a92b, metalness: 0.6, roughness: 0.35 })); orb.position.copy(peak); world.add(orb);
+  const peakLight = new THREE.PointLight(0xffe08a, 1.2, 8); peakLight.position.copy(peak).add(V(0, 0.6, 0)); world.add(peakLight);
 
   // glass cedi
   // glass look without "transmission", which re-draws the whole scene a second time every frame
-  const glass = new THREE.MeshStandardMaterial({ color: 0xf7d68a, roughness: 0.08, metalness: 0.35, transparent: true, opacity: 0.3, envMapIntensity: 2.4, emissive: 0x3a2606, emissiveIntensity: 0.45, depthWrite: false });
+  const glass = new THREE.MeshStandardMaterial({ color: 0xf7d68a, roughness: 0.08, metalness: 0.35, transparent: true, opacity: 0.3, envMapIntensity: 2.4, depthWrite: false });
   const s = new THREE.Shape(); s.absarc(0, 0, 2, 0.75, Math.PI * 2 - 0.75, false); s.absarc(0, 0, 1.25, Math.PI * 2 - 0.75, 0.75, true);
   const cg = new THREE.ExtrudeGeometry(s, { depth: 0.7, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.1, bevelSegments: small ? 3 : 5, curveSegments: small ? 36 : 56 }); cg.center();
   const cedi = new THREE.Group(); cedi.add(new THREE.Mesh(cg, glass));
@@ -112,15 +110,14 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", be
   const sg = new THREE.ShapeGeometry(roundedRect(W - 0.16, H - 0.16, 0.28), 24), uv = sg.attributes.uv, sp = sg.attributes.position;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, sp.getX(i) / (W - 0.16) + 0.5, sp.getY(i) / (H - 0.16) + 0.5);
   const screenTex = drawScreen(fontFamily);
-  const scr = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ map: screenTex, emissive: 0xffffff, emissiveMap: screenTex, emissiveIntensity: 0.75, roughness: 0.15 }));
+  const scr = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ map: screenTex, emissive: 0xffffff, emissiveMap: screenTex, emissiveIntensity: 0.55, roughness: 0.15 }));
   scr.position.z = D / 2 + 0.065; phone.add(scr); world.add(phone);
 
-  // customer cards flying along a violet path from the phone
+  // customer cards flying along a thin gold path from the phone
   const cards = new THREE.Group(); world.add(cards);
   const curve = new THREE.CatmullRomCurve3([V(-0.2, 0.4, 0.4), V(1.6, 1.6, 0.2), V(3.4, 1.2, -0.8), V(4.2, -0.4, -1.8), V(3.0, -1.8, -2.6)]);
-  const pathMats = [new THREE.MeshBasicMaterial({ color: 0xf2c14e, transparent: true }), new THREE.MeshBasicMaterial({ color: 0xe3a92b, transparent: true, opacity: 0.18 })];
+  const pathMats = [new THREE.MeshBasicMaterial({ color: 0xf2c14e, transparent: true }), null];
   cards.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 100, 0.018, 5), pathMats[0]));
-  cards.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 100, 0.07, 6), pathMats[1]));
   const cardMeshes = PEOPLE.map((p, i) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.88), new THREE.MeshBasicMaterial({ map: cardTexture(p, fontFamily), transparent: true, depthWrite: false }));
     m.userData = { u: 0.2 + i * 0.22, scale: 1 - i * 0.07, ry: -0.4 - i * 0.15 };
@@ -186,17 +183,16 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", be
 
     vec(b, P.cards, cards.position); cards.position.x *= sx; cards.scale.setScalar(num(b, P.cardsS) * sk);
     const cardsOn = Math.max(0, num(b, P.cardsOn) * 1.4 - 0.4); // only fully there on their beats
-    pathMats[0].opacity = cardsOn; pathMats[1].opacity = 0.18 * cardsOn;
+    pathMats[0].opacity = 0.6 * cardsOn;
     cardMeshes.forEach((m, i) => {
       const u = m.userData, flow = u.u + Math.sin(t * 0.4 + i) * 0.012;
       m.position.copy(curve.getPoint(Math.min(0.98, flow))); m.position.y += Math.sin(t * 1.1 + i) * 0.04;
       m.rotation.y = u.ry; m.scale.setScalar(u.scale); m.material.opacity = Math.min(1, cardsOn * 1.5 - i * 0.08);
     });
 
-    const barO = num(b, P.bars); barMats.forEach((m) => (m.opacity = barO));
+    const barO = num(b, P.bars); barMats.forEach((m) => (m.opacity = barO * 0.6));
     scene.fog.near = num(b, P.fogNear);
-    const pulse = 1 + Math.sin(t * 2.4) * 0.12; halo.scale.setScalar(pulse); haloMat.opacity = 0.18 + 0.1 * Math.sin(t * 2.4);
-    peakLight.intensity = 20 + 10 * Math.max(0, 1 - Math.abs(b - 2));
+    peakLight.intensity = 0.6 + 0.8 * Math.max(0, 1 - Math.abs(b - 2));
 
     vec(b, P.coins, coinGroup.position);
     for (const c of coins) {
