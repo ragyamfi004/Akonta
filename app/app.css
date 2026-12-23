@@ -370,3 +370,6 @@ h1,h2,.lt h1{font-family:Geist,Inter,system-ui,sans-serif;letter-spacing:-.04em}
 .setgroup .setcard .field{background:var(--s2)}
 .setgroup .hint{margin-top:8px}
 @media (min-width:900px){.setgrid{display:grid;grid-template-columns:1fr 1fr;column-gap:22px;align-items:start}}
+.setlist .li{color:inherit;text-decoration:none}.setlist .chev{font-size:22px;color:var(--mut)}
+.setgroup{margin-top:14px}
+.li .av[style*="--s3"]{color:var(--ink)}

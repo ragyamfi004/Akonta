@@ -756,41 +756,49 @@ async function itemSheet(it) {
 // ---------- settings: grouped, and every change saves itself ----------
 const SET_NUM = { targetMargin: [0, 500, 100], yearlyRate: [0, 200, 100], creditLimit: [1, 1e9, 1], lateDays: [1, 365, 1], defaultCount: [1, 24, 1], firstDueDays: [1, 365, 1],
   laterDays: [1, 365, 1], payByDays: [1, 60, 1], reorderAtDefault: [0, 1e6, 1], tripCost: [0, 1e6, 1], leadDays: [0, 365, 1] }; // [min, max, divide by]
-async function settingsView() {
+// Settings works like a phone's: a short list of groups, and each opens its own page
+const SET_GROUPS = [["shop", "home", "Your shop"], ["prices", "tag", "Prices and profit"], ["sales", "plus", "New sales"], ["credit", "wa", "Credit and reminders"],
+  ["stock", "box", "Stock"], ["look", "gear", "Look"], ["backup", "cash", "Backup"], ["data", "users", "Data"]];
+async function settingsView(open) {
   const s = await db.settings(), keep = await db.persistent();
   const lb = s.lastBackup ? `Last backup ${nice(s.lastBackup.slice(0, 10))}` : "No backup yet";
   const pc = (n) => Math.round(s[n] * 1000) / 10;
   const f = (name, label, value, ph = "", mode = "decimal") => `<label class="field"><span>${label}</span><input name="${name}" inputmode="${mode}" value="${esc(value)}" placeholder="${esc(ph)}"></label>`;
   const seg = (name, opts, cur) => `<div class="seg two-seg" role="group" data-seg="${name}">${opts.map(([k, v]) => `<button type="button" data-v="${k}" aria-pressed="${cur === k}">${v}</button>`).join("")}</div>`;
-  const group = (title, hint, body) => `<section class="setgroup"><div class="h"><h2>${title}</h2></div><div class="setcard">${body}</div>${hint ? `<p class="hint">${hint}</p>` : ""}</section>`;
-  return `<header class="lt"><div><small class="eyebrow">Your shop</small><h1>Settings</h1></div></header>
-    <form id="setf" class="setgrid" novalidate>
-      ${group("Your shop", "Your name, shop name and MoMo number appear in reminders.",
+  const G = {}, group = (id, hint, body) => (G[id] = `<section class="setgroup"><div class="setcard">${body}</div>${hint ? `<p class="hint">${hint}</p>` : ""}</section>`);
+  void ` // build every group's page once (each group() call stores its HTML in G)
+      ${group("shop", "Your name, shop name and MoMo number appear in reminders.",
         `<div class="two">${f("ownerName", "Your name", s.ownerName, "Ama", "text")}${f("shopName", "Shop name", s.shopName, "Ama's Phones", "text")}</div>
          ${f("momo", "MoMo number (for reminders)", s.momo, "024 123 4567", "tel")}${f("shopPlace", "Where trips start (collection route)", s.shopPlace, "Shop", "text")}`)}
-      ${group("Prices and profit", "Every price check uses these. Changing them doesn't change prices you've already set.",
+      ${group("prices", "Every price check uses these. Changing them doesn't change prices you've already set.",
         `<div class="two">${f("targetMargin", "Profit target (%)", pc("targetMargin"))}${f("yearlyRate", "Value of money (% a year)", pc("yearlyRate"))}</div><div id="setLive" aria-live="polite"></div>`)}
-      ${group("New sales", "What a new sale starts with. You can still change it on each sale.",
+      ${group("sales", "What a new sale starts with. You can still change it on each sale.",
         `<label class="field"><span>Usual number of monthly payments</span><select name="defaultCount">${[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => `<option ${n === s.defaultCount ? "selected" : ""}>${n}</option>`).join("")}</select></label>
          <div class="two">${f("firstDueDays", "First payment after (days)", s.firstDueDays, "30", "numeric")}${f("laterDays", "“Pay later” due after (days)", s.laterDays, "14", "numeric")}</div>`)}
-      ${group("Credit and reminders", `A customer is “Stop” when they owe more than the limit <b>and</b> are that many days late, or have paid late 3 times.`,
+      ${group("credit", `A customer is “Stop” when they owe more than the limit <b>and</b> are that many days late, or have paid late 3 times.`,
         `<div class="two">${f("creditLimit", "Credit limit (GH₵)", s.creditLimit)}${f("lateDays", "Stop credit when late (days)", s.lateDays, "14", "numeric")}</div>
          ${f("payByDays", "Reminders ask to pay within (days)", s.payByDays, "3", "numeric")}
          <span class="label" style="margin:4px 4px 6px">Reminder language</span>${seg("reminderLang", [["en", "English"], ["twi", "Twi"]], s.reminderLang)}`)}
-      ${group("Stock", "Used for new items and the “When to reorder” calculator.",
+      ${group("stock", "Used for new items and the “When to reorder” calculator.",
         `${f("reorderAtDefault", "Warn me when an item is down to", s.reorderAtDefault, "5", "numeric")}
          <div class="two">${f("tripCost", "One restock trip costs (GH₵)", s.tripCost, "40")}${f("leadDays", "Days for stock to arrive", s.leadDays, "3", "numeric")}</div>`)}
-      ${group("Look", "", seg("theme", [["dark", "Dark"], ["light", "Light"]], s.theme === "light" ? "light" : "dark"))}
-    </form>
-    <div class="setgrid">
-    ${group("Backup", `${lb}. Your records live only on this phone. Save a backup file every week and keep it somewhere safe, such as your own WhatsApp chat.`,
+      ${group("look", "", seg("theme", [["dark", "Dark"], ["light", "Light"]], s.theme === "light" ? "light" : "dark"))}
+    ${group("backup", `${lb}. Your records live only on this phone. Save a backup file every week and keep it somewhere safe, such as your own WhatsApp chat.`,
       `<div class="two"><button class="btn" id="exp">Save backup</button><label class="btn" for="imp">Restore</label></div><input type="file" id="imp" accept="application/json,.json" hidden>`)}
-    ${group("Data", `${keep ? "Saved on this phone." : "This browser can't save data here, so nothing will be kept after you close it."} Akonta never sends your records anywhere.`,
-      `<button class="btn ghost" id="sample2">Load a sample shop</button><button class="btn ghost danger" id="wipe">Delete everything</button>`)}
-    </div>`;
+    ${group("data", `${keep ? "Saved on this phone." : "This browser can't save data here, so nothing will be kept after you close it."} Akonta never sends your records anywhere.`,
+      `<button class="btn ghost" id="sample2">Load a sample shop</button><button class="btn ghost danger" id="wipe">Delete everything</button>`)}`;
+  const summary = { shop: s.shopName || s.ownerName || "Name, MoMo number", prices: `${pc("targetMargin")}% profit target · money worth ${pc("yearlyRate")}% a year`,
+    sales: `${s.defaultCount} monthly payments · first after ${s.firstDueDays} days`, credit: `Limit ${ghs(s.creditLimit)} · ${s.lateDays} days late · ${s.reminderLang === "twi" ? "Twi" : "English"}`,
+    stock: `Warn at ${s.reorderAtDefault} left · trip ${ghs(s.tripCost)}`, look: s.theme === "light" ? "Light" : "Dark", backup: lb, data: "Sample shop, delete everything" };
+  const g = SET_GROUPS.find((x) => x[0] === open);
+  if (!g) return `<header class="lt"><div><small class="eyebrow">Your shop</small><h1>Settings</h1></div></header>
+    <div class="list setlist">${SET_GROUPS.map(([id, i, t]) => `<a class="li" href="#/settings/${id}"><span class="av" style="background:var(--s3)">${ico(i)}</span><span class="t"><b>${t}</b><small>${esc(summary[id])}</small></span><span class="a chev" aria-hidden="true">›</span></a>`).join("")}</div>`;
+  return `<div class="top"><a class="iconbtn" href="#/settings" aria-label="Back to settings">${ico("back")}</a><h1>${g[2]}</h1></div>
+    <form id="setf" novalidate>${G[open]}</form>`;
 }
 function mountSettings() {
   const form = $("#setf");
+  if (!form) return;
   // the two percentages change every price check: show what they mean as you type
   const live = () => {
     const tm = num(form.targetMargin.value) / 100, yr = num(form.yearlyRate.value) / 100, box = $("#setLive");
@@ -799,8 +807,7 @@ function mountSettings() {
     const plan = lowestSafePrice({ cost: 1000, targetMargin: tm, deposit: 200, count: 4, yearlyRate: yr });
     box.innerHTML = `<div class="plan" style="margin:0"><b>For an item you paid GH₵1,000 for</b>Lowest safe price: ${ghs(cash.answer)} paid in full, or ${ghs(plan.answer)} on 4 monthly payments with GH₵200 down (waiting costs ${ghs(plan.stats["Cost of waiting"])}).</div>`;
   };
-  live();
-  form.targetMargin.addEventListener("input", live); form.yearlyRate.addEventListener("input", live);
+  if (form.targetMargin) { live(); form.targetMargin.addEventListener("input", live); form.yearlyRate.addEventListener("input", live); }
   const save = async (name, value) => { const s = await db.settings(); await db.saveSettings({ ...s, [name]: value }); toast("Saved"); };
   form.addEventListener("change", (e) => {
     const el = e.target, name = el.name; if (!name) return;
@@ -817,19 +824,19 @@ function mountSettings() {
     if (name === "theme") applyTheme(b.dataset.v);
     save(name, b.dataset.v);
   }));
-  $("#exp").addEventListener("click", async () => {
+  $("#exp")?.addEventListener("click", async () => {
     const data = await db.exportAll(), blob = new Blob([JSON.stringify(data, null, 1)], { type: "application/json" });
     const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `akonta-backup-${todayISO()}.json` });
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     const s = await db.settings(); await db.saveSettings({ ...s, lastBackup: new Date().toISOString() }); toast("Backup saved"); render();
   });
-  $("#imp").addEventListener("change", async (e) => {
+  $("#imp")?.addEventListener("change", async (e) => {
     const file = e.target.files[0]; if (!file) return;
     if (!confirm("Restoring replaces everything on this phone with the backup. Continue?")) return;
     try { await db.importAll(JSON.parse(await file.text())); toast("Backup restored"); render(); } catch (err) { toast(err.message || "Couldn't read that file"); }
   });
-  $("#sample2").addEventListener("click", async () => { await loadSample(); toast("Sample shop loaded"); location.hash = "#/"; });
-  $("#wipe").addEventListener("click", async () => {
+  $("#sample2")?.addEventListener("click", async () => { await loadSample(); toast("Sample shop loaded"); location.hash = "#/"; });
+  $("#wipe")?.addEventListener("click", async () => {
     if (!confirm("Delete every customer, sale, payment and stock item on this phone? This can't be undone.")) return;
     for (const st of ["customers", "sales", "payments", "items"]) await db.clear(st);
     toast("Everything deleted"); location.hash = "#/";
@@ -916,7 +923,7 @@ const routes = [
   [/^#\/remind\/([\w-]+)$/, "customers", (m) => remind(m[1]), (m) => mountRemind(m[1])],
   [/^#\/insights$/, "insights", () => insights(), mountInsights],
   [/^#\/stock$/, "stock", () => stock(), mountStock],
-  [/^#\/settings$/, "settings", () => settingsView(), mountSettings],
+  [/^#\/settings(?:\/(\w+))?$/, "settings", (m) => settingsView(m[1]), mountSettings],
 ];
 let lastRoute = "";
 async function render() {
