@@ -48,10 +48,73 @@ function coinFlip() {
   document.body.append(c); setTimeout(() => c.remove(), 1300);
 }
 
-function toast(msg) {
+function toast(msg, action, onAction, ms = 2600) {
   document.querySelector(".toast")?.remove();
   const t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); t.textContent = msg;
-  document.body.append(t); setTimeout(() => t.remove(), 2600);
+  if (action) {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = action;
+    b.addEventListener("click", () => { t.remove(); onAction(); });
+    t.append(" ", b); ms = Math.max(ms, 9000);
+  }
+  document.body.append(t); setTimeout(() => t.remove(), ms);
+}
+
+// ---------- keeping records safe ----------
+const BACKUP_EVERY = 7; // days
+// ask the phone not to clear Akonta's storage when space runs low (Chrome on Android usually says yes for installed apps)
+async function protectStorage() {
+  try { if (navigator.storage?.persisted && !(await navigator.storage.persisted())) await navigator.storage.persist(); } catch {}
+}
+const storageProtected = async () => { try { return !!(await navigator.storage?.persisted?.()); } catch { return false; } };
+// days since the last backup, or null if there has never been one
+const daysSinceBackup = (s, today) => (s.lastBackup ? daysBetween(s.lastBackup.slice(0, 10), today) : null);
+function backupDue(data) {
+  if (!data.customers.some((c) => !c.sample) && !data.items.some((x) => !x.sample)) return false; // nothing real to lose yet
+  const s = data.settings;
+  if (s.backupSnooze && s.backupSnooze >= data.today) return false;
+  const d = daysSinceBackup(s, data.today);
+  return d == null || d >= BACKUP_EVERY;
+}
+// one file with every record; on a phone it opens the share menu (WhatsApp it to yourself), elsewhere it downloads
+async function saveBackup() {
+  const before = await db.settings(), stamp = new Date().toISOString();
+  await db.saveSettings({ ...before, lastBackup: stamp, backupSnooze: null }); // so the file itself knows when it was made
+  const data = await db.exportAll(), text = JSON.stringify(data, null, 1), name = `akonta-backup-${todayISO()}.json`;
+  const file = new File([text], name, { type: "application/json" });
+  let shared = false;
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: "Akonta backup" }); shared = true; }
+    catch (e) { if (e.name === "AbortError") { await db.saveSettings(before); return false; } }
+  }
+  if (!shared) {
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: name });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  return true;
+}
+// read a backup file and show what is inside before anything is replaced
+async function restoreSheet(file) {
+  let data;
+  try { data = db.checkBackup(JSON.parse(await file.text())); } catch (err) { toast(err instanceof SyntaxError ? "That file isn't an Akonta backup." : err.message); return; }
+  const n = (st) => data[st].length, when = data.exportedAt ? nice(data.exportedAt.slice(0, 10)) : "an unknown date";
+  const now = await db.exportAll();
+  openSheet(`<h2 id="sheetTitle">Restore this backup?</h2>
+    <p class="hint">Saved on ${esc(when)}. It holds:</p>
+    <div class="list rows">
+      <div class="li"><span class="t"><b>Customers</b></span><span class="a num">${n("customers")}</span></div>
+      <div class="li"><span class="t"><b>Sales</b></span><span class="a num">${n("sales")}</span></div>
+      <div class="li"><span class="t"><b>Payments</b></span><span class="a num">${n("payments")}</span></div>
+      <div class="li"><span class="t"><b>Stock items</b></span><span class="a num">${n("items")}</span></div>
+    </div>
+    <p class="hint">This phone has ${now.customers.length} customers, ${now.sales.length} sales and ${now.items.length} stock items now. Restoring replaces them with the backup. You can undo it straight after.</p>
+    <button class="btn pri" type="button" id="doRestore">Replace with this backup</button>
+    <button class="btn ghost" type="button" id="noRestore">Cancel</button>`, (el) => {
+    $("#noRestore", el).addEventListener("click", () => sheet.close());
+    $("#doRestore", el).addEventListener("click", async () => {
+      await db.importAll(data); sheet.close(); render();
+      toast("Backup restored", "Undo", async () => { await db.importAll(now); toast("Restore undone"); render(); });
+    });
+  });
 }
 
 async function load() {
@@ -105,9 +168,12 @@ async function home() {
       <a class="t" href="#/customer/${esc(c.customer.id)}"><b>${esc(c.customer.name)}</b><small class="${late ? "late" : "soon"}">${late ? c.daysLate + " days late" : "Due " + nice(c.worst.next.due)} · <span class="ph-amt">${ghs(amt)} · </span>${esc(c.worst.sale.item)}</small></a>
       <span class="amt num">${ghs(amt)}</span>${action}</div>`;
   }).join("");
+  const due = backupDue(data), since = daysSinceBackup(s, data.today);
+  const backupCard = due ? `<div class="check thin backupnote" role="note"><b>${since == null ? "Save your first backup" : `Last backup ${since} days ago`}</b>Your records live only on this phone. If it is lost or broken, a backup file brings them back. <div><button type="button" id="homeBackup">Save backup now</button> <button type="button" id="laterBackup">Tomorrow</button></div></div>` : "";
   const shelf = states.slice().sort((x, y) => y.balance - x.balance).map((c) => `<a class="album" href="#/customer/${esc(c.customer.id)}" data-tilt>${artTile(c.customer.name)}
       <b>${esc(c.customer.name)}</b><small>${c.balance > 0 ? ghs(c.balance) + " left" : "Paid up"}</small></a>`).join("");
   return `${head}
+    ${backupCard}
     <label class="search">${ico("search")}<span class="sr">Search customers</span><input id="q" placeholder="Find a customer" autocomplete="off"><kbd>/</kbd></label>
     <div class="results" id="results"></div>
     <section class="feature ledger" aria-label="Summary">
@@ -143,6 +209,8 @@ function mountHome() {
   $("#qaPay")?.addEventListener("click", () => pickCustomer("Payment from…", (c) => paySheet(c.id)));
   $("#qaRemind")?.addEventListener("click", () => { location.hash = "#/reminders"; });
   $("#qaCheck")?.addEventListener("click", () => priceCheckSheet());
+  $("#homeBackup")?.addEventListener("click", async () => { if (await saveBackup()) { toast("Backup saved"); render(); } });
+  $("#laterBackup")?.addEventListener("click", async () => { const s = await db.settings(); await db.saveSettings({ ...s, backupSnooze: todayISO() }); render(); });
   const q = $("#q"); if (!q) return;
   q.addEventListener("input", async () => {
     const term = q.value.trim().toLowerCase(), box = $("#results");
@@ -775,7 +843,7 @@ async function stock() {
     </div>
     ${under.length ? `<div class="check thin" style="margin-top:14px"><b>${under.length} item${under.length > 1 ? "s are" : " is"} priced below your ${Math.round(tm * 100)}% profit target</b>Changing the target in Settings doesn't change your prices by itself. <div><button type="button" id="useTargets">Set all to target prices</button></div></div>` : ""}
     ${items.length ? `<div class="h"><h2>Items</h2><span class="meta">${items.length} · ${items.filter(low).length} running low</span></div>
-    <div class="list">${items.map((it) => `<button class="li" data-item="${esc(it.id)}"><span class="av" style="background:${grad(it.name)}">${esc(initials(it.name))}</span>
+    <div class="list">${items.map((it) => `<button class="li" data-item="${esc(it.id)}">${itemAv(it)}
       <span class="t"><b>${esc(it.name)}</b><small class="${low(it) ? "late" : ""}">${it.qty} left${low(it) ? " · reorder now" : ""} · sells for ${ghs(it.price)}</small>${it.price < target(it) ? `<small class="dueC">Below your ${Math.round(tm * 100)}% target: ${ghs(target(it))}</small>` : ""}</span>
       <span class="a num">${ghs(it.cost * it.qty)}</span></button>`).join("")}</div>`
     : `<div class="empty" style="margin-top:18px">No items yet. Add what you sell, and each sale will take one off the stock.</div>`}
@@ -793,10 +861,48 @@ function mountStock() {
   });
   view.querySelectorAll("[data-item]").forEach((b) => b.addEventListener("click", async () => itemSheet(await db.get("items", b.dataset.item))));
 }
+// ---------- product photos ----------
+// photos are shrunk to a small JPEG and kept with the item, so they work offline and fit in a backup
+function shrinkImage(src, max = 360) {
+  return new Promise((ok, no) => {
+    const img = new Image(), url = typeof src === "string" ? src : URL.createObjectURL(src);
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      if (typeof src !== "string") URL.revokeObjectURL(url);
+      try { ok(c.toDataURL("image/jpeg", 0.72)); } catch (e) { no(e); }
+    };
+    img.onerror = () => no(new Error("Couldn't open that picture."));
+    img.src = url;
+  });
+}
+// free, openly licensed pictures (Openverse); the owner picks one and Akonta keeps a small copy with its credit
+const PIC_SEARCH = "https://api.openverse.org/v1/images/";
+async function findPictures(term) {
+  const r = await fetch(`${PIC_SEARCH}?q=${encodeURIComponent(term)}&page_size=12&mature=false`, { headers: { Accept: "application/json" } });
+  if (!r.ok) throw new Error("The picture search isn't answering. Try again later.");
+  return ((await r.json()).results || []).filter((x) => x.thumbnail).map((x) => ({
+    thumb: x.thumbnail, title: x.title || term,
+    credit: `${x.creator ? x.creator + ", " : ""}${String(x.license || "").toUpperCase() === "CC0" ? "CC0" : "CC " + String(x.license || "").toUpperCase()} ${x.license_version || ""}`.trim() }));
+}
+async function keepPicture(url) {
+  try { const r = await fetch(url); if (!r.ok) throw 0; return await shrinkImage(await r.blob()); } catch { return shrinkImage(url); }
+}
+const itemAv = (it) => it.photo ? `<span class="av pic"><img src="${esc(it.photo)}" alt=""></span>` : `<span class="av" style="background:${grad(it.name)}">${esc(initials(it.name))}</span>`;
+
 async function itemSheet(it) {
   const data = await load(), per = it ? weeklyUnits(data.sales, it.name, data.today) : 0;
   openSheet(`<h2 id="sheetTitle">${it ? esc(it.name) : "Add an item"}</h2>
     <form id="itf" class="stack" novalidate>
+      <div class="photo" id="itPhoto"></div>
+      <div class="photobtns">
+        <label class="pillbtn sm" for="itCam">Take photo</label><input type="file" id="itCam" accept="image/*" capture="environment" hidden>
+        <label class="pillbtn sm" for="itGal">From gallery</label><input type="file" id="itGal" accept="image/*" hidden>
+        <button class="pillbtn sm" type="button" id="itFind">Find online</button>
+      </div>
+      <div id="itPics"></div>
       <label class="field"><span>Name</span><input name="name" value="${esc(it?.name || "")}" placeholder="Phone case" required></label>
       <div class="two"><label class="field"><span>You pay (GH₵)</span><input name="cost" inputmode="decimal" value="${it?.cost ?? ""}" placeholder="15"></label>
       <label class="field"><span>You sell for (GH₵)</span><input name="price" inputmode="decimal" value="${it?.price ?? ""}" placeholder="35"></label></div>
@@ -808,6 +914,35 @@ async function itemSheet(it) {
       ${it ? `<p class="hint">Selling about ${money(per, per % 1 ? 1 : 0)} a week (last 4 weeks).</p><button class="btn ghost" type="button" id="itReorder">When to reorder</button><button class="btn ghost danger" type="button" id="itDel">Remove item</button>` : ""}
     </form>`, (el) => {
     const f = $("#itf", el);
+    let photo = it?.photo || null, credit = it?.photoCredit || null;
+    const showPhoto = () => {
+      $("#itPhoto", el).innerHTML = photo
+        ? `<img src="${esc(photo)}" alt="Photo of the item"><div class="pcap">${credit ? `<small>Photo: ${esc(credit)}</small>` : "<small>Your photo</small>"}<button type="button" class="linkbtn" id="itNoPhoto">Remove photo</button></div>`
+        : `<div class="nophoto">${ico("box")}<small>No photo yet</small></div>`;
+      $("#itNoPhoto", el)?.addEventListener("click", () => { photo = credit = null; showPhoto(); });
+    };
+    showPhoto();
+    const fromFile = async (e) => {
+      const file = e.target.files[0]; e.target.value = ""; if (!file) return;
+      try { photo = await shrinkImage(file); credit = null; showPhoto(); $("#itPics", el).innerHTML = ""; } catch (err) { toast(err.message); }
+    };
+    $("#itCam", el).addEventListener("change", fromFile);
+    $("#itGal", el).addEventListener("change", fromFile);
+    $("#itFind", el).addEventListener("click", async () => {
+      const term = f.name.value.trim(), box = $("#itPics", el);
+      if (!term) { $("#iterr", el).textContent = "Type the item's name first, then find a picture."; return; }
+      if (!navigator.onLine) { box.innerHTML = `<p class="hint">Finding pictures needs internet. You can take a photo instead.</p>`; return; }
+      box.innerHTML = `<p class="hint">Looking for “${esc(term)}”…</p>`;
+      let pics;
+      try { pics = await findPictures(term); } catch (err) { box.innerHTML = `<p class="hint">${esc(err.message && !/fetch/i.test(err.message) ? err.message : "Couldn't reach the picture search. Check your internet.")}</p>`; return; }
+      if (!pics.length) { box.innerHTML = `<p class="hint">No pictures found for “${esc(term)}”. Try a shorter name, or take a photo.</p>`; return; }
+      box.innerHTML = `<p class="hint">Tap one to use it. Free pictures from Openverse; the credit is kept with it.</p><div class="picgrid">${pics.map((p, i) => `<button type="button" data-pic="${i}" aria-label="${esc(p.title)}"><img src="${esc(p.thumb)}" alt="" loading="lazy"></button>`).join("")}</div>`;
+      box.querySelectorAll("[data-pic]").forEach((b) => b.addEventListener("click", async () => {
+        const p = pics[+b.dataset.pic]; b.classList.add("busy");
+        try { photo = await keepPicture(p.thumb); credit = p.credit; showPhoto(); box.innerHTML = ""; }
+        catch { b.classList.remove("busy"); toast("Couldn't save that picture. Try another one."); }
+      }));
+    });
     f.addEventListener("submit", async (e) => {
       e.preventDefault();
       const name = f.name.value.trim(), cost = num(f.cost.value), price = num(f.price.value), qty = Math.round(num(f.qty.value) || 0) + Math.round(num(f.add?.value) || 0), reorderAt = Math.round(num(f.reorderAt.value) || 0);
@@ -817,7 +952,7 @@ async function itemSheet(it) {
       if (qty < 0) return err("Stock can't be below 0.");
       const clash = (await db.all("items")).find((x) => sameItem(x.name, name) && x.id !== it?.id);
       if (clash) return err(`${clash.name} is already in your stock.`);
-      await db.put("items", { ...(it || { id: db.uid(), createdAt: Date.now() }), name, cost, price, qty, reorderAt });
+      await db.put("items", { ...(it || { id: db.uid(), createdAt: Date.now() }), name, cost, price, qty, reorderAt, photo, photoCredit: photo ? credit : null });
       sheet.close(); toast(it ? "Item saved" : "Item added"); render();
     });
     $("#itReorder", el)?.addEventListener("click", () => {
@@ -837,7 +972,7 @@ const SET_NUM = { targetMargin: [0, 500, 100], yearlyRate: [0, 200, 100], credit
 const SET_GROUPS = [["shop", "home", "Your shop"], ["prices", "tag", "Prices and profit"], ["sales", "plus", "New sales"], ["credit", "wa", "Credit and reminders"],
   ["stock", "box", "Stock"], ["look", "gear", "Appearance"], ["backup", "cash", "Backup"], ["data", "users", "Data"]];
 async function settingsView(open) {
-  const s = await db.settings(), keep = await db.persistent();
+  const s = await db.settings(), keep = await db.persistent(), safe = await storageProtected();
   const lb = s.lastBackup ? `Last backup ${nice(s.lastBackup.slice(0, 10))}` : "No backup yet";
   const pc = (n) => Math.round(s[n] * 1000) / 10;
   const f = (name, label, value, ph = "", mode = "decimal") => `<label class="field"><span>${label}</span><input name="${name}" inputmode="${mode}" value="${esc(value)}" placeholder="${esc(ph)}"></label>`;
@@ -861,7 +996,8 @@ async function settingsView(open) {
          <div class="two">${f("tripCost", "One restock trip costs (GH₵)", s.tripCost, "40")}${f("leadDays", "Days for stock to arrive", s.leadDays, "3", "numeric")}</div>`)}
       ${group("look", "", seg("theme", [["dark", "Dark"], ["light", "Light"]], s.theme === "light" ? "light" : "dark"))}
     ${group("backup", `${lb}. Your records live only on this phone. Save a backup file every week and keep it somewhere safe, such as your own WhatsApp chat.`,
-      `<div class="two"><button class="btn" type="button" id="exp">Save backup</button><label class="btn" for="imp">Restore</label></div><input type="file" id="imp" accept="application/json,.json" hidden>`)}
+      `<div class="two"><button class="btn" type="button" id="exp">Save backup</button><label class="btn" for="imp">Restore</label></div><input type="file" id="imp" accept="application/json,.json" hidden>
+      <p class="hint">${safe ? "This phone has agreed not to clear Akonta's records when it runs low on space." : "This phone may clear website data when it runs low on space. Adding Akonta to your home screen helps it keep your records."} Home reminds you when your last backup is ${BACKUP_EVERY} days old.</p>`)}
     ${group("data", `${keep ? "Saved on this phone." : "This browser can't save data here, so nothing will be kept after you close it."} Akonta never sends your records anywhere.`,
       `<button class="btn ghost" type="button" id="sample2">Load a sample shop</button><button class="btn ghost danger" type="button" id="wipe">Delete everything</button>`)}`;
   const summary = { shop: s.shopName || s.ownerName || "Name, MoMo number", prices: `${pc("targetMargin")}% profit target · money worth ${pc("yearlyRate")}% a year`,
@@ -909,16 +1045,9 @@ function mountSettings() {
     if (name === "theme") applyTheme(b.dataset.v);
     save(name, b.dataset.v);
   }));
-  $("#exp")?.addEventListener("click", async () => {
-    const data = await db.exportAll(), blob = new Blob([JSON.stringify(data, null, 1)], { type: "application/json" });
-    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `akonta-backup-${todayISO()}.json` });
-    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    const s = await db.settings(); await db.saveSettings({ ...s, lastBackup: new Date().toISOString() }); toast("Backup saved"); render();
-  });
+  $("#exp")?.addEventListener("click", async () => { if (await saveBackup()) { toast("Backup saved"); render(); } });
   $("#imp")?.addEventListener("change", async (e) => {
-    const file = e.target.files[0]; if (!file) return;
-    if (!confirm("Restoring replaces everything on this phone with the backup. Continue?")) return;
-    try { await db.importAll(JSON.parse(await file.text())); toast("Backup restored"); render(); } catch (err) { toast(err.message || "Couldn't read that file"); }
+    const file = e.target.files[0]; e.target.value = ""; if (file) restoreSheet(file);
   });
   $("#sample2")?.addEventListener("click", async () => { await loadSample(); toast("Sample shop loaded"); location.hash = "#/"; });
   $("#wipe")?.addEventListener("click", async () => {
@@ -1036,5 +1165,6 @@ addEventListener("keydown", (e) => { if (e.key === "/" && !/INPUT|TEXTAREA|SELEC
   applyTheme((await db.settings()).theme);
   if (!(await db.persistent())) $("#banner").innerHTML = `<div class="banner">Preview mode: this browser can't save data here, so nothing is kept after you close it.</div>`;
   await render();
+  if ((await db.all("customers")).length || (await db.all("items")).length) protectStorage();
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 })();

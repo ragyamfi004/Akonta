@@ -56,11 +56,17 @@ export async function exportAll() {
   for (const s of STORES) data[s] = await all(s);
   return data;
 }
-export async function importAll(data) {
+// check a backup before anything is touched: right app, every list present, every record has an id
+export function checkBackup(data) {
   if (!data || data.app !== "akonta") throw new Error("That file isn't an Akonta backup.");
   if (!Array.isArray(data.items)) data.items = []; // backups from before stock was added
   for (const s of STORES) {
     if (!Array.isArray(data[s])) throw new Error("That backup file is incomplete.");
+    if (data[s].some((v) => !v || typeof v !== "object" || v.id == null)) throw new Error("That backup file is damaged.");
   }
+  return data;
+}
+export async function importAll(data) {
+  checkBackup(data);
   for (const s of STORES) { await clear(s); for (const v of data[s]) await put(s, v); }
 }
