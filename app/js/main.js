@@ -688,21 +688,32 @@ async function stock() {
   const data = await load(), items = data.items.slice();
   const low = (it) => it.qty <= (it.reorderAt ?? 0);
   items.sort((a, b) => (low(b) - low(a)) || a.name.localeCompare(b.name));
+  const tm = data.settings.targetMargin, target = (it) => lowestSafePrice({ cost: it.cost, targetMargin: tm, deposit: 0, count: 0, yearlyRate: data.settings.yearlyRate }).answer;
+  const under = items.filter((it) => it.price < target(it));
   const value = items.reduce((t, it) => t + it.cost * it.qty, 0), worth = items.reduce((t, it) => t + it.price * it.qty, 0);
   return `<header class="lt"><div><small class="eyebrow">Your shop</small><h1>Stock</h1></div><button class="pillbtn pri" id="addItem">${ico("plus")} Add item</button></header>
     <div class="tiles">
       <div class="tile t1"><small>Stock cost</small><b class="num">${ghs(value)}</b></div>
       <div class="tile t2"><small>Sells for</small><b class="num">${ghs(worth)}</b></div>
     </div>
+    ${under.length ? `<div class="check thin" style="margin-top:14px"><b>${under.length} item${under.length > 1 ? "s are" : " is"} priced below your ${Math.round(tm * 100)}% profit target</b>Changing the target in Settings doesn't change your prices by itself. <div><button type="button" id="useTargets">Set all to target prices</button></div></div>` : ""}
     ${items.length ? `<div class="h"><h2>Items</h2><span class="meta">${items.length} · ${items.filter(low).length} running low</span></div>
     <div class="list">${items.map((it) => `<button class="li" data-item="${esc(it.id)}"><span class="av" style="background:${grad(it.name)}">${esc(initials(it.name))}</span>
-      <span class="t"><b>${esc(it.name)}</b><small class="${low(it) ? "late" : ""}">${it.qty} left${low(it) ? " · reorder now" : ""} · sells for ${ghs(it.price)}</small></span>
+      <span class="t"><b>${esc(it.name)}</b><small class="${low(it) ? "late" : ""}">${it.qty} left${low(it) ? " · reorder now" : ""} · sells for ${ghs(it.price)}</small>${it.price < target(it) ? `<small class="dueC">Below your ${Math.round(tm * 100)}% target: ${ghs(target(it))}</small>` : ""}</span>
       <span class="a num">${ghs(it.cost * it.qty)}</span></button>`).join("")}</div>`
     : `<div class="empty" style="margin-top:18px">No items yet. Add what you sell, and each sale will take one off the stock.</div>`}
     <p class="hint">Each sale of an item takes one off its stock. Cost and price fill in for you on a new sale.</p>`;
 }
 function mountStock() {
   $("#addItem")?.addEventListener("click", () => itemSheet());
+  $("#useTargets")?.addEventListener("click", async () => {
+    const s = await db.settings(); let n = 0;
+    for (const it of await db.all("items")) {
+      const t = lowestSafePrice({ cost: it.cost, targetMargin: s.targetMargin, deposit: 0, count: 0, yearlyRate: s.yearlyRate }).answer;
+      if (it.price < t) { await db.put("items", { ...it, price: t }); n++; }
+    }
+    toast(`${n} price${n === 1 ? "" : "s"} raised to your target`); render();
+  });
   view.querySelectorAll("[data-item]").forEach((b) => b.addEventListener("click", async () => itemSheet(await db.get("items", b.dataset.item))));
 }
 async function itemSheet(it) {
@@ -822,6 +833,10 @@ function mountSettings() {
 
 // A clearly-labelled sample shop, so people can try Akonta before typing their own records
 async function loadSample() {
+  // loading it again replaces the old sample (and its payments) instead of adding a second copy
+  const old = new Set((await db.all("sales")).filter((x) => x.sample).map((x) => x.id));
+  for (const p of await db.all("payments")) if (p.sample || old.has(p.saleId)) await db.del("payments", p.id);
+  for (const st of ["customers", "sales", "items"]) for (const r of await db.all(st)) if (r.sample) await db.del(st, r.id);
   const t = todayISO(), d = (n) => addDays(t, n);
   const people = [["Kwame Mensah", "0241234567", "Madina"], ["Efua Asante", "0209876543", "Adenta"], ["Yaw Boateng", "0551112222", "Madina"], ["Abena Owusu", "0273334444", "Legon"],
     ["Ama Serwaa", "0245556666", "Dome"], ["Kofi Asare", "0207778888", "Adenta"]];
@@ -831,8 +846,8 @@ async function loadSample() {
     const soldOn = d(soldOffset), plan = instalmentPlan({ price, deposit, count, firstDue: addDays(soldOn, 30) }).table;
     const sale = { id: db.uid(), customerId: ids[ci], item, cost, price, deposit, soldOn, how: "plan", plan, createdAt: Date.now(), sample: true };
     await db.put("sales", sale);
-    if (deposit) await db.put("payments", { id: db.uid(), saleId: sale.id, customerId: ids[ci], amount: deposit, paidOn: soldOn, method: "At sale", kind: "deposit-at-sale", createdAt: Date.now() });
-    for (let k = 0; k < paidRows; k++) await db.put("payments", { id: db.uid(), saleId: sale.id, customerId: ids[ci], amount: plan[k].amount, paidOn: addDays(plan[k].due, k === paidRows - 1 ? lateBy : 0), method: "MoMo", createdAt: Date.now() + k });
+    if (deposit) await db.put("payments", { id: db.uid(), saleId: sale.id, customerId: ids[ci], amount: deposit, paidOn: soldOn, method: "At sale", kind: "deposit-at-sale", createdAt: Date.now(), sample: true });
+    for (let k = 0; k < paidRows; k++) await db.put("payments", { id: db.uid(), saleId: sale.id, customerId: ids[ci], amount: plan[k].amount, paidOn: addDays(plan[k].due, k === paidRows - 1 ? lateBy : 0), method: "MoMo", createdAt: Date.now() + k, sample: true });
   };
   await mk(0, "Tecno Spark 20", 1300, 1500, 300, -69, 4, 1, 0);
   await mk(1, "Fridge", 2100, 2500, 500, -58, 8, 1, 0);
@@ -842,8 +857,8 @@ async function loadSample() {
   const soldA = d(-95), planA = instalmentPlan({ price: 600, deposit: 100, count: 4, firstDue: addDays(soldA, 15) }).table;
   const blender = { id: db.uid(), customerId: ids[4], item: "Blender", cost: 430, price: 600, deposit: 100, soldOn: soldA, how: "plan", plan: planA, createdAt: Date.now(), sample: true };
   await db.put("sales", blender);
-  await db.put("payments", { id: db.uid(), saleId: blender.id, customerId: ids[4], amount: 100, paidOn: soldA, method: "At sale", kind: "deposit-at-sale", createdAt: Date.now() });
-  for (const [k, amt, late] of [[0, 125, 12], [1, 90, 20], [2, 60, 8]]) await db.put("payments", { id: db.uid(), saleId: blender.id, customerId: ids[4], amount: amt, paidOn: addDays(planA[k].due, late), method: "MoMo", createdAt: Date.now() + k });
+  await db.put("payments", { id: db.uid(), saleId: blender.id, customerId: ids[4], amount: 100, paidOn: soldA, method: "At sale", kind: "deposit-at-sale", createdAt: Date.now(), sample: true });
+  for (const [k, amt, late] of [[0, 125, 12], [1, 90, 20], [2, 60, 8]]) await db.put("payments", { id: db.uid(), saleId: blender.id, customerId: ids[4], amount: amt, paidOn: addDays(planA[k].due, late), method: "MoMo", createdAt: Date.now() + k, sample: true });
   await mk(5, "Speaker", 260, 340, 40, -75, 3, 2, 0);
   for (const [name, cost, price, qty, reorderAt] of [["Tecno Spark 20", 1300, 1500, 2, 1], ["Samsung A15", 1450, 1700, 3, 1], ["Fridge", 2100, 2500, 1, 0], ["Earbuds", 180, 240, 6, 2],
     ["Phone case", 15, 35, 25, 8], ["Charger", 45, 70, 4, 5], ["Blender", 430, 600, 2, 1], ["Speaker", 260, 340, 1, 1]])
@@ -855,7 +870,7 @@ async function loadSample() {
   for (const [ci, item, cost, price, off] of cash) {
     const sale = { id: db.uid(), customerId: ids[ci], item, cost, price, deposit: 0, soldOn: d(off), how: "full", plan: [], createdAt: Date.now(), sample: true };
     await db.put("sales", sale);
-    await db.put("payments", { id: db.uid(), saleId: sale.id, customerId: ids[ci], amount: price, paidOn: sale.soldOn, method: "Cash", kind: "full-at-sale", createdAt: Date.now() });
+    await db.put("payments", { id: db.uid(), saleId: sale.id, customerId: ids[ci], amount: price, paidOn: sale.soldOn, method: "Cash", kind: "full-at-sale", createdAt: Date.now(), sample: true });
   }
 }
 
