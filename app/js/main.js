@@ -752,6 +752,7 @@ async function settingsView() {
       <label class="field"><span>Your MoMo number (shown in reminders)</span><input name="momo" inputmode="tel" value="${esc(s.momo)}" placeholder="024 123 4567"></label>
       <div class="two"><label class="field"><span>Profit target (%)</span><input name="targetMargin" inputmode="decimal" value="${Math.round(s.targetMargin * 1000) / 10}"></label>
       <label class="field"><span>Value of money (% a year)</span><input name="yearlyRate" inputmode="decimal" value="${Math.round(s.yearlyRate * 1000) / 10}"></label></div>
+      <div id="setLive" aria-live="polite"></div>
       <div class="two"><label class="field"><span>Credit limit (GH₵)</span><input name="creditLimit" inputmode="decimal" value="${s.creditLimit}"></label>
       <label class="field"><span>Stop credit when late (days)</span><input name="lateDays" inputmode="numeric" value="${s.lateDays}"></label></div>
       <span class="label">Look</span>
@@ -768,6 +769,23 @@ async function settingsView() {
 }
 function mountSettings() {
   const form = $("#setf");
+  // the two percentages change every price check: show what they mean as you type, and keep them
+  const live = () => {
+    const tm = num(form.targetMargin.value) / 100, yr = num(form.yearlyRate.value) / 100, box = $("#setLive");
+    if (!(tm >= 0 && tm <= 5) || !(yr >= 0 && yr <= 2)) { box.innerHTML = `<p class="err">Enter percentages between 0 and 500.</p>`; return false; }
+    const cash = lowestSafePrice({ cost: 1000, targetMargin: tm, deposit: 0, count: 0, yearlyRate: yr });
+    const plan = lowestSafePrice({ cost: 1000, targetMargin: tm, deposit: 200, count: 4, yearlyRate: yr });
+    box.innerHTML = `<div class="plan"><b>For an item you paid GH₵1,000 for</b>Lowest safe price: ${ghs(cash.answer)} paid in full, or ${ghs(plan.answer)} on 4 monthly payments with GH₵200 down (waiting costs ${ghs(plan.stats["Cost of waiting"])}).</div>`;
+    return true;
+  };
+  live();
+  for (const n of ["targetMargin", "yearlyRate"]) {
+    form[n].addEventListener("input", live);
+    form[n].addEventListener("change", async () => {
+      if (!live()) return;
+      const s = await db.settings(); await db.saveSettings({ ...s, targetMargin: num(form.targetMargin.value) / 100, yearlyRate: num(form.yearlyRate.value) / 100 }); toast("Saved: price checks now use this");
+    });
+  }
   form.querySelectorAll("[data-theme]").forEach((b) => b.addEventListener("click", () => {
     form.querySelectorAll("[data-theme]").forEach((x) => x.setAttribute("aria-pressed", x === b)); applyTheme(b.dataset.theme);
     db.settings().then((s) => db.saveSettings({ ...s, theme: b.dataset.theme })); // saved at once, like a switch
