@@ -141,7 +141,7 @@ function mountHome() {
   $("#sample")?.addEventListener("click", async () => { await loadSample(); toast("Sample shop loaded. Clear it in Settings."); render(); });
   view.querySelectorAll("[data-pay]").forEach((b) => b.addEventListener("click", () => paySheet(b.dataset.pay)));
   $("#qaPay")?.addEventListener("click", () => pickCustomer("Payment from…", (c) => paySheet(c.id)));
-  $("#qaRemind")?.addEventListener("click", () => pickCustomer("Remind…", (c, st) => { location.hash = `#/remind/${st.worst.sale.id}`; }));
+  $("#qaRemind")?.addEventListener("click", () => { location.hash = "#/reminders"; });
   $("#qaCheck")?.addEventListener("click", () => priceCheckSheet());
   const q = $("#q"); if (!q) return;
   q.addEventListener("input", async () => {
@@ -172,6 +172,7 @@ function customerSheet(existing, after) {
       <label class="field"><span>Name</span><input name="name" required value="${esc(c.name)}" autocomplete="off"></label>
       <label class="field"><span>Phone (for WhatsApp)</span><input name="phone" inputmode="tel" value="${esc(c.phone)}" placeholder="024 123 4567"></label>
       <label class="field"><span>Area (optional)</span><input name="area" value="${esc(c.area)}" placeholder="Madina"></label>
+      <label class="field"><span>Reminder language</span><select name="lang">${LANGS.map(([k, v]) => `<option value="${k}" ${(c.lang || "") === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
       <label class="field"><span>Note (optional)</span><input name="note" value="${esc(c.note)}" placeholder="Works at the market, pays on Fridays"></label>
       <p class="err" id="cerr"></p>
       <button class="btn pri" type="submit">Save</button>
@@ -180,7 +181,7 @@ function customerSheet(existing, after) {
       e.preventDefault();
       const f = new FormData(e.target), name = f.get("name").trim();
       if (!name) { $("#cerr", el).textContent = "Add the customer's name."; return; }
-      const rec = { ...c, id: c.id || db.uid(), name, phone: f.get("phone").trim(), area: f.get("area").trim(), note: f.get("note").trim(), createdAt: c.createdAt || Date.now() };
+      const rec = { ...c, id: c.id || db.uid(), name, phone: f.get("phone").trim(), area: f.get("area").trim(), note: f.get("note").trim(), lang: f.get("lang") || "en", createdAt: c.createdAt || Date.now() };
       await db.put("customers", rec); sheet.close(); toast("Saved"); after ? after(rec) : render();
     });
   });
@@ -494,23 +495,45 @@ const TONES = {
   firm: (v) => `Hello ${v.first}, your payment of ${v.amount} for the ${v.item} was due on ${v.due} and is now ${v.days} days late. Please pay by ${v.by}. ${v.pay}Thank you. – ${v.shop}`,
   final: (v) => `Dear ${v.first}, this is a final reminder: ${v.amount} for the ${v.item} has been overdue since ${v.due}. ${v.left} is still unpaid. Please pay by ${v.by} or call me today. ${v.pay}– ${v.shop}`,
   twi: (v) => `${v.first}, maakye 👋 Mepa wo kyɛw, ɛyɛ nkaebɔ: ${v.amount} a ɛfa ${v.item} no ho no, ɛsɛ sɛ wotua no ${v.due}. ${v.left} na aka. ${v.pay}Medaase! – ${v.shop}`,
+  // Ga, Ewe and Hausa are drafts: the app asks the owner to check them with a speaker before sending
+  ga: (v) => `${v.first}, ojekoo 👋 Ofainɛ, ekaimɔ ni: ${v.amount} ni okɛ he ${v.item} lɛ, esa akɛ owo lɛ ${v.due}. ${v.left} eshwɛ. ${v.pay}Oyiwaladonn! – ${v.shop}`,
+  ee: (v) => `${v.first}, ŋdi 👋 Meɖe kuku, ŋkuɖodzinya aɖe enye sia: ${v.amount} si nèle be nàxe ɖe ${v.item} la ŋu, eƒe ŋkekea nye ${v.due}. ${v.left} susɔ. ${v.pay}Akpe! – ${v.shop}`,
+  ha: (v) => `${v.first}, sannu 👋 Don Allah, wannan tunatarwa ce: ${v.amount} na ${v.item} ya kamata a biya a ranar ${v.due}. ${v.left} ya rage. ${v.pay}Na gode! – ${v.shop}`,
 };
+const LANGS = [["en", "English"], ["twi", "Twi"], ["ga", "Ga"], ["ee", "Ewe"], ["ha", "Hausa"]];
+const DRAFT_LANGS = ["twi", "ga", "ee", "ha"];
+// the words of a reminder, for one sale, in one tone or language
+function reminderText(c, sale, st, s, today, key) {
+  const row = st.rows.find((r) => r.paid < r.amount - 0.004) || st.rows.at(-1);
+  const v = { first: c.name.split(" ")[0], item: sale.item, amount: ghs(st.lateAmount || (row ? row.amount - row.paid : st.balance)), due: row ? nice(row.due) : "", left: ghs(st.balance), days: st.daysLate,
+    by: nice(addDays(today, s.payByDays || 3)), shop: s.shopName || s.ownerName || "your shop", pay: s.momo ? `You can pay by MoMo to ${s.momo}. ` : "" };
+  return TONES[key](v);
+}
+// which tone or language to start with: the customer's language if it isn't English, else the suggested tone
+const startKey = (c, s, suggested) => { const l = c.lang || s.reminderLang || "en"; return l !== "en" && TONES[l] ? l : suggested; };
+// keep a record of each reminder on its sale (used for "money recovered")
+async function logReminder(saleId, key) {
+  const sale = await db.get("sales", saleId); if (!sale) return;
+  await db.put("sales", { ...sale, reminders: [...(sale.reminders || []), { on: todayISO(), key }] });
+}
 let tone = null;
 async function remind(saleId) {
   const data = await load(), sale = data.sales.find((s) => s.id === saleId);
   if (!sale) return `<div class="empty">That sale doesn't exist any more.</div>`;
   const c = data.customers.find((x) => x.id === sale.customerId), st = saleState(sale, data.payments, data.today), s = data.settings;
   const suggested = suggestTone(st.daysLate, st.timesLate, st.timesOnTime);
-  tone = tone && TONES[tone] ? tone : s.reminderLang === "twi" ? "twi" : suggested;
+  tone = tone && TONES[tone] ? tone : startKey(c, s, suggested);
   const row = st.rows.find((r) => r.paid < r.amount - 0.004) || st.rows.at(-1);
-  const vars = { first: esc(c.name.split(" ")[0]), item: esc(sale.item), amount: ghs(st.lateAmount || (row ? row.amount - row.paid : st.balance)), due: row ? nice(row.due) : "", left: ghs(st.balance), days: st.daysLate,
-    by: nice(addDays(data.today, s.payByDays || 3)), shop: esc(s.shopName || s.ownerName || "your shop"), pay: s.momo ? `You can pay by MoMo to ${esc(s.momo)}. ` : "" };
   const why = suggested === "friendly" ? (st.timesOnTime ? `${esc(c.name.split(" ")[0])} usually pays on time` : "it's early, so start gently") : suggested === "firm" ? `it's ${st.daysLate} days late` : st.daysLate >= 30 ? "it's a month or more late" : "payments have been late before";
   return `<div class="top"><a class="iconbtn" href="#/customer/${esc(c.id)}" aria-label="Back">${ico("back")}</a><h1>Remind ${esc(c.name.split(" ")[0])}</h1></div>
     <span class="label" style="margin-top:0">How should it sound?</span>
-    <div class="tones" role="group" aria-label="Tone">${[["friendly", "Friendly"], ["firm", "Firm"], ["final", "Final"], ["twi", "Twi"]].map(([k, v]) => `<button type="button" data-tone="${k}" aria-pressed="${tone === k}">${v}</button>`).join("")}</div>
-    <div class="chat"><div class="bub" id="msg" contenteditable="true" aria-label="Message, you can edit it">${TONES[tone](vars)}</div></div>
-    <p class="hint">Suggested: ${suggested}, because ${why}. You can edit the message before sending.${tone === "twi" ? " Please check the Twi wording before sending." : ""}</p>
+    <div class="tones" role="group" aria-label="Tone">${[["friendly", "Friendly"], ["firm", "Firm"], ["final", "Final"], ["twi", "Twi"], ["ga", "Ga"], ["ee", "Ewe"], ["ha", "Hausa"]].map(([k, v]) => `<button type="button" data-tone="${k}" aria-pressed="${tone === k}">${v}</button>`).join("")}</div>
+    <div class="chat"><div class="bub" id="msg" contenteditable="true" aria-label="Message, you can edit it">${esc(reminderText(c, sale, st, s, data.today, tone))}</div></div>
+    <p class="hint">Suggested: ${suggested}, because ${why}. You can edit the message before sending.${DRAFT_LANGS.includes(tone) ? ` <b>The ${LANGS.find((l) => l[0] === tone)[1]} wording is a draft: please check it with a speaker before sending.</b>` : ""}</p>
+    <div class="h"><h2>Voice note</h2></div>
+    <p class="hint" style="margin-top:0">Record the reminder in your own voice, in any language, and share it to WhatsApp.</p>
+    <div class="two"><button class="btn" id="rec" type="button">Record</button><button class="btn" id="shareVoice" type="button" disabled>Share voice note</button></div>
+    <audio id="voice" controls hidden style="width:100%;margin-top:10px"></audio>
     ${c.phone ? `<button class="btn wa" id="send">${ico("wa")} Open in WhatsApp</button>` : `<button class="btn" id="addPhone">Add ${esc(c.name.split(" ")[0])}'s phone number first</button><button class="btn wa" id="send" style="margin-top:9px">${ico("wa")} Choose a chat in WhatsApp</button>`}`;
 }
 function mountRemind(saleId) {
@@ -519,11 +542,65 @@ function mountRemind(saleId) {
     const sale = await db.get("sales", saleId), c = await db.get("customers", sale.customerId);
     const text = $("#msg").innerText.trim(), n = waNumber(c.phone);
     window.open(`https://wa.me/${n}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+    logReminder(saleId, tone);
+  });
+  // voice note: record with the phone's microphone, then share the file to WhatsApp
+  let rec = null, chunks = [], file = null;
+  $("#rec")?.addEventListener("click", async () => {
+    const btn = $("#rec");
+    if (rec && rec.state === "recording") { rec.stop(); return; }
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { toast("This browser can't record sound"); return; }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      rec = new MediaRecorder(stream); chunks = [];
+      rec.ondataavailable = (e) => chunks.push(e.data);
+      rec.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const type = rec.mimeType || "audio/webm", blob = new Blob(chunks, { type });
+        file = new File([blob], `reminder.${type.includes("ogg") ? "ogg" : type.includes("mp4") ? "m4a" : "webm"}`, { type });
+        const a = $("#voice"); a.src = URL.createObjectURL(blob); a.hidden = false;
+        $("#shareVoice").disabled = false; btn.textContent = "Record again";
+      };
+      rec.start(); btn.textContent = "Stop recording";
+    } catch { toast("Allow the microphone to record a voice note"); }
+  });
+  $("#shareVoice")?.addEventListener("click", async () => {
+    if (!file) return;
+    if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); logReminder(saleId, "voice"); } catch { /* cancelled */ } }
+    else { const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: file.name }); document.body.append(a); a.click(); a.remove(); toast("Saved. Attach it in WhatsApp"); }
   });
   $("#addPhone")?.addEventListener("click", async () => { const sale = await db.get("sales", saleId); customerSheet(await db.get("customers", sale.customerId), () => render()); });
 }
 
 // ---------- insights & settings ----------
+// ---------- reminders for today: everyone to remind, each one tap away ----------
+async function reminders() {
+  const data = await load(), s = data.settings, soon = addDays(data.today, 1);
+  const list = data.customers.map((c) => customerState(c, data.sales, data.payments, data.today))
+    .filter((c) => c.worst && (c.status === "late" || (c.worst.next && c.worst.next.due <= soon)))
+    .sort((a, b) => b.daysLate - a.daysLate);
+  const sentToday = (st) => (st.sale.reminders || []).some((r) => r.on === data.today);
+  const rows = list.map((c) => {
+    const w = c.worst, key = startKey(c.customer, s, suggestTone(w.daysLate, w.timesLate, w.timesOnTime)), lang = LANGS.find((l) => l[0] === (c.customer.lang || s.reminderLang || "en"))[1];
+    return `<div class="track"><a href="#/customer/${esc(c.customer.id)}" tabindex="-1" aria-hidden="true">${artTile(c.customer.name, "sm")}</a>
+      <a class="t" href="#/remind/${esc(w.sale.id)}"><b>${esc(c.customer.name)}</b><small class="${c.status === "late" ? "late" : "soon"}">${c.status === "late" ? c.daysLate + " days late" : "Due " + nice(w.next.due)} · ${ghs(w.lateAmount || w.next?.amount || w.balance)} · ${lang}${sentToday(w) ? " · sent today ✓" : ""}</small></a>
+      ${c.customer.phone ? `<button class="pillbtn sm ${sentToday(w) ? "" : "pri"}" data-send="${esc(w.sale.id)}" data-key="${key}">${ico("wa")}${sentToday(w) ? "Again" : "Send"}</button>` : `<a class="pillbtn sm" href="#/remind/${esc(w.sale.id)}">Add phone</a>`}</div>`;
+  });
+  const left = list.filter((c) => !sentToday(c.worst) && c.customer.phone).length;
+  return `<div class="top"><a class="iconbtn" href="#/" aria-label="Back">${ico("back")}</a><h1>Reminders today</h1></div>
+    ${list.length ? `<p class="hint" style="margin-top:0">${left ? `${left} to send.` : "All sent for today."} Each one opens WhatsApp with the message ready in the customer's language; tap a name to change the words or record a voice note.</p>
+    <div class="tracks">${rows.join("")}</div>` : `<div class="empty">Nobody is late or due tomorrow. Nothing to send today.</div>`}
+    <p class="hint">WhatsApp only lets you send yourself, so Akonta gets each message ready and you press send. Fully automatic sending needs a paid service; see the plan.</p>`;
+}
+function mountReminders() {
+  view.querySelectorAll("[data-send]").forEach((b) => b.addEventListener("click", async () => {
+    const data = await load(), sale = data.sales.find((x) => x.id === b.dataset.send), c = data.customers.find((x) => x.id === sale.customerId);
+    const st = saleState(sale, data.payments, data.today), text = reminderText(c, sale, st, data.settings, data.today, b.dataset.key);
+    window.open(`https://wa.me/${waNumber(c.phone)}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+    await logReminder(sale.id, b.dataset.key); render();
+  }));
+}
+
 // ---------- insights: the maths engines at work ----------
 // How each engine's table reads as rows: [title, small line, right-hand figure]
 const ROWS = {
@@ -778,17 +855,17 @@ async function settingsView(open) {
       ${group("credit", `A customer is “Stop” when they owe more than the limit <b>and</b> are that many days late, or have paid late 3 times.`,
         `<div class="two">${f("creditLimit", "Credit limit (GH₵)", s.creditLimit)}${f("lateDays", "Stop credit when late (days)", s.lateDays, "14", "numeric")}</div>
          ${f("payByDays", "Reminders ask to pay within (days)", s.payByDays, "3", "numeric")}
-         <span class="label" style="margin:4px 4px 6px">Reminder language</span>${seg("reminderLang", [["en", "English"], ["twi", "Twi"]], s.reminderLang)}`)}
+         <label class="field"><span>Usual reminder language (each customer can have their own)</span><select name="reminderLang">${LANGS.map(([k, v]) => `<option value="${k}" ${s.reminderLang === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>`)}
       ${group("stock", "Used for new items and the “When to reorder” calculator.",
         `${f("reorderAtDefault", "Warn me when an item is down to", s.reorderAtDefault, "5", "numeric")}
          <div class="two">${f("tripCost", "One restock trip costs (GH₵)", s.tripCost, "40")}${f("leadDays", "Days for stock to arrive", s.leadDays, "3", "numeric")}</div>`)}
       ${group("look", "", seg("theme", [["dark", "Dark"], ["light", "Light"]], s.theme === "light" ? "light" : "dark"))}
     ${group("backup", `${lb}. Your records live only on this phone. Save a backup file every week and keep it somewhere safe, such as your own WhatsApp chat.`,
-      `<div class="two"><button class="btn" id="exp">Save backup</button><label class="btn" for="imp">Restore</label></div><input type="file" id="imp" accept="application/json,.json" hidden>`)}
+      `<div class="two"><button class="btn" type="button" id="exp">Save backup</button><label class="btn" for="imp">Restore</label></div><input type="file" id="imp" accept="application/json,.json" hidden>`)}
     ${group("data", `${keep ? "Saved on this phone." : "This browser can't save data here, so nothing will be kept after you close it."} Akonta never sends your records anywhere.`,
-      `<button class="btn ghost" id="sample2">Load a sample shop</button><button class="btn ghost danger" id="wipe">Delete everything</button>`)}`;
+      `<button class="btn ghost" type="button" id="sample2">Load a sample shop</button><button class="btn ghost danger" type="button" id="wipe">Delete everything</button>`)}`;
   const summary = { shop: s.shopName || s.ownerName || "Name, MoMo number", prices: `${pc("targetMargin")}% profit target · money worth ${pc("yearlyRate")}% a year`,
-    sales: `${s.defaultCount} monthly payments · first after ${s.firstDueDays} days`, credit: `Limit ${ghs(s.creditLimit)} · ${s.lateDays} days late · ${s.reminderLang === "twi" ? "Twi" : "English"}`,
+    sales: `${s.defaultCount} monthly payments · first after ${s.firstDueDays} days`, credit: `Limit ${ghs(s.creditLimit)} · ${s.lateDays} days late · ${LANGS.find((l) => l[0] === s.reminderLang)?.[1] || "English"}`,
     stock: `Warn at ${s.reorderAtDefault} left · trip ${ghs(s.tripCost)}`, look: s.theme === "light" ? "Light mode" : "Dark mode", backup: lb, data: "Sample shop, delete everything" };
   const g = SET_GROUPS.find((x) => x[0] === open);
   if (!g) return `<header class="lt"><div><small class="eyebrow">Your shop</small><h1>Settings</h1></div></header>
@@ -806,6 +883,7 @@ function mountSettings() {
   });
   const form = $("#setf");
   if (!form) return;
+  form.addEventListener("submit", (e) => e.preventDefault()); // every field saves itself; Enter must not reload the page
   // the two percentages change every price check: show what they mean as you type
   const live = () => {
     const tm = num(form.targetMargin.value) / 100, yr = num(form.yearlyRate.value) / 100, box = $("#setLive");
@@ -928,6 +1006,7 @@ const routes = [
   [/^#\/customer\/([\w-]+)$/, "customers", (m) => customer(m[1]), (m) => mountCustomer(m[1])],
   [/^#\/sale\/new(?:\?(.*))?$/, "sale", (m) => newSale(new URLSearchParams(m[1] || "")), async () => mountNewSale(await db.settings())],
   [/^#\/remind\/([\w-]+)$/, "customers", (m) => remind(m[1]), (m) => mountRemind(m[1])],
+  [/^#\/reminders$/, "home", () => reminders(), mountReminders],
   [/^#\/insights$/, "insights", () => insights(), mountInsights],
   [/^#\/stock$/, "stock", () => stock(), mountStock],
   [/^#\/settings(?:\/(\w+))?$/, "settings", (m) => settingsView(m[1]), mountSettings],
