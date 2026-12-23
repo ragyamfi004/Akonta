@@ -327,7 +327,7 @@ async function newSale(params) {
   const data = await load(), s = data.settings;
   if (!draft || params.get("fresh") !== null || params.get("c") || params.get("name")) {
     const pre = data.customers.find((c) => c.id === params.get("c"));
-    draft = { customerId: pre?.id || "", customerName: pre?.name || params.get("name") || "", item: "", cost: "", price: "", how: "plan", deposit: "", count: 4, laterDue: addDays(data.today, 14), firstDue: addDays(data.today, 30) };
+    draft = { customerId: pre?.id || "", customerName: pre?.name || params.get("name") || "", item: "", cost: "", price: "", how: "plan", deposit: "", count: s.defaultCount || 4, laterDue: addDays(data.today, s.laterDays || 14), firstDue: addDays(data.today, s.firstDueDays || 30) };
   }
   const opts = data.customers.slice().sort((a, b) => a.name.localeCompare(b.name)).map((c) => `<option value="${esc(c.name)}"></option>`).join("");
   // layout A: three short steps. 1 who and what, 2 the price (with the price check), 3 how they pay
@@ -501,10 +501,10 @@ async function remind(saleId) {
   if (!sale) return `<div class="empty">That sale doesn't exist any more.</div>`;
   const c = data.customers.find((x) => x.id === sale.customerId), st = saleState(sale, data.payments, data.today), s = data.settings;
   const suggested = suggestTone(st.daysLate, st.timesLate, st.timesOnTime);
-  tone = tone && TONES[tone] ? tone : suggested;
+  tone = tone && TONES[tone] ? tone : s.reminderLang === "twi" ? "twi" : suggested;
   const row = st.rows.find((r) => r.paid < r.amount - 0.004) || st.rows.at(-1);
   const vars = { first: esc(c.name.split(" ")[0]), item: esc(sale.item), amount: ghs(st.lateAmount || (row ? row.amount - row.paid : st.balance)), due: row ? nice(row.due) : "", left: ghs(st.balance), days: st.daysLate,
-    by: nice(addDays(data.today, 3)), shop: esc(s.shopName || s.ownerName || "your shop"), pay: s.momo ? `You can pay by MoMo to ${esc(s.momo)}. ` : "" };
+    by: nice(addDays(data.today, s.payByDays || 3)), shop: esc(s.shopName || s.ownerName || "your shop"), pay: s.momo ? `You can pay by MoMo to ${esc(s.momo)}. ` : "" };
   const why = suggested === "friendly" ? (st.timesOnTime ? `${esc(c.name.split(" ")[0])} usually pays on time` : "it's early, so start gently") : suggested === "firm" ? `it's ${st.daysLate} days late` : st.daysLate >= 30 ? "it's a month or more late" : "payments have been late before";
   return `<div class="top"><a class="iconbtn" href="#/customer/${esc(c.id)}" aria-label="Back">${ico("back")}</a><h1>Remind ${esc(c.name.split(" ")[0])}</h1></div>
     <span class="label" style="margin-top:0">How should it sound?</span>
@@ -589,7 +589,7 @@ function openTool(id, s) {
       fields: [["budget", "Budget (GH₵)", "1000"], ...[["Rice", 50, 60, 10], ["Oil", 30, 40, 20], ["", "", "", ""], ["", "", "", ""]].map(([n, c, p, m], i) => [[`n${i}`, `Product ${i + 1}`, n], [`c${i}`, "Cost", c]]).flatMap((pair, i) => [pair, [[`p${i}`, "Price", [60, 40, "", ""][i]], [`m${i}`, "Could sell", [10, 20, "", ""][i]]]])],
       run: (v) => E.budgetSplit({ budget: v.budget, items: [0, 1, 2, 3].map((i) => ({ name: v["n" + i], cost: v["c" + i], price: v["p" + i], most: v["m" + i] })) }) }),
     reorder: () => calcSheet({ title: "When and how much to reorder", kind: "reorderPlan", intro: "Order too often and transport eats your profit; order too much and your money sits on the shelf.",
-      fields: [[["weekly", "Sold a week", "10"], ["cost", "Cost of one (GH₵)", "50"]], [["trip", "One restock trip (GH₵)", "40"], ["lead", "Days for stock to arrive", "3"]]],
+      fields: [[["weekly", "Sold a week", "10"], ["cost", "Cost of one (GH₵)", "50"]], [["trip", "One restock trip (GH₵)", s.tripCost], ["lead", "Days for stock to arrive", s.leadDays]]],
       run: (v) => E.reorderPlan({ weeklyUnits: v.weekly, unitCost: v.cost, tripCost: v.trip, yearlyRate: s.yearlyRate, leadDays: v.lead }) }),
   };
   T[id]();
@@ -659,7 +659,7 @@ function routeSheet(data, areas) {
     const mins = $("#rMins", el), out = $("#rOut", el);
     const chosen = () => [...el.querySelectorAll("#rAreas input:checked")].map((x) => x.value);
     const drawMins = () => {
-      const pts = ["Shop", ...chosen()], pairs = [];
+      const pts = [data.settings.shopPlace || "Shop", ...chosen()], pairs = [];
       for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) pairs.push(E.pairKey(pts[i], pts[j]));
       mins.innerHTML = pairs.map((k) => `<label class="field"><span>${esc(k.replace("|", " ↔ "))}</span><input name="${esc(k)}" inputmode="numeric" value="${travel[k] ?? ""}" placeholder="minutes"></label>`).join("");
       calc();
@@ -667,7 +667,7 @@ function routeSheet(data, areas) {
     const calc = () => {
       [...mins.elements].forEach((x) => { const v = num(x.value); if (v >= 0) travel[x.name] = v; else delete travel[x.name]; });
       try {
-        const r = E.bestRoute({ areas: chosen(), minutes: travel });
+        const r = E.bestRoute({ areas: chosen(), minutes: travel, start: data.settings.shopPlace || "Shop" });
         out.innerHTML = `<section class="hero" style="margin-top:14px"><small>${esc(r.label)}</small><div class="big num">${big(r)}</div></section>${working("bestRoute", r)}`;
       } catch (e) { out.innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
     };
@@ -724,7 +724,7 @@ async function itemSheet(it) {
       <div class="two"><label class="field"><span>You pay (GH₵)</span><input name="cost" inputmode="decimal" value="${it?.cost ?? ""}" placeholder="15"></label>
       <label class="field"><span>You sell for (GH₵)</span><input name="price" inputmode="decimal" value="${it?.price ?? ""}" placeholder="35"></label></div>
       <div class="two"><label class="field"><span>In stock</span><input name="qty" inputmode="numeric" value="${it?.qty ?? ""}" placeholder="20"></label>
-      <label class="field"><span>Reorder when down to</span><input name="reorderAt" inputmode="numeric" value="${it?.reorderAt ?? ""}" placeholder="5"></label></div>
+      <label class="field"><span>Reorder when down to</span><input name="reorderAt" inputmode="numeric" value="${it?.reorderAt ?? data.settings.reorderAtDefault}" placeholder="5"></label></div>
       ${it ? `<label class="field"><span>Just received (adds to stock)</span><input name="add" inputmode="numeric" placeholder="0"></label>` : ""}
       <p class="err" id="iterr"></p>
       <button class="btn pri" type="submit">${it ? "Save" : "Add item"}</button>
@@ -746,72 +746,77 @@ async function itemSheet(it) {
     $("#itReorder", el)?.addEventListener("click", () => {
       const s = data.settings;
       calcSheet({ title: `Reorder ${it.name}`, kind: "reorderPlan", intro: "Order too often and transport eats your profit; order too much and your money sits on the shelf.",
-        fields: [[["weekly", "Sold a week", per || 1], ["cost", "Cost of one (GH₵)", it.cost]], [["trip", "One restock trip (GH₵)", "40"], ["lead", "Days for stock to arrive", "3"]]],
+        fields: [[["weekly", "Sold a week", per || 1], ["cost", "Cost of one (GH₵)", it.cost]], [["trip", "One restock trip (GH₵)", s.tripCost], ["lead", "Days for stock to arrive", s.leadDays]]],
         run: (v) => E.reorderPlan({ weeklyUnits: v.weekly, unitCost: v.cost, tripCost: v.trip, yearlyRate: s.yearlyRate, leadDays: v.lead }) });
     });
     $("#itDel", el)?.addEventListener("click", async () => { if (!confirm(`Remove ${it.name} from your stock? Past sales stay.`)) return; await db.del("items", it.id); sheet.close(); toast("Item removed"); render(); });
   });
 }
 
+// ---------- settings: grouped, and every change saves itself ----------
+const SET_NUM = { targetMargin: [0, 500, 100], yearlyRate: [0, 200, 100], creditLimit: [1, 1e9, 1], lateDays: [1, 365, 1], defaultCount: [1, 24, 1], firstDueDays: [1, 365, 1],
+  laterDays: [1, 365, 1], payByDays: [1, 60, 1], reorderAtDefault: [0, 1e6, 1], tripCost: [0, 1e6, 1], leadDays: [0, 365, 1] }; // [min, max, divide by]
 async function settingsView() {
   const s = await db.settings(), keep = await db.persistent();
   const lb = s.lastBackup ? `Last backup ${nice(s.lastBackup.slice(0, 10))}` : "No backup yet";
+  const pc = (n) => Math.round(s[n] * 1000) / 10;
+  const f = (name, label, value, ph = "", mode = "decimal") => `<label class="field"><span>${label}</span><input name="${name}" inputmode="${mode}" value="${esc(value)}" placeholder="${esc(ph)}"></label>`;
+  const seg = (name, opts, cur) => `<div class="seg two-seg" role="group" data-seg="${name}">${opts.map(([k, v]) => `<button type="button" data-v="${k}" aria-pressed="${cur === k}">${v}</button>`).join("")}</div>`;
+  const group = (title, hint, body) => `<section class="setgroup"><div class="h"><h2>${title}</h2></div><div class="setcard">${body}</div>${hint ? `<p class="hint">${hint}</p>` : ""}</section>`;
   return `<header class="lt"><div><small class="eyebrow">Your shop</small><h1>Settings</h1></div></header>
-    <form id="setf" class="stack" novalidate>
-      <div class="two"><label class="field"><span>Your name</span><input name="ownerName" value="${esc(s.ownerName)}" placeholder="Ama"></label>
-      <label class="field"><span>Shop name</span><input name="shopName" value="${esc(s.shopName)}" placeholder="Ama's Phones"></label></div>
-      <label class="field"><span>Your MoMo number (shown in reminders)</span><input name="momo" inputmode="tel" value="${esc(s.momo)}" placeholder="024 123 4567"></label>
-      <div class="two"><label class="field"><span>Profit target (%)</span><input name="targetMargin" inputmode="decimal" value="${Math.round(s.targetMargin * 1000) / 10}"></label>
-      <label class="field"><span>Value of money (% a year)</span><input name="yearlyRate" inputmode="decimal" value="${Math.round(s.yearlyRate * 1000) / 10}"></label></div>
-      <div id="setLive" aria-live="polite"></div>
-      <div class="two"><label class="field"><span>Credit limit (GH₵)</span><input name="creditLimit" inputmode="decimal" value="${s.creditLimit}"></label>
-      <label class="field"><span>Stop credit when late (days)</span><input name="lateDays" inputmode="numeric" value="${s.lateDays}"></label></div>
-      <span class="label">Look</span>
-      <div class="seg two-seg" role="group" aria-label="Look">${[["dark", "Dark"], ["light", "Light"]].map(([k, v]) => `<button type="button" data-theme="${k}" aria-pressed="${(s.theme === "light" ? "light" : "dark") === k}">${v}</button>`).join("")}</div>
-      <button class="btn pri" type="submit">Save settings</button>
+    <form id="setf" class="setgrid" novalidate>
+      ${group("Your shop", "Your name, shop name and MoMo number appear in reminders.",
+        `<div class="two">${f("ownerName", "Your name", s.ownerName, "Ama", "text")}${f("shopName", "Shop name", s.shopName, "Ama's Phones", "text")}</div>
+         ${f("momo", "MoMo number (for reminders)", s.momo, "024 123 4567", "tel")}${f("shopPlace", "Where trips start (collection route)", s.shopPlace, "Shop", "text")}`)}
+      ${group("Prices and profit", "Every price check uses these. Changing them doesn't change prices you've already set.",
+        `<div class="two">${f("targetMargin", "Profit target (%)", pc("targetMargin"))}${f("yearlyRate", "Value of money (% a year)", pc("yearlyRate"))}</div><div id="setLive" aria-live="polite"></div>`)}
+      ${group("New sales", "What a new sale starts with. You can still change it on each sale.",
+        `<label class="field"><span>Usual number of monthly payments</span><select name="defaultCount">${[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => `<option ${n === s.defaultCount ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+         <div class="two">${f("firstDueDays", "First payment after (days)", s.firstDueDays, "30", "numeric")}${f("laterDays", "“Pay later” due after (days)", s.laterDays, "14", "numeric")}</div>`)}
+      ${group("Credit and reminders", `A customer is “Stop” when they owe more than the limit <b>and</b> are that many days late, or have paid late 3 times.`,
+        `<div class="two">${f("creditLimit", "Credit limit (GH₵)", s.creditLimit)}${f("lateDays", "Stop credit when late (days)", s.lateDays, "14", "numeric")}</div>
+         ${f("payByDays", "Reminders ask to pay within (days)", s.payByDays, "3", "numeric")}
+         <span class="label" style="margin:4px 4px 6px">Reminder language</span>${seg("reminderLang", [["en", "English"], ["twi", "Twi"]], s.reminderLang)}`)}
+      ${group("Stock", "Used for new items and the “When to reorder” calculator.",
+        `${f("reorderAtDefault", "Warn me when an item is down to", s.reorderAtDefault, "5", "numeric")}
+         <div class="two">${f("tripCost", "One restock trip costs (GH₵)", s.tripCost, "40")}${f("leadDays", "Days for stock to arrive", s.leadDays, "3", "numeric")}</div>`)}
+      ${group("Look", "", seg("theme", [["dark", "Dark"], ["light", "Light"]], s.theme === "light" ? "light" : "dark"))}
     </form>
-    <div class="h"><h2>Backup</h2><span style="font-size:12px;color:var(--mut)">${lb}</span></div>
-    <p class="hint" style="margin-top:0">Your records live only on this phone. Save a backup file every week and keep it somewhere safe, such as your own WhatsApp chat.</p>
-    <div class="two"><button class="btn" id="exp">Save backup</button><label class="btn" for="imp">Restore</label></div>
-    <input type="file" id="imp" accept="application/json,.json" hidden>
-    <div class="h"><h2>Data</h2></div>
-    <div class="stack"><button class="btn ghost" id="sample2">Load a sample shop</button><button class="btn ghost danger" id="wipe">Delete everything</button></div>
-    <p class="hint">${keep ? "Saved on this phone." : "This browser can't save data here, so nothing will be kept after you close it."} Akonta never sends your records anywhere.</p>`;
+    <div class="setgrid">
+    ${group("Backup", `${lb}. Your records live only on this phone. Save a backup file every week and keep it somewhere safe, such as your own WhatsApp chat.`,
+      `<div class="two"><button class="btn" id="exp">Save backup</button><label class="btn" for="imp">Restore</label></div><input type="file" id="imp" accept="application/json,.json" hidden>`)}
+    ${group("Data", `${keep ? "Saved on this phone." : "This browser can't save data here, so nothing will be kept after you close it."} Akonta never sends your records anywhere.`,
+      `<button class="btn ghost" id="sample2">Load a sample shop</button><button class="btn ghost danger" id="wipe">Delete everything</button>`)}
+    </div>`;
 }
 function mountSettings() {
   const form = $("#setf");
-  // the two percentages change every price check: show what they mean as you type, and keep them
+  // the two percentages change every price check: show what they mean as you type
   const live = () => {
     const tm = num(form.targetMargin.value) / 100, yr = num(form.yearlyRate.value) / 100, box = $("#setLive");
-    if (!(tm >= 0 && tm <= 5) || !(yr >= 0 && yr <= 2)) { box.innerHTML = `<p class="err">Enter percentages between 0 and 500.</p>`; return false; }
+    if (!(tm >= 0 && tm <= 5) || !(yr >= 0 && yr <= 2)) { box.innerHTML = `<p class="err">Enter percentages between 0 and 500.</p>`; return; }
     const cash = lowestSafePrice({ cost: 1000, targetMargin: tm, deposit: 0, count: 0, yearlyRate: yr });
     const plan = lowestSafePrice({ cost: 1000, targetMargin: tm, deposit: 200, count: 4, yearlyRate: yr });
-    box.innerHTML = `<div class="plan"><b>For an item you paid GH₵1,000 for</b>Lowest safe price: ${ghs(cash.answer)} paid in full, or ${ghs(plan.answer)} on 4 monthly payments with GH₵200 down (waiting costs ${ghs(plan.stats["Cost of waiting"])}).</div>`;
-    return true;
+    box.innerHTML = `<div class="plan" style="margin:0"><b>For an item you paid GH₵1,000 for</b>Lowest safe price: ${ghs(cash.answer)} paid in full, or ${ghs(plan.answer)} on 4 monthly payments with GH₵200 down (waiting costs ${ghs(plan.stats["Cost of waiting"])}).</div>`;
   };
   live();
-  for (const n of ["targetMargin", "yearlyRate"]) {
-    form[n].addEventListener("input", live);
-    form[n].addEventListener("change", async () => {
-      if (!live()) return;
-      const s = await db.settings(); await db.saveSettings({ ...s, targetMargin: num(form.targetMargin.value) / 100, yearlyRate: num(form.yearlyRate.value) / 100 }); toast("Saved: price checks now use this");
-    });
-  }
-  form.querySelectorAll("[data-theme]").forEach((b) => b.addEventListener("click", () => {
-    form.querySelectorAll("[data-theme]").forEach((x) => x.setAttribute("aria-pressed", x === b)); applyTheme(b.dataset.theme);
-    db.settings().then((s) => db.saveSettings({ ...s, theme: b.dataset.theme })); // saved at once, like a switch
-  }));
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const f = new FormData(form), s = await db.settings();
-    const tm = num(f.get("targetMargin")), yr = num(f.get("yearlyRate"));
-    if (!(tm >= 0 && tm <= 500) || !(yr >= 0 && yr <= 200)) { toast("Check the two percentages"); return; }
-    const cl = num(f.get("creditLimit")), ld = Math.round(num(f.get("lateDays")));
-    if (!(cl > 0) || !(ld > 0)) { toast("Check the credit limit and days"); return; }
-    await db.saveSettings({ ...s, ownerName: f.get("ownerName").trim(), shopName: f.get("shopName").trim(), momo: f.get("momo").trim(), targetMargin: tm / 100, yearlyRate: yr / 100, creditLimit: cl, lateDays: ld,
-      theme: form.querySelector("[data-theme][aria-pressed=true]").dataset.theme });
-    toast("Settings saved");
+  form.targetMargin.addEventListener("input", live); form.yearlyRate.addEventListener("input", live);
+  const save = async (name, value) => { const s = await db.settings(); await db.saveSettings({ ...s, [name]: value }); toast("Saved"); };
+  form.addEventListener("change", (e) => {
+    const el = e.target, name = el.name; if (!name) return;
+    const field = el.closest(".field"); field?.classList.remove("bad");
+    if (SET_NUM[name]) {
+      const [lo, hi, div] = SET_NUM[name], v = num(el.value);
+      if (!(v >= lo && v <= hi)) { field?.classList.add("bad"); toast("That number doesn't look right"); return; }
+      save(name, div === 100 ? v / 100 : name === "creditLimit" || name === "tripCost" ? v : Math.round(v));
+    } else save(name, el.value.trim() || (name === "shopPlace" ? "Shop" : ""));
   });
+  form.querySelectorAll("[data-seg] button").forEach((b) => b.addEventListener("click", () => {
+    const g = b.closest("[data-seg]"), name = g.dataset.seg;
+    g.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    if (name === "theme") applyTheme(b.dataset.v);
+    save(name, b.dataset.v);
+  }));
   $("#exp").addEventListener("click", async () => {
     const data = await db.exportAll(), blob = new Blob([JSON.stringify(data, null, 1)], { type: "application/json" });
     const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `akonta-backup-${todayISO()}.json` });
@@ -825,7 +830,7 @@ function mountSettings() {
   });
   $("#sample2").addEventListener("click", async () => { await loadSample(); toast("Sample shop loaded"); location.hash = "#/"; });
   $("#wipe").addEventListener("click", async () => {
-    if (!confirm("Delete every customer, sale and payment on this phone? This can't be undone.")) return;
+    if (!confirm("Delete every customer, sale, payment and stock item on this phone? This can't be undone.")) return;
     for (const st of ["customers", "sales", "payments", "items"]) await db.clear(st);
     toast("Everything deleted"); location.hash = "#/";
   });

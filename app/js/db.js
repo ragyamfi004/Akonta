@@ -46,7 +46,7 @@ export const clear = (store) => tx(store, "readwrite", (os, mem) => (mem ? mem.c
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
-export const DEFAULT_SETTINGS = { id: "shop", shopName: "", ownerName: "", momo: "", targetMargin: 0.15, yearlyRate: 0.12, creditLimit: 1000, lateDays: 14, travel: {}, theme: "auto", lastBackup: null };
+export const DEFAULT_SETTINGS = { id: "shop", shopName: "", ownerName: "", momo: "", targetMargin: 0.15, yearlyRate: 0.12, creditLimit: 1000, lateDays: 14, travel: {}, shopPlace: "Shop", defaultCount: 4, firstDueDays: 30, laterDays: 14, reminderLang: "en", payByDays: 3, reorderAtDefault: 5, tripCost: 40, leadDays: 3, theme: "auto", lastBackup: null };
 export async function settings() { return { ...DEFAULT_SETTINGS, ...((await get("settings", "shop")) || {}) }; }
 export const saveSettings = (s) => put("settings", { ...s, id: "shop" });
 
