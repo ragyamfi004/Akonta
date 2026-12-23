@@ -59,6 +59,54 @@ function toast(msg, action, onAction, ms = 2600) {
   document.body.append(t); setTimeout(() => t.remove(), ms);
 }
 
+// ---------- a guided tour for a new shop attendant ----------
+const TOUR = [
+  { t: "Welcome to Akonta", b: "This is the shop's debt book. You'll use it to record sales on credit, take payments, remind customers and keep the stock right. This tour takes about a minute." },
+  { sel: '.tabbar [data-tab="home"]', t: "Home", b: "Start here every day. It shows how much customers owe, who to chase first, and quick buttons for a payment, a reminder or a price check." },
+  { sel: '.tabbar [data-tab="sale"]', t: "New sale", b: "When a customer takes something on credit, record it here: the customer, the item, the price, then how many payments. If the price is too low, Akonta warns you before you save. Don't go below it without asking the owner." },
+  { sel: "#qaPay", alt: '.tabbar [data-tab="home"]', t: "Taking a payment", b: "When a customer pays, tap Payment (or Paid next to their name), enter the amount and save. Do it straight away, while the money is still in your hand." },
+  { sel: "#qaRemind", alt: '.tabbar [data-tab="home"]', t: "Reminders", b: "Remind opens today's list of who is late. Tap Send and WhatsApp opens with the message already written in the customer's language. You can also record a voice note." },
+  { sel: '.tabbar [data-tab="customers"]', t: "Customers", b: "Everyone who owes, most urgent first. Open a customer to see every payment, change their phone number under Details, or check whether to give them more credit." },
+  { sel: '.tabbar [data-tab="stock"]', t: "Stock", b: "Every item in the shop, with its photo, cost and price. Each sale takes one off. When new goods arrive, open the item and fill in “Just received”." },
+  { sel: '.tabbar [data-tab="insights"]', t: "Insights", b: "Helpers for the owner: likely sales, the best price, when to reorder, the best route to visit customers. You don't need these for daily work." },
+  { sel: '.tabbar [data-tab="settings"]', t: "Settings", b: "The owner's prices, credit limit and backups live here. Ask the owner before changing anything in Settings, and never tap “Delete everything”." },
+  { t: "Your day with Akonta", list: ["Morning: open Home and send today's reminders.", "All day: record every credit sale and every payment the moment it happens.", "Evening: check “Chase first” matches what really happened.", "When Home asks, save a backup."], b: "You can take this tour again any time from Settings." },
+];
+let tourAt = -1;
+async function startTour() {
+  if (location.hash !== "#/" && location.hash !== "") { location.hash = "#/"; await new Promise((r) => setTimeout(r, 350)); }
+  sheet.open && sheet.close();
+  tourAt = 0; drawTour();
+}
+async function endTour() {
+  tourAt = -1; document.querySelector(".tour")?.remove(); removeEventListener("resize", drawTour);
+  const s = await db.settings(); if (!s.toured) await db.saveSettings({ ...s, toured: true });
+}
+function drawTour() {
+  if (tourAt < 0) return;
+  const st = TOUR[tourAt], last = tourAt === TOUR.length - 1;
+  const el = (st.sel && document.querySelector(st.sel)) || (st.alt && document.querySelector(st.alt)) || null;
+  let box = document.querySelector(".tour");
+  if (!box) { box = document.createElement("div"); box.className = "tour"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-labelledby", "tourTitle"); document.body.append(box); addEventListener("resize", drawTour); }
+  const r = el?.getBoundingClientRect(), pad = 6;
+  const ring = r ? `<div class="ring" style="left:${r.left - pad}px;top:${r.top - pad}px;width:${r.width + pad * 2}px;height:${r.height + pad * 2}px"></div>` : `<div class="ring none"></div>`;
+  const where = !r ? "mid" : r.top + r.height / 2 > innerHeight / 2 ? "above" : "below";
+  const pos = !r ? "" : where === "above" ? `bottom:${Math.max(12, innerHeight - r.top + 16)}px` : `top:${r.bottom + 16}px`;
+  box.innerHTML = `${ring}<div class="tourcard ${where}" style="${pos}">
+      <small class="eyebrow">${tourAt + 1} of ${TOUR.length}</small>
+      <h2 id="tourTitle">${esc(st.t)}</h2>
+      ${st.list ? `<ol class="tourlist">${st.list.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
+      <p>${esc(st.b)}</p>
+      <div class="tourbtns"><button type="button" class="linkbtn" id="tourSkip">${last ? "" : "Skip tour"}</button>
+        <span>${tourAt ? `<button type="button" class="pillbtn sm" id="tourBack">Back</button>` : ""}<button type="button" class="pillbtn sm pri" id="tourNext">${last ? "Start using Akonta" : "Next"}</button></span></div>
+    </div>`;
+  box.querySelector("#tourNext").onclick = () => { if (last) endTour(); else { tourAt++; drawTour(); } };
+  box.querySelector("#tourBack")?.addEventListener("click", () => { tourAt--; drawTour(); });
+  box.querySelector("#tourSkip").onclick = () => { if (!last) endTour(); };
+  box.onkeydown = (e) => { if (e.key === "Escape") endTour(); };
+  box.querySelector("#tourNext").focus();
+}
+
 // ---------- keeping records safe ----------
 const BACKUP_EVERY = 7; // days
 // ask the phone not to clear Akonta's storage when space runs low (Chrome on Android usually says yes for installed apps)
@@ -156,7 +204,7 @@ async function home() {
   if (!data.customers.length) {
     return `${head}
       <section class="feature empty-feature"><small class="eyebrow">Akwaaba${name}</small><h2>Your debt book is empty</h2><p>Record a sale on credit and Akonta keeps every payment, tells you who to chase, and checks your price.</p>
-        <div class="pills"><a class="pillbtn pri" href="#/sale/new?fresh">${ico("plus")} New sale</a><button class="pillbtn" id="sample">Try a sample shop</button></div></section>`;
+        <div class="pills"><a class="pillbtn pri" href="#/sale/new?fresh">${ico("plus")} New sale</a><button class="pillbtn" id="sample">Try a sample shop</button><button class="pillbtn" id="tourBtn">Show me around</button></div></section>`;
   }
   const states = data.customers.map((c) => customerState(c, data.sales, data.payments, data.today));
   const stack = o.chase.slice(0, 3);
@@ -205,6 +253,7 @@ async function home() {
 }
 function mountHome() {
   $("#sample")?.addEventListener("click", async () => { await loadSample(); toast("Sample shop loaded. Clear it in Settings."); render(); });
+  $("#tourBtn")?.addEventListener("click", startTour);
   view.querySelectorAll("[data-pay]").forEach((b) => b.addEventListener("click", () => paySheet(b.dataset.pay)));
   $("#qaPay")?.addEventListener("click", () => pickCustomer("Payment from…", (c) => paySheet(c.id)));
   $("#qaRemind")?.addEventListener("click", () => { location.hash = "#/reminders"; });
@@ -549,10 +598,6 @@ function whySheet(pc, safe) {
     <section class="hero" style="margin-top:0"><small>Lowest safe price</small><div class="big num"><span>GH₵</span>${money(target)}</div>
       <div class="gauge" aria-hidden="true"><i style="left:${pos}%"></i></div><div class="scale"><span>Loss</span><span>Thin</span><span>Healthy</span></div>
       <small style="margin-top:6px">The marker shows your price now: ${pc.stats["Margin (%)"].toFixed(1)}% real profit</small></section>
-    <div class="h"><h2>How we got it</h2></div>
-    <ol class="steps">${safe.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
-    <div class="h"><h2>Your price now</h2></div>
-    <ol class="steps">${pc.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
     <p class="hint">“Waiting” is what the money tied up in the plan would earn elsewhere, at your yearly rate in Settings. These are estimates, not financial advice.</p>
     <button class="btn pri" onclick="this.closest('dialog').close()">Got it</button>`);
 }
@@ -682,19 +727,19 @@ const ROWS = {
 };
 const big = (r) => r.label.startsWith("Never") ? "Never" : r.label.includes("credit") && r.unit === "" && r.stats && "p" in r.stats ? ["OK", "Careful", "Stop"][r.answer] : r.unit === "GHS" ? `<span>GH₵</span>${money(r.answer, Number.isInteger(roundMoney(r.answer)) ? 0 : 2)}` : r.unit === "min" ? `${money(r.answer)}<span> min</span>` : money(r.answer);
 const statVal = (k, v) => /%\)$/.test(k) ? `${v}%` : /^(Steps|Weeks|Orders|Reorder|Customers|Items|Steady|Slow|Risky|p|q|r|Never|Ratio|Sales a week|Weeks between)/.test(k) ? money(v, Number.isInteger(v) ? 0 : 1) : ghs(v);
-function working(kind, r) {
+function details(kind, r) {
   const rows = r.table && ROWS[kind] ? `<div class="tracks plain" style="margin-top:10px">${r.table.map((t) => { const [b, sm, a] = ROWS[kind](t); return `<div class="track"><span class="t"><b>${esc(b)}</b>${sm ? `<small>${esc(sm)}</small>` : ""}</span><span class="amt num">${esc(a)}</span></div>`; }).join("")}</div>` : "";
   const stats = Object.entries(r.stats || {}).filter(([k]) => !/^(p|q|r|Never clears|Ratio q)$/.test(k));
   return `${stats.length ? `<div class="tiles" style="margin-top:12px">${stats.map(([k, v]) => `<div class="tile"><small>${esc(k.replace(/ \(%\)$/, ""))}</small><b class="num">${esc(statVal(k, v))}</b></div>`).join("")}</div>` : ""}
-    ${rows}<div class="h"><h2>The working</h2></div><ol class="steps">${r.steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>`;
+    ${rows}`;
 }
 function resultSheet(title, kind, r, note = "") {
   openSheet(`<h2 id="sheetTitle">${esc(title)}</h2>
     <section class="hero" style="margin-top:0"><small>${esc(r.label)}</small><div class="big num">${big(r)}</div></section>
-    ${working(kind, r)}${note ? `<p class="hint">${note}</p>` : ""}
+    ${details(kind, r)}${note ? `<p class="hint">${note}</p>` : ""}
     <button class="btn pri" onclick="this.closest('dialog').close()">Done</button>`);
 }
-// A calculator: fields on top, the answer and its working update as you type
+// A calculator: fields on top, the answer updates as you type
 function calcSheet({ title, intro, kind, fields, run, note = "" }) {
   const field = ([name, label, value = "", ph = ""]) => `<label class="field"><span>${esc(label)}</span><input name="${name}" inputmode="decimal" value="${esc(value)}" placeholder="${esc(ph)}"></label>`;
   const rowsHtml = fields.map((f) => Array.isArray(f[0]) ? `<div class="two">${f.map(field).join("")}</div>` : field(f)).join("");
@@ -705,7 +750,7 @@ function calcSheet({ title, intro, kind, fields, run, note = "" }) {
       const v = Object.fromEntries([...f.elements].filter((x) => x.name).map((x) => [x.name, x.dataset.text != null ? x.value : num(x.value)]));
       try {
         const r = run(v);
-        out.innerHTML = `<section class="hero" style="margin-top:14px"><small>${esc(r.label)}</small><div class="big num">${big(r)}</div></section>${working(kind, r)}`;
+        out.innerHTML = `<section class="hero" style="margin-top:14px"><small>${esc(r.label)}</small><div class="big num">${big(r)}</div></section>${details(kind, r)}`;
       } catch (e) { out.innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
     };
     f.addEventListener("input", go); go();
@@ -776,7 +821,7 @@ async function insights() {
     <div class="list">${cards.map(([id, i, t, sm]) => `<button class="li" data-rec="${id}"><span class="av" style="background:var(--s3)">${ico(i)}</span><span class="t"><b>${t}</b>${sm}</span></button>`).join("")}</div>
     <div class="h"><h2>Work it out</h2></div>
     <div class="list">${TOOLS.map(([id, i, t, d]) => `<button class="li" data-tool="${id}"><span class="av" style="background:var(--s3)">${ico(i)}</span><span class="t"><b>${t}</b><small>${d}</small></span></button>`).join("")}</div>
-    <p class="hint">Every answer shows its working. These are estimates from your own records, not financial advice.</p>`;
+    <p class="hint">These are estimates from your own records, not financial advice.</p>`;
 }
 async function mountInsights() {
   const data = await load(), R = fromRecords(data);
@@ -813,7 +858,7 @@ function routeSheet(data, areas) {
       [...mins.elements].forEach((x) => { const v = num(x.value); if (v >= 0) travel[x.name] = v; else delete travel[x.name]; });
       try {
         const r = E.bestRoute({ areas: chosen(), minutes: travel, start: data.settings.shopPlace || "Shop" });
-        out.innerHTML = `<section class="hero" style="margin-top:14px"><small>${esc(r.label)}</small><div class="big num">${big(r)}</div></section>${working("bestRoute", r)}`;
+        out.innerHTML = `<section class="hero" style="margin-top:14px"><small>${esc(r.label)}</small><div class="big num">${big(r)}</div></section>${details("bestRoute", r)}`;
       } catch (e) { out.innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
     };
     el.querySelectorAll("#rAreas input").forEach((x) => x.addEventListener("change", drawMins));
@@ -1007,11 +1052,13 @@ async function settingsView(open) {
   if (!g) return `<header class="lt"><div><small class="eyebrow">Your shop</small><h1>Settings</h1></div></header>
     <div class="list setlist">${SET_GROUPS.map(([id, i, t]) => id === "look"
       ? `<label class="li"><span class="av" style="background:var(--s3)">${ico(i)}</span><span class="t"><b>${t}</b><small id="lookSub">${summary.look}</small></span><span class="switch"><input type="checkbox" id="darkToggle" role="switch" aria-label="Dark mode" ${s.theme === "light" ? "" : "checked"}><i aria-hidden="true"></i></span></label>`
-      : `<a class="li" href="#/settings/${id}"><span class="av" style="background:var(--s3)">${ico(i)}</span><span class="t"><b>${t}</b><small>${esc(summary[id])}</small></span><span class="a chev" aria-hidden="true">›</span></a>`).join("")}</div>`;
+      : `<a class="li" href="#/settings/${id}"><span class="av" style="background:var(--s3)">${ico(i)}</span><span class="t"><b>${t}</b><small>${esc(summary[id])}</small></span><span class="a chev" aria-hidden="true">›</span></a>`).join("")}</div>
+    <div class="list setlist" style="margin-top:14px"><button class="li" type="button" id="tourRow"><span class="av" style="background:var(--s3)">${ico("search")}</span><span class="t"><b>Show me around</b><small>A one-minute tour for anyone new in the shop</small></span><span class="a chev" aria-hidden="true">›</span></button></div>`;
   return `<div class="top"><a class="iconbtn" href="#/settings" aria-label="Back to settings">${ico("back")}</a><h1>${g[2]}</h1></div>
     <form id="setf" novalidate>${G[open]}</form>`;
 }
 function mountSettings() {
+  $("#tourRow")?.addEventListener("click", startTour);
   $("#darkToggle")?.addEventListener("change", async (e) => {
     const theme = e.target.checked ? "dark" : "light";
     applyTheme(theme); $("#lookSub").textContent = theme === "light" ? "Light mode" : "Dark mode";
@@ -1166,5 +1213,6 @@ addEventListener("keydown", (e) => { if (e.key === "/" && !/INPUT|TEXTAREA|SELEC
   if (!(await db.persistent())) $("#banner").innerHTML = `<div class="banner">Preview mode: this browser can't save data here, so nothing is kept after you close it.</div>`;
   await render();
   if ((await db.all("customers")).length || (await db.all("items")).length) protectStorage();
+  if (!(await db.settings()).toured && !/[?&]notour/.test(location.search) && (location.hash === "" || location.hash === "#/")) startTour();
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 })();

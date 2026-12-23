@@ -401,3 +401,15 @@ h1,h2,.lt h1{font-family:Geist,Inter,system-ui,sans-serif;letter-spacing:-.04em}
 /* toast with an Undo button */
 .toast button{background:none;border:0;color:var(--gold);font:700 14px Inter;margin-left:8px;cursor:pointer;padding:0}
 .list.rows .li{cursor:default}
+/* guided tour */
+.tour{position:fixed;inset:0;z-index:80}
+.tour .ring{position:fixed;border-radius:16px;box-shadow:0 0 0 9999px rgba(5,4,2,.72),inset 0 0 0 2px var(--gold);pointer-events:none;transition:all .25s var(--ease)}
+.tour .ring.none{left:50%;top:50%;width:0;height:0}
+.tourcard{position:fixed;left:50%;transform:translateX(-50%);width:min(420px,calc(100% - 28px));background:var(--s1);color:var(--ink);border-radius:var(--r4);padding:18px 18px 14px;box-shadow:var(--sh),inset 0 0 0 1px var(--line)}
+.tourcard.mid{top:50%;transform:translate(-50%,-50%)}
+.tourcard h2{margin:4px 0 6px;font-size:21px}
+.tourcard p{margin:0;font-size:14.5px;line-height:1.5;color:var(--ink2)}
+.tourlist{margin:4px 0 10px;padding-left:20px;font-size:14.5px;line-height:1.55}
+.tourbtns{display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:8px}
+.tourbtns span{display:flex;gap:8px}
+@media (min-width:900px){.tourcard.above,.tourcard.below{left:260px;transform:none}}
