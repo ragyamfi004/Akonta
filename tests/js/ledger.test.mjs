@@ -36,3 +36,21 @@ assert.equal(o.trend.at(-1), 900);
 assert.equal(waNumber("024 123 4567"), "233241234567");
 assert.equal(waNumber("+233 24 123 4567"), "233241234567");
 console.log("ledger: all checks passed");
+
+// Money recovered, hand-worked: reminded on 1 Dec and 20 Dec.
+// 5 Dec (4 days after) counts; 18 Dec (17 days after the 1 Dec one) doesn't; 22 Dec (2 days after) counts; the deposit never counts.
+{
+  const { moneyRecovered } = await import("../../app/js/insights.js");
+  const s = { id: "r1", customerId: "c9", item: "Fridge", reminders: [{ on: "2026-12-01" }, { on: "2026-12-20" }] };
+  const ps = [
+    { saleId: "r1", amount: 500, paidOn: "2026-11-20", kind: "deposit-at-sale" },
+    { saleId: "r1", amount: 200, paidOn: "2026-12-05" },
+    { saleId: "r1", amount: 150, paidOn: "2026-12-18" },
+    { saleId: "r1", amount: 100, paidOn: "2026-12-22" },
+  ];
+  const all = moneyRecovered([s], ps);
+  assert.equal(all.total, 300); assert.equal(all.count, 2); assert.equal(all.customers, 1); assert.equal(all.sent, 2);
+  const dec20on = moneyRecovered([s], ps, "2026-12-20", "2026-12-31");
+  assert.equal(dec20on.total, 100); assert.equal(dec20on.sent, 1);
+  assert.equal(moneyRecovered([{ ...s, reminders: [] }], ps).total, 0);
+}

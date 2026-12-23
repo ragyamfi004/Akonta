@@ -64,3 +64,26 @@ export function areasToVisit(states, today) {
   }
   return areas;
 }
+
+// "Money recovered": payments that came in within RECOVER_DAYS after a reminder for the same sale.
+// Payments taken at the sale itself never count. Only the window [from, to] (ISO dates) is counted.
+export const RECOVER_DAYS = 14;
+export function moneyRecovered(sales, payments, from = "0000-01-01", to = "9999-12-31") {
+  let total = 0, count = 0, sent = 0;
+  const who = new Set(), rows = [];
+  for (const sale of sales) {
+    const sentOn = (sale.reminders || []).map((r) => r.on).sort();
+    sent += sentOn.filter((d) => d >= from && d <= to).length;
+    if (!sentOn.length) continue;
+    for (const p of payments) {
+      if (p.saleId !== sale.id || p.kind === "deposit-at-sale" || p.kind === "full-at-sale" || p.paidOn < from || p.paidOn > to) continue;
+      const last = sentOn.filter((d) => d <= p.paidOn).pop();
+      if (last && daysBetween(last, p.paidOn) <= RECOVER_DAYS) {
+        total += p.amount; count++; who.add(sale.customerId);
+        rows.push({ customerId: sale.customerId, item: sale.item, amount: p.amount, paidOn: p.paidOn, remindedOn: last, days: daysBetween(last, p.paidOn) });
+      }
+    }
+  }
+  rows.sort((a, b) => b.paidOn.localeCompare(a.paidOn));
+  return { total: roundMoney(total), count, customers: who.size, sent, rows };
+}

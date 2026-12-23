@@ -4,7 +4,7 @@ import { instalmentPlan, lowestSafePrice, profitCheck, roundMoney } from "./math
 import { overview, customerState, saleState, todayISO, addDays, daysBetween, waNumber } from "./ledger.js";
 import { suggestTone } from "./rules.js";
 import * as E from "./engines.js";
-import { weeklySales, payerRecords, baskets, planPayments, areasToVisit } from "./insights.js";
+import { weeklySales, payerRecords, baskets, planPayments, areasToVisit, moneyRecovered, RECOVER_DAYS } from "./insights.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const view = $("#view");
@@ -314,6 +314,7 @@ async function home() {
         <div class="tile t1"><small>Collected</small><b class="num">${ghs(o.monthIn)}</b></div>
         <div class="tile t2"><small>Average mark-up</small><b class="num">${o.avgMargin == null ? "–" : Math.round(o.avgMargin * 100) + "%"}</b></div>
       </div>
+      ${(() => { const r = moneyRecovered(data.sales, data.payments, data.today.slice(0, 8) + "01", data.today); return `<button class="recov" type="button" id="recovBtn"><span><small>Money recovered by reminders</small><b class="num">${ghs(r.total)}</b></span><em>${r.count ? `${r.count} payment${r.count > 1 ? "s" : ""} after ${r.sent} reminder${r.sent === 1 ? "" : "s"}` : r.sent ? `${r.sent} reminder${r.sent > 1 ? "s" : ""} sent, nothing back yet` : "Send reminders to see this grow"}</em></button>`; })()}
     </div></div>
     <div class="h"><h2>Your customers</h2><a href="#/customers">See all</a></div>
     <div class="shelf">${shelf}</div>`;
@@ -325,6 +326,7 @@ function mountHome() {
   $("#qaPay")?.addEventListener("click", () => pickCustomer("Payment from…", (c) => paySheet(c.id)));
   $("#qaRemind")?.addEventListener("click", () => { location.hash = "#/reminders"; });
   $("#qaCheck")?.addEventListener("click", () => priceCheckSheet());
+  $("#recovBtn")?.addEventListener("click", recoveredSheet);
   $("#homeBackup")?.addEventListener("click", async () => { if (await saveBackup()) { toast("Backup saved"); render(); } });
   $("#laterBackup")?.addEventListener("click", async () => { const s = await db.settings(); await db.saveSettings({ ...s, backupSnooze: todayISO() }); render(); });
   const q = $("#q"); if (!q) return;
@@ -526,6 +528,93 @@ async function paymentSheet(payId) {
       db.logChange("Payment deleted", `${ghs(p.amount)} from ${c?.name} for ${sale.item}, paid ${nice(p.paidOn)}`);
       sheet.close(); render();
       toast("Payment deleted", "Undo", async () => { await db.put("payments", p); db.logChange("Undone", `Deleting a ${ghs(p.amount)} payment`); render(); });
+    });
+  });
+}
+
+// ---------- money recovered ----------
+async function recoveredSheet() {
+  const data = await load(), month = moneyRecovered(data.sales, data.payments, data.today.slice(0, 8) + "01", data.today), ever = moneyRecovered(data.sales, data.payments);
+  const name = (id) => data.customers.find((c) => c.id === id)?.name || "";
+  openSheet(`<h2 id="sheetTitle">Money recovered</h2>
+    <section class="hero" style="margin-top:0"><small>This month</small><div class="big num"><span>GH₵</span>${money(month.total)}</div><small>${month.count} payment${month.count === 1 ? "" : "s"} · ${month.sent} reminder${month.sent === 1 ? "" : "s"} sent</small></section>
+    <div class="tiles" style="margin-top:12px"><div class="tile"><small>Since you started</small><b class="num">${ghs(ever.total)}</b></div><div class="tile"><small>Customers who paid</small><b class="num">${ever.customers}</b></div></div>
+    ${ever.rows.length ? `<div class="h"><h2>Payments after a reminder</h2></div><div class="list">${ever.rows.slice(0, 12).map((r) => `<div class="li hist"><span class="t"><b>${esc(name(r.customerId))} · ${esc(r.item)}</b><small>Reminded ${nice(r.remindedOn)}, paid ${nice(r.paidOn)} (${r.days} day${r.days === 1 ? "" : "s"} later)</small></span><span class="a num">${ghs(r.amount)}</span></div>`).join("")}</div>` : ""}
+    <p class="hint">A payment counts when it comes in within ${RECOVER_DAYS} days after you send a reminder for that sale from Akonta.</p>
+    <button class="btn pri" onclick="this.closest('dialog').close()">Done</button>`);
+}
+
+// ---------- shop health report: one page, saved as a PDF with the phone's Print → Save as PDF ----------
+async function reportView() {
+  const data = await load(), s = data.settings, o = overview(data, data.today), today = data.today, from = today.slice(0, 8) + "01";
+  const monthName = new Date(today + "T12:00:00").toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  const sold = data.sales.filter((x) => x.soldOn >= from && x.soldOn <= today);
+  const credit = sold.filter((x) => x.how !== "full"), withCost = sold.filter((x) => x.cost > 0);
+  const profit = withCost.reduce((t, x) => t + x.price - x.cost, 0);
+  const rec = moneyRecovered(data.sales, data.payments, from, today);
+  const R = fromRecords(data);
+  const late = o.customers.filter((c) => c.status === "late").sort((a, b) => b.lateAmount - a.lateAmount).slice(0, 6);
+  const low = data.items.filter((it) => it.qty <= (it.reorderAt ?? 0));
+  const stockCost = data.items.reduce((t, it) => t + it.cost * it.qty, 0);
+  const pctLate = o.owed > 0 ? Math.round((o.late / o.owed) * 100) : 0;
+  const verdict = pctLate >= 40 ? ["red", "Too much of what you're owed is late. Chase the list below before giving more credit."] : pctLate >= 20 ? ["gold", "Some debts are slipping. Send reminders this week."] : ["green", "Healthy. Most of what you're owed is on time."];
+  const row = (k, v) => `<tr><td>${k}</td><td class="num">${v}</td></tr>`;
+  return `<div class="noprint top"><a class="iconbtn" href="#/insights" aria-label="Back">${ico("back")}</a><h1>Shop health report</h1></div>
+    <div class="noprint" style="margin:6px 0 14px"><button class="btn pri" type="button" id="printBtn">Save as PDF</button><p class="hint">On the next screen, choose “Save as PDF”, then share it to WhatsApp or keep it.</p></div>
+    <article class="report">
+      <header><div><small>Shop health report</small><h1>${esc(s.shopName || "Your shop")}</h1><p>${esc(monthName)} · made ${nice(today)}</p></div><img src="coin.svg" alt="" width="44" height="44"></header>
+      <p class="verdict ${verdict[0]}"><b>${pctLate}% of what you're owed is late.</b> ${verdict[1]}</p>
+      <div class="rgrid">
+        <section><h2>Money owed to you</h2><table>${row("Owed now", ghs(o.owed))}${row("Of that, late", ghs(o.late))}${row("Due in the next 7 days", ghs(o.dueWeek))}${row("Customers owing", o.owing)}</table></section>
+        <section><h2>This month</h2><table>${row("Collected", ghs(o.monthIn))}${row("Recovered after reminders", ghs(rec.total))}${row("Reminders sent", rec.sent)}${row("Sales", `${sold.length} · ${ghs(sold.reduce((t, x) => t + x.price, 0))}`)}${row("Of those on credit", credit.length)}${row("Profit on sales (before waiting)", withCost.length ? ghs(profit) : "–")}</table></section>
+        <section><h2>Stock</h2><table>${row("Items", data.items.length)}${row("Stock at cost", ghs(stockCost))}${row("Running low", low.length ? low.map((x) => esc(x.name)).join(", ") : "None")}</table></section>
+        <section><h2>Customers</h2><table>${R.groups instanceof Error ? row("Payer groups", "Not enough records yet") : row("Steady", R.groups.stats.Steady) + row("Slow", R.groups.stats.Slow) + row("Risky", R.groups.stats.Risky)}${R.forecast instanceof Error ? "" : row("Likely sales next week", ghs(R.forecast.answer))}</table></section>
+      </div>
+      <section><h2>Chase first</h2>${late.length ? `<table class="wide"><tr><th>Customer</th><th>Item</th><th>Days late</th><th>Late</th><th>Owes</th></tr>${late.map((c) => `<tr><td>${esc(c.customer.name)}</td><td>${esc(c.worst.sale.item)}</td><td class="num">${c.daysLate}</td><td class="num">${ghs(c.lateAmount)}</td><td class="num">${ghs(c.balance)}</td></tr>`).join("")}</table>` : `<p>Nobody is late. Well done.</p>`}</section>
+      <footer>Made with Akonta from the records on this phone. Figures are estimates, not financial advice.</footer>
+    </article>`;
+}
+function mountReport() { $("#printBtn")?.addEventListener("click", () => print()); }
+
+// ---------- privacy, and reporting a problem ----------
+function privacyView() {
+  return `<div class="top"><a class="iconbtn" href="#/settings" aria-label="Back to settings">${ico("back")}</a><h1>Privacy</h1></div>
+    <article class="prose">
+      <p><b>In short: your records stay on this phone.</b> Akonta has no account and no server. Nobody at Akonta can see your customers, sales or payments.</p>
+      <h2>What Akonta keeps</h2>
+      <ul><li>Customers: name, phone number, area, note and reminder language.</li><li>Sales, payment plans and payments.</li><li>Stock items and their photos.</li><li>Your settings, your PIN (only as a scrambled code, never the PIN itself) and the change history.</li></ul>
+      <h2>Where it goes</h2>
+      <ul><li><b>Nowhere, unless you send it.</b> Everything is stored inside this phone's browser.</li>
+        <li><b>Reminders</b> open WhatsApp with the message ready. You choose to press send, and WhatsApp's own privacy rules apply from there.</li>
+        <li><b>Backups</b> are files you save or share. Anyone who has the file can read your book, so keep it somewhere safe, such as your own WhatsApp chat.</li>
+        <li><b>Find online</b> (stock photos) sends only the item's name to the Openverse picture search. Nothing about your customers is sent.</li></ul>
+      <h2>Your customers' information</h2>
+      <p>You are looking after other people's details. Ask before you save a customer's number, use it only for their account with you, and delete customers you no longer deal with.</p>
+      <h2>Deleting</h2>
+      <p>Settings → Data → Delete everything removes every record from this phone. Uninstalling Akonta or clearing the browser's data does the same, so save a backup first.</p>
+      <h2>Keeping it safe</h2>
+      <p>Turn on the PIN lock in Settings. The PIN keeps other people out of the app, but it doesn't encrypt the phone's storage, so also keep your phone itself locked.</p>
+      <p class="hint">Last updated 23 December 2026.</p>
+    </article>`;
+}
+// Who receives problem reports on WhatsApp (international format, e.g. "233241234567"). Empty: WhatsApp asks which chat.
+const SUPPORT_WA = "";
+function reportProblemSheet() {
+  openSheet(`<h2 id="sheetTitle">Report a problem</h2>
+    <form id="rpf" class="stack" novalidate>
+      <label class="field"><span>What went wrong?</span><textarea name="what" rows="4" placeholder="I recorded a payment but the balance didn't change…"></textarea></label>
+      <label class="field"><span>What were you doing?</span><input name="doing" placeholder="Recording a payment for Kwame"></label>
+      <p class="hint">This opens WhatsApp with your message and your phone's app details. No customer records are included.</p>
+      <p class="err" id="rperr"></p>
+      <button class="btn pri" type="submit">${ico("wa")} Send on WhatsApp</button>
+    </form>`, (el) => {
+    $("#rpf", el).addEventListener("submit", (e) => {
+      e.preventDefault();
+      const f = e.target, what = f.what.value.trim();
+      if (!what) { $("#rperr", el).textContent = "Tell us what went wrong."; return; }
+      const info = `Akonta problem report\n\nWhat went wrong: ${what}\nDoing: ${f.doing.value.trim() || "-"}\n\nScreen: ${lastRoute || "#/"}\nPhone: ${navigator.userAgent}\nDate: ${new Date().toISOString()}`;
+      window.open(`https://wa.me/${SUPPORT_WA}?text=${encodeURIComponent(info)}`, "_blank", "noopener");
+      sheet.close(); toast("Thank you. WhatsApp is opening.");
     });
   });
 }
@@ -1001,6 +1090,7 @@ async function insights() {
       <div class="tile t1"><small>Collected</small><b class="num">${ghs(o.monthIn)}</b></div>
       <div class="tile t2"><small>Average mark-up</small><b class="num">${o.avgMargin == null ? "–" : Math.round(o.avgMargin * 100) + "%"}</b></div>
     </div>
+    <a class="recov" href="#/report"><span><small>Shop health report</small><b>This month, ready to save as PDF</b></span><em>Open ›</em></a>
     <div class="h"><h2>From your records</h2></div>
     <div class="list">${cards.map(([id, i, t, sm]) => `<button class="li" data-rec="${id}"><span class="av" style="background:var(--s3)">${ico(i)}</span><span class="t"><b>${t}</b>${sm}</span></button>`).join("")}</div>
     <div class="h"><h2>Work it out</h2></div>
@@ -1245,12 +1335,15 @@ async function settingsView(open) {
       ? `<label class="li"><span class="av" style="background:var(--s3)">${ico(i)}</span><span class="t"><b>${t}</b><small id="lookSub">${summary.look}</small></span><span class="switch"><input type="checkbox" id="darkToggle" role="switch" aria-label="Dark mode" ${s.theme === "light" ? "" : "checked"}><i aria-hidden="true"></i></span></label>`
       : `<a class="li" href="#/settings/${id}"><span class="av" style="background:var(--s3)">${ico(i)}</span><span class="t"><b>${t}</b><small>${esc(summary[id])}</small></span><span class="a chev" aria-hidden="true">›</span></a>`).join("")}</div>
     <div class="list setlist" style="margin-top:14px"><button class="li" type="button" id="tourRow"><span class="av" style="background:var(--s3)">${ico("search")}</span><span class="t"><b>Show me around</b><small>A one-minute tour for anyone new in the shop</small></span><span class="a chev" aria-hidden="true">›</span></button>
-      <a class="li" href="#/history"><span class="av" style="background:var(--s3)">${ico("clock")}</span><span class="t"><b>Change history</b><small>Every sale, payment and change, with the time</small></span><span class="a chev" aria-hidden="true">›</span></a></div>`;
+      <a class="li" href="#/history"><span class="av" style="background:var(--s3)">${ico("clock")}</span><span class="t"><b>Change history</b><small>Every sale, payment and change, with the time</small></span><span class="a chev" aria-hidden="true">›</span></a>
+      <a class="li" href="#/privacy"><span class="av" style="background:var(--s3)">${ico("lock")}</span><span class="t"><b>Privacy</b><small>What Akonta keeps, and where</small></span><span class="a chev" aria-hidden="true">›</span></a>
+      <button class="li" type="button" id="reportBtn"><span class="av" style="background:var(--s3)">${ico("wa")}</span><span class="t"><b>Report a problem</b><small>Tell us what went wrong, on WhatsApp</small></span><span class="a chev" aria-hidden="true">›</span></button></div>`;
   return `<div class="top"><a class="iconbtn" href="#/settings" aria-label="Back to settings">${ico("back")}</a><h1>${g[2]}</h1></div>
     <form id="setf" novalidate>${G[open]}</form>`;
 }
 function mountSettings() {
   $("#tourRow")?.addEventListener("click", startTour);
+  $("#reportBtn")?.addEventListener("click", reportProblemSheet);
   $("#pinOn")?.addEventListener("click", async () => { if (await setPinFlow()) { toast("PIN set"); render(); } });
   $("#pinChange")?.addEventListener("click", async () => { if (!(await askCurrent("Change PIN"))) return; if (await setPinFlow()) { db.logChange("PIN changed", "A new PIN was set"); toast("PIN changed"); render(); } });
   $("#pinOff")?.addEventListener("click", async () => {
@@ -1332,6 +1425,7 @@ async function loadSample() {
   // Ama paid two blender instalments, each smaller and later than the last; Kofi pays on time
   const soldA = d(-95), planA = instalmentPlan({ price: 600, deposit: 100, count: 4, firstDue: addDays(soldA, 15) }).table;
   const blender = { id: db.uid(), customerId: ids[4], item: "Blender", cost: 430, price: 600, deposit: 100, soldOn: soldA, how: "plan", plan: planA, createdAt: Date.now(), sample: true };
+  blender.reminders = [[0, 9], [1, 17], [2, 4]].map(([k, late]) => ({ on: addDays(planA[k].due, late), key: "firm" }));
   await db.put("sales", blender);
   await db.put("payments", { id: db.uid(), saleId: blender.id, customerId: ids[4], amount: 100, paidOn: soldA, method: "At sale", kind: "deposit-at-sale", createdAt: Date.now(), sample: true });
   for (const [k, amt, late] of [[0, 125, 12], [1, 90, 20], [2, 60, 8]]) await db.put("payments", { id: db.uid(), saleId: blender.id, customerId: ids[4], amount: amt, paidOn: addDays(planA[k].due, late), method: "MoMo", createdAt: Date.now() + k, sample: true });
@@ -1390,6 +1484,8 @@ const routes = [
   [/^#\/stock$/, "stock", () => stock(), mountStock],
   [/^#\/settings(?:\/(\w+))?$/, "settings", (m) => settingsView(m[1]), mountSettings],
   [/^#\/history$/, "settings", () => historyView(), null],
+  [/^#\/report$/, "insights", () => reportView(), mountReport],
+  [/^#\/privacy$/, "settings", () => privacyView(), null],
 ];
 let lastRoute = "";
 async function render() {

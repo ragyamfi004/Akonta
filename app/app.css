@@ -437,3 +437,40 @@ h1,h2,.lt h1{font-family:Geist,Inter,system-ui,sans-serif;letter-spacing:-.04em}
 .keys button:active{background:var(--s4)}
 .keys .ghostk{background:none;font:600 14px Inter;color:var(--ink2)}
 @media (prefers-reduced-motion:reduce){.pinpad .dots.shake{animation:none}}
+/* money recovered */
+.recov{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin-top:10px;padding:13px 15px;border:0;border-radius:var(--r3);background:var(--s1);box-shadow:inset 0 0 0 1px var(--line);border-left:4px solid var(--green);color:var(--ink);text-align:left;cursor:pointer;font:inherit}
+.recov small{display:block;font-size:12px;color:var(--ink2)}
+.recov b{font-size:19px;font-weight:600}
+.recov em{font-style:normal;font-size:12px;color:var(--mut);text-align:right;max-width:46%}
+a.recov{border-left-color:var(--gold);text-decoration:none;margin-bottom:4px}a.recov b{font-size:15px}
+/* privacy page */
+.prose{max-width:680px}
+.prose h2{font-size:17px;margin:20px 0 6px}
+.prose p,.prose li{font-size:14.5px;line-height:1.6;color:var(--ink2)}
+.prose b{color:var(--ink)}
+.prose ul{padding-left:20px}.prose li{margin-bottom:6px}
+.field textarea{width:100%;background:none;border:0;color:var(--ink);font:inherit;font-size:16px;resize:vertical;outline:none;padding:2px 0}
+/* shop health report: paper look on screen and when printed */
+.report{background:#fffdf8;color:#1a1610;border-radius:12px;padding:26px 24px;max-width:800px;font-size:13.5px;line-height:1.45}
+.report header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #1a1610;padding-bottom:12px;margin-bottom:14px}
+.report header small{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#6b6152}
+.report h1{font-size:26px;margin:2px 0;letter-spacing:-.02em;color:#1a1610}
+.report header p{color:#6b6152;margin:0}
+.report h2{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#6b6152;margin:0 0 6px}
+.report .verdict{padding:10px 12px;border-radius:8px;margin:0 0 16px;background:#f4efe6;border-left:4px solid #b8860b}
+.report .verdict.red{border-left-color:#b8351f}.report .verdict.green{border-left-color:#1f7a50}
+.report .rgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px 20px;margin-bottom:16px}
+.report table{width:100%;border-collapse:collapse}
+.report td,.report th{padding:5px 0;border-bottom:1px solid #e6dfd2;text-align:left;vertical-align:top}
+.report td.num{text-align:right;font-family:"Geist Mono",ui-monospace,monospace}
+.report table.wide th{font-size:11px;color:#6b6152;font-weight:600}
+.report table.wide td.num,.report table.wide th:nth-child(n+3){text-align:right}
+.report footer{margin-top:18px;font-size:11.5px;color:#6b6152;border-top:1px solid #e6dfd2;padding-top:8px}
+@media (max-width:560px){.report{padding:18px 14px}.report .rgrid{grid-template-columns:1fr}}
+@media print{
+  @page{size:A4;margin:14mm}
+  body{background:#fff!important}
+  .tabbar,.noprint,.upnext,#banner,.toast,.tosite{display:none!important}
+  .shell,main,#view,.view{padding:0!important;margin:0!important;max-width:none!important}
+  .report{max-width:none;border-radius:0;padding:0 3mm;box-shadow:none}
+}
