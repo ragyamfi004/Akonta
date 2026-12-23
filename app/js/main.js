@@ -758,7 +758,7 @@ const SET_NUM = { targetMargin: [0, 500, 100], yearlyRate: [0, 200, 100], credit
   laterDays: [1, 365, 1], payByDays: [1, 60, 1], reorderAtDefault: [0, 1e6, 1], tripCost: [0, 1e6, 1], leadDays: [0, 365, 1] }; // [min, max, divide by]
 // Settings works like a phone's: a short list of groups, and each opens its own page
 const SET_GROUPS = [["shop", "home", "Your shop"], ["prices", "tag", "Prices and profit"], ["sales", "plus", "New sales"], ["credit", "wa", "Credit and reminders"],
-  ["stock", "box", "Stock"], ["look", "gear", "Look"], ["backup", "cash", "Backup"], ["data", "users", "Data"]];
+  ["stock", "box", "Stock"], ["look", "gear", "Appearance"], ["backup", "cash", "Backup"], ["data", "users", "Data"]];
 async function settingsView(open) {
   const s = await db.settings(), keep = await db.persistent();
   const lb = s.lastBackup ? `Last backup ${nice(s.lastBackup.slice(0, 10))}` : "No backup yet";
@@ -789,14 +789,21 @@ async function settingsView(open) {
       `<button class="btn ghost" id="sample2">Load a sample shop</button><button class="btn ghost danger" id="wipe">Delete everything</button>`)}`;
   const summary = { shop: s.shopName || s.ownerName || "Name, MoMo number", prices: `${pc("targetMargin")}% profit target · money worth ${pc("yearlyRate")}% a year`,
     sales: `${s.defaultCount} monthly payments · first after ${s.firstDueDays} days`, credit: `Limit ${ghs(s.creditLimit)} · ${s.lateDays} days late · ${s.reminderLang === "twi" ? "Twi" : "English"}`,
-    stock: `Warn at ${s.reorderAtDefault} left · trip ${ghs(s.tripCost)}`, look: s.theme === "light" ? "Light" : "Dark", backup: lb, data: "Sample shop, delete everything" };
+    stock: `Warn at ${s.reorderAtDefault} left · trip ${ghs(s.tripCost)}`, look: s.theme === "light" ? "Light mode" : "Dark mode", backup: lb, data: "Sample shop, delete everything" };
   const g = SET_GROUPS.find((x) => x[0] === open);
   if (!g) return `<header class="lt"><div><small class="eyebrow">Your shop</small><h1>Settings</h1></div></header>
-    <div class="list setlist">${SET_GROUPS.map(([id, i, t]) => `<a class="li" href="#/settings/${id}"><span class="av" style="background:var(--s3)">${ico(i)}</span><span class="t"><b>${t}</b><small>${esc(summary[id])}</small></span><span class="a chev" aria-hidden="true">›</span></a>`).join("")}</div>`;
+    <div class="list setlist">${SET_GROUPS.map(([id, i, t]) => id === "look"
+      ? `<label class="li"><span class="av" style="background:var(--s3)">${ico(i)}</span><span class="t"><b>${t}</b><small id="lookSub">${summary.look}</small></span><span class="switch"><input type="checkbox" id="darkToggle" role="switch" aria-label="Dark mode" ${s.theme === "light" ? "" : "checked"}><i aria-hidden="true"></i></span></label>`
+      : `<a class="li" href="#/settings/${id}"><span class="av" style="background:var(--s3)">${ico(i)}</span><span class="t"><b>${t}</b><small>${esc(summary[id])}</small></span><span class="a chev" aria-hidden="true">›</span></a>`).join("")}</div>`;
   return `<div class="top"><a class="iconbtn" href="#/settings" aria-label="Back to settings">${ico("back")}</a><h1>${g[2]}</h1></div>
     <form id="setf" novalidate>${G[open]}</form>`;
 }
 function mountSettings() {
+  $("#darkToggle")?.addEventListener("change", async (e) => {
+    const theme = e.target.checked ? "dark" : "light";
+    applyTheme(theme); $("#lookSub").textContent = theme === "light" ? "Light mode" : "Dark mode";
+    const s = await db.settings(); await db.saveSettings({ ...s, theme });
+  });
   const form = $("#setf");
   if (!form) return;
   // the two percentages change every price check: show what they mean as you type
