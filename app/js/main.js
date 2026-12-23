@@ -3,6 +3,8 @@ import * as db from "./db.js";
 import { instalmentPlan, lowestSafePrice, profitCheck, roundMoney } from "./maths.js";
 import { overview, customerState, saleState, todayISO, addDays, daysBetween, waNumber } from "./ledger.js";
 import { suggestTone } from "./rules.js";
+import * as E from "./engines.js";
+import { weeklySales, payerRecords, baskets, planPayments, areasToVisit } from "./insights.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const view = $("#view");
@@ -53,8 +55,8 @@ function toast(msg) {
 }
 
 async function load() {
-  const [customers, sales, payments, settings] = await Promise.all([db.all("customers"), db.all("sales"), db.all("payments"), db.settings()]);
-  return { customers, sales, payments, settings, today: todayISO() };
+  const [customers, sales, payments, settings, items] = await Promise.all([db.all("customers"), db.all("sales"), db.all("payments"), db.settings(), db.all("items")]);
+  return { customers, sales, payments, settings, items, today: todayISO() };
 }
 
 // Dark is the default look; "light" is the only other choice
@@ -197,6 +199,14 @@ async function customer(id) {
       return `<div class="track ${done ? "is-done" : late ? "is-late" : ""}"><span class="no">${done ? "✓" : late ? "!" : r.kind === "deposit" ? "D" : r.n}</span><span class="t"><b>${r.kind === "deposit" ? "Deposit" : "Payment " + r.n}</b><small class="${late ? "late" : ""}">${sub}</small></span><span class="amt num">${ghs(r.amount)}</span></div>`;
     }).join("") || `<div class="track"><span class="t"><b>Paid in full</b></span></div>`}</div>`;
   const open = sales.filter((st) => st.balance > 0.004);
+  const rule = E.creditRule({ owed: cs.balance, daysLate: cs.daysLate, timesLate: cs.states.reduce((t, x) => t + x.timesLate, 0), limit: data.settings.creditLimit, lateDays: data.settings.lateDays });
+  let clear = null;
+  if (w) { try { clear = E.willItClear({ balance: w.balance, payments: planPayments(w.sale, data.payments) }); } catch (e) { clear = e; } }
+  const checks = `<div class="h"><h2>Checks</h2></div><div class="list">
+      <button class="li" id="ruleBtn"><span class="av" style="background:var(--s3)">${ico("users")}</span><span class="t"><b>${esc(rule.label)}</b><small>Your credit rule: over ${ghs(data.settings.creditLimit)} and ${data.settings.lateDays}+ days late</small></span><span class="a ${["okC", "dueC", "late"][rule.answer]}">${["OK", "Careful", "Stop"][rule.answer]}</span></button>
+      ${w ? `<button class="li" id="clearBtn"><span class="av" style="background:var(--s3)">${ico("trend")}</span><span class="t"><b>Will ${esc(w.sale.item)} be paid off?</b><small class="${clear instanceof Error ? "" : clear.answer ? "" : "late"}">${clear instanceof Error ? "Not enough payments yet to tell" : clear.answer ? `At this rate, ${clear.answer} more payment${clear.answer > 1 ? "s" : ""}` : "Not at this rate: payments are shrinking"}</small></span></button>
+      <button class="li" id="weeklyBtn"><span class="av" style="background:var(--s3)">${ico("cash")}</span><span class="t"><b>Spread ${ghs(cs.balance)} over weeks</b><small>See a weekly plan to agree with ${esc(c.name.split(" ")[0])}</small></span></button>` : ""}
+    </div>`;
   // an album page: big artwork, title, two pill buttons, payments listed like tracks
   return `<div class="cloth" style="background:${weave(c.name).bg}" aria-hidden="true"></div>
     <div class="navrow"><a class="iconbtn" href="#/customers" aria-label="Back">${ico("back")}</a><button class="iconbtn" id="editC" aria-label="Edit customer">${ico("edit")}</button></div>
@@ -212,6 +222,7 @@ async function customer(id) {
     </header>
     <div class="custbody"><div>
       ${open.length ? open.map((st) => `<div class="h"><h2>${esc(st.sale.item)}</h2><span class="meta num">${ghs(st.balance)} left of ${ghs(st.sale.price)}</span></div>${tracks(st)}`).join("") : `<div class="empty" style="margin-top:18px">Nothing owed. Every sale is paid up.</div>`}
+      ${checks}
     </div><div>
       <div class="h"><h2>All sales</h2><span class="meta">${sales.length}</span></div>
       <div class="tracks plain">${sales.map((st) => `<div class="track ${st.balance > 0.004 ? "" : "is-done"}"><span class="no">${st.balance > 0.004 ? "₵" : "✓"}</span><span class="t"><b>${esc(st.sale.item)}</b><small>sold ${nice(st.sale.soldOn)} · ${st.balance > 0.004 ? ghs(st.balance) + " left" : "paid up"}</small></span><span class="amt num">${ghs(st.sale.price)}</span></div>`).join("")}</div>
@@ -220,6 +231,21 @@ async function customer(id) {
 }
 function mountCustomer(id) {
   $("#editC")?.addEventListener("click", async () => customerSheet(await db.get("customers", id)));
+  const again = async () => {
+    const data = await load(), c = data.customers.find((x) => x.id === id), cs = customerState(c, data.sales, data.payments, data.today);
+    return { data, c, cs, rule: E.creditRule({ owed: cs.balance, daysLate: cs.daysLate, timesLate: cs.states.reduce((t, x) => t + x.timesLate, 0), limit: data.settings.creditLimit, lateDays: data.settings.lateDays }) };
+  };
+  $("#ruleBtn")?.addEventListener("click", async () => { const { c, rule } = await again(); resultSheet(`Credit for ${c.name.split(" ")[0]}`, "creditRule", rule, "Change the limit and the days in Settings."); });
+  $("#clearBtn")?.addEventListener("click", async () => {
+    const { data, cs } = await again(), w = cs.worst;
+    try { resultSheet(`Will ${w.sale.item} be paid off?`, "willItClear", E.willItClear({ balance: w.balance, payments: planPayments(w.sale, data.payments) }), "Based on how each payment compares with the one before it."); }
+    catch (e) { toast(e.message); }
+  });
+  $("#weeklyBtn")?.addEventListener("click", async () => {
+    const { cs } = await again();
+    calcSheet({ title: "Weekly plan", kind: "weeklyPlan", intro: "A plan to agree with the customer. It doesn't change the sale.",
+      fields: [[["balance", "Amount owed (GH₵)", cs.balance], ["weeks", "Weeks", "4"]]], run: (v) => E.weeklyPlan({ balance: v.balance, weeks: v.weeks, firstDue: addDays(todayISO(), 7) }) });
+  });
   $("#pay")?.addEventListener("click", () => paySheet(id));
   view.querySelectorAll("[data-tab]").forEach((t) => t.addEventListener("click", () => {
     view.querySelectorAll("[data-tab]").forEach((x) => x.setAttribute("aria-selected", x === t));
@@ -306,7 +332,8 @@ async function newSale(params) {
       <div class="stp" data-step="1">
         <h2 class="ask">Who is buying, and what?</h2>
         <label class="field"><span>Customer</span><input name="customerName" list="clist" value="${esc(draft.customerName)}" autocomplete="off" required placeholder="Kwame Mensah"></label>
-        <label class="field" style="margin-top:9px"><span>Item</span><input name="item" value="${esc(draft.item)}" placeholder="Samsung A15" required></label>
+        <label class="field" style="margin-top:9px"><span>Item</span><input name="item" list="stockList" value="${esc(draft.item)}" placeholder="Samsung A15" required></label>
+        <datalist id="stockList">${data.items.map((it) => `<option value="${esc(it.name)}">${it.qty} in stock · ${ghs(it.price)}</option>`).join("")}</datalist>
         <datalist id="clist">${opts}</datalist>
       </div>
       <div class="stp" data-step="2" hidden>
@@ -395,6 +422,14 @@ function mountNewSale(settings) {
   howBox(); update();
   form.addEventListener("input", update);
   form.addEventListener("change", update);
+  // picking an item from stock fills in what you pay and the usual price
+  form.item?.addEventListener("change", async () => {
+    const it = findItem(await db.all("items"), form.item.value);
+    if (!it || !form.isConnected) return;
+    if (form.cost && !form.cost.value) form.cost.value = it.cost;
+    if (form.price && !form.price.value) form.price.value = it.price;
+    sync(); draft.cost = draft.cost || String(it.cost); draft.price = draft.price || String(it.price); update();
+  });
   form.querySelectorAll("[data-how]").forEach((b) => b.addEventListener("click", () => {
     sync(); draft.how = b.dataset.how;
     form.querySelectorAll("[data-how]").forEach((x) => x.setAttribute("aria-pressed", x === b));
@@ -419,7 +454,9 @@ function mountNewSale(settings) {
     let plan = [];
     if (draft.how === "plan") plan = instalmentPlan({ price, deposit, count: draft.count, firstDue: draft.firstDue || addDays(today, 30) }).table;
     if (draft.how === "later") plan = [{ n: 1, due: draft.laterDue || addDays(today, 14), amount: roundMoney(price - deposit) }];
-    const sale = { id: db.uid(), customerId: cust.id, item, cost: cost > 0 ? cost : null, price, deposit: draft.how === "full" ? 0 : deposit, soldOn: today, how: draft.how, plan, createdAt: Date.now() };
+    const stocked = findItem(await db.all("items"), item);
+    if (stocked) { await db.put("items", { ...stocked, qty: Math.max(0, stocked.qty - 1) }); if (stocked.qty - 1 <= (stocked.reorderAt ?? 0)) setTimeout(() => toast(`${stocked.name}: ${Math.max(0, stocked.qty - 1)} left, time to reorder`), 2700); }
+    const sale = { id: db.uid(), customerId: cust.id, itemId: stocked?.id || null, item, cost: cost > 0 ? cost : null, price, deposit: draft.how === "full" ? 0 : deposit, soldOn: today, how: draft.how, plan, createdAt: Date.now() };
     if (draft.how === "full") sale.plan = [];
     await db.put("sales", sale);
     const paidNow = draft.how === "full" ? price : deposit;
@@ -482,17 +519,222 @@ function mountRemind(saleId) {
 }
 
 // ---------- insights & settings ----------
+// ---------- insights: the maths engines at work ----------
+// How each engine's table reads as rows: [title, small line, right-hand figure]
+const ROWS = {
+  weeklyPlan: (r) => [`Week ${r.n}`, nice(r.due), ghs(r.amount)],
+  bestRoute: (r) => [`${r.from} → ${r.to}`, "", `${r.minutes} min`],
+  giveChange: (r) => [r.piece, "", `× ${r.count}`],
+  breakEvenSales: (r) => [`Try ${r.try} sales`, r.enough ? "enough" : "too few", ghs(r.profit)],
+  budgetSplit: (r) => [r.name, `${r.units} to buy · ${ghs(r.spend)}`, ghs(r.profit)],
+  payerGroups: (r) => [r.name, `${r.on_time}% on time · ${r.days_late} days late on average`, r.group],
+  boughtTogether: (r) => [`${r.a} + ${r.b}`, "", `${r.customers} customers`],
+};
+const big = (r) => r.label.startsWith("Never") ? "Never" : r.label.includes("credit") && r.unit === "" && r.stats && "p" in r.stats ? ["OK", "Careful", "Stop"][r.answer] : r.unit === "GHS" ? `<span>GH₵</span>${money(r.answer, Number.isInteger(roundMoney(r.answer)) ? 0 : 2)}` : r.unit === "min" ? `${money(r.answer)}<span> min</span>` : money(r.answer);
+const statVal = (k, v) => /%\)$/.test(k) ? `${v}%` : /^(Steps|Weeks|Orders|Reorder|Customers|Items|Steady|Slow|Risky|p|q|r|Never|Ratio|Sales a week|Weeks between)/.test(k) ? money(v, Number.isInteger(v) ? 0 : 1) : ghs(v);
+function working(kind, r) {
+  const rows = r.table && ROWS[kind] ? `<div class="tracks plain" style="margin-top:10px">${r.table.map((t) => { const [b, sm, a] = ROWS[kind](t); return `<div class="track"><span class="t"><b>${esc(b)}</b>${sm ? `<small>${esc(sm)}</small>` : ""}</span><span class="amt num">${esc(a)}</span></div>`; }).join("")}</div>` : "";
+  const stats = Object.entries(r.stats || {}).filter(([k]) => !/^(p|q|r|Never clears|Ratio q)$/.test(k));
+  return `${stats.length ? `<div class="tiles" style="margin-top:12px">${stats.map(([k, v]) => `<div class="tile"><small>${esc(k.replace(/ \(%\)$/, ""))}</small><b class="num">${esc(statVal(k, v))}</b></div>`).join("")}</div>` : ""}
+    ${rows}<div class="h"><h2>The working</h2></div><ol class="steps">${r.steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>`;
+}
+function resultSheet(title, kind, r, note = "") {
+  openSheet(`<h2 id="sheetTitle">${esc(title)}</h2>
+    <section class="hero" style="margin-top:0"><small>${esc(r.label)}</small><div class="big num">${big(r)}</div></section>
+    ${working(kind, r)}${note ? `<p class="hint">${note}</p>` : ""}
+    <button class="btn pri" onclick="this.closest('dialog').close()">Done</button>`);
+}
+// A calculator: fields on top, the answer and its working update as you type
+function calcSheet({ title, intro, kind, fields, run, note = "" }) {
+  const field = ([name, label, value = "", ph = ""]) => `<label class="field"><span>${esc(label)}</span><input name="${name}" inputmode="decimal" value="${esc(value)}" placeholder="${esc(ph)}"></label>`;
+  const rowsHtml = fields.map((f) => Array.isArray(f[0]) ? `<div class="two">${f.map(field).join("")}</div>` : field(f)).join("");
+  openSheet(`<h2 id="sheetTitle">${esc(title)}</h2>${intro ? `<p class="hint" style="margin-top:0">${intro}</p>` : ""}
+    <form class="stack" id="calc" novalidate>${rowsHtml}</form><div id="calcOut" aria-live="polite"></div>${note ? `<p class="hint">${note}</p>` : ""}`, (el) => {
+    const f = $("#calc", el), out = $("#calcOut", el);
+    const go = () => {
+      const v = Object.fromEntries([...f.elements].filter((x) => x.name).map((x) => [x.name, x.dataset.text != null ? x.value : num(x.value)]));
+      try {
+        const r = run(v);
+        out.innerHTML = `<section class="hero" style="margin-top:14px"><small>${esc(r.label)}</small><div class="big num">${big(r)}</div></section>${working(kind, r)}`;
+      } catch (e) { out.innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
+    };
+    f.addEventListener("input", go); go();
+  });
+}
+const pctIn = (v) => v / 100;
+function openTool(id, s) {
+  const yr = Math.round(s.yearlyRate * 1000) / 10;
+  const T = {
+    plan: () => calcSheet({ title: "Weekly payment plan", kind: "weeklyPlan", intro: "Split a debt into fair weekly payments in whole cedis.",
+      fields: [[["balance", "Amount owed (GH₵)", "900"], ["weeks", "Weeks", "4"]]], run: (v) => E.weeklyPlan({ balance: v.balance, weeks: v.weeks, firstDue: addDays(todayISO(), 7) }) }),
+    credit: () => calcSheet({ title: "True cost of credit", kind: "creditCost", intro: "What waiting for your money really costs, at the value of money in Settings.",
+      fields: [[["amount", "Amount on credit (GH₵)", "1500"], ["days", "Days you wait", "60"]], ["rate", "Value of money (% a year)", yr]], run: (v) => E.creditCost({ amount: v.amount, days: v.days, yearlyRate: pctIn(v.rate) }) }),
+    supplier: () => calcSheet({ title: "Pay the supplier now or later?", kind: "supplierDiscount", intro: "Your supplier gives a discount for paying early. Is it worth it?",
+      fields: [[["price", "Supplier's price (GH₵)", "5000"], ["disc", "Discount (%)", "2"]], [["dd", "Pay within (days) for it", "10"], ["cd", "Or full price within (days)", "30"]], ["rate", "Value of money (% a year)", yr]],
+      run: (v) => E.supplierDiscount({ price: v.price, discountRate: pctIn(v.disc), discountDays: v.dd, creditDays: v.cd, yearlyRate: pctIn(v.rate) }) }),
+    change: () => calcSheet({ title: "Change to give", kind: "giveChange", intro: "The fewest notes and coins.",
+      fields: [[["price", "Price (GH₵)", "37.50"], ["paid", "They gave (GH₵)", "100"]]], run: (v) => E.giveChange(v) }),
+    breakeven: () => calcSheet({ title: "Break-even finder", kind: "breakEvenSales", intro: "How many sales a month pay for rent, transport, wages and other costs. Found step by step by halving.",
+      fields: [["fixed", "Monthly costs (GH₵)", "2000"], [["price", "Usual price (GH₵)", "300"], ["cost", "Usual cost (GH₵)", "240"]], [["share", "Sold on credit (%)", "60"], ["months", "Usual months to pay", "4"]]],
+      run: (v) => E.breakEvenSales({ fixedCosts: v.fixed, avgPrice: v.price, avgCost: v.cost, creditShare: pctIn(v.share), avgMonths: Math.round(v.months), yearlyRate: s.yearlyRate }) }),
+    bestprice: () => calcSheet({ title: "Best price", kind: "bestPrice", intro: "Tell us two prices you've tried and how many you sold a week at each.",
+      fields: [["cost", "What you pay for one (GH₵)", "80"], [["p1", "First price (GH₵)", "100"], ["q1", "Sold a week", "30"]], [["p2", "Second price (GH₵)", "120"], ["q2", "Sold a week", "20"]]],
+      run: (v) => E.bestPrice({ cost: v.cost, price1: v.p1, qty1: v.q1, price2: v.p2, qty2: v.q2 }), note: "Assumes sales fall in a straight line as the price goes up. Try the new price for a week and check." }),
+    budget: () => calcSheet({ title: "Split a restock budget", kind: "budgetSplit", intro: "Up to four products: what each costs you, what you sell it for, and how many you could sell.",
+      fields: [["budget", "Budget (GH₵)", "1000"], ...[["Rice", 50, 60, 10], ["Oil", 30, 40, 20], ["", "", "", ""], ["", "", "", ""]].map(([n, c, p, m], i) => [[`n${i}`, `Product ${i + 1}`, n], [`c${i}`, "Cost", c]]).flatMap((pair, i) => [pair, [[`p${i}`, "Price", [60, 40, "", ""][i]], [`m${i}`, "Could sell", [10, 20, "", ""][i]]]])],
+      run: (v) => E.budgetSplit({ budget: v.budget, items: [0, 1, 2, 3].map((i) => ({ name: v["n" + i], cost: v["c" + i], price: v["p" + i], most: v["m" + i] })) }) }),
+    reorder: () => calcSheet({ title: "When and how much to reorder", kind: "reorderPlan", intro: "Order too often and transport eats your profit; order too much and your money sits on the shelf.",
+      fields: [[["weekly", "Sold a week", "10"], ["cost", "Cost of one (GH₵)", "50"]], [["trip", "One restock trip (GH₵)", "40"], ["lead", "Days for stock to arrive", "3"]]],
+      run: (v) => E.reorderPlan({ weeklyUnits: v.weekly, unitCost: v.cost, tripCost: v.trip, yearlyRate: s.yearlyRate, leadDays: v.lead }) }),
+  };
+  T[id]();
+  if (id === "budget") $("#calc").querySelectorAll("[name^=n]").forEach((x) => { x.dataset.text = ""; x.inputMode = "text"; x.dispatchEvent(new Event("input", { bubbles: true })); });
+}
+
+const TOOLS = [["plan", "cash", "Weekly payment plan", "Split a debt into weekly payments"], ["credit", "trend", "True cost of credit", "What waiting for money costs you"],
+  ["supplier", "box", "Supplier: pay now or later?", "Is the early-payment discount worth it?"], ["bestprice", "tag", "Best price", "The price that makes the most profit"],
+  ["breakeven", "trend", "Break-even finder", "Sales a month that cover your costs"], ["budget", "box", "Split a restock budget", "Where each cedi earns the most"],
+  ["reorder", "box", "When to reorder", "How many to order, and when"], ["change", "cash", "Change to give", "Fewest notes and coins"]];
+
+function fromRecords(data) {
+  const cs = data.customers.map((c) => customerState(c, data.sales, data.payments, data.today));
+  const tryRun = (f) => { try { return f(); } catch (e) { return e; } };
+  return {
+    forecast: tryRun(() => E.salesForecast({ weekly: weeklySales(data.sales, data.today) })),
+    groups: tryRun(() => E.payerGroups({ people: payerRecords(data.customers, data.sales, data.payments, data.today) })),
+    together: tryRun(() => E.boughtTogether({ baskets: baskets(data.customers, data.sales) })),
+    areas: areasToVisit(cs, data.today),
+  };
+}
+
 async function insights() {
-  const data = await load(), o = overview(data, data.today);
-  const soon = [["trend", "Likely sales next month", "Forecasts from your own sales", "Arrives 29 Dec", "Sales forecast"], ["users", "Reliable and risky payers", "Groups customers by how they pay", "Arrives 30 Dec", "Payer groups"],
-    ["route", "Collection route", "The shortest trip to collect in person", "Arrives 31 Dec", "Route"], ["box", "Reorder alerts", "When to restock, and how much", "Arrives 2 Jan", "Reorder"]];
+  const data = await load(), o = overview(data, data.today), R = fromRecords(data);
+  const line = (r, ok) => (r instanceof Error ? `<small class="soonC">${esc(r.message)}</small>` : `<small>${ok(r)}</small>`);
+  const nAreas = Object.keys(R.areas).length;
+  const cards = [
+    ["forecast", "trend", "Sales next week", line(R.forecast, (r) => `About ${ghs(r.answer)}, give or take ${ghs(r.stats["Give or take"])}`)],
+    ["groups", "users", "How customers pay", line(R.groups, (r) => `${r.stats.Steady} steady · ${r.stats.Slow} slow · ${r.stats.Risky} risky`)],
+    ["together", "tag", "Often bought together", line(R.together, (r) => r.answer ? `${esc(r.table[0].a)} + ${esc(r.table[0].b)}${r.answer > 1 ? ` and ${r.answer - 1} more` : ""}` : "No pairs yet")],
+    ["route", "route", "Collection route", nAreas ? `<small>${nAreas} area${nAreas > 1 ? "s" : ""} with money to collect this week</small>` : `<small class="soonC">Nobody to visit: add an area to customers who owe</small>`],
+  ];
   return `<header class="lt"><div><small class="eyebrow">This month</small><h1>Insights</h1></div></header>
     <div class="tiles big">
       <div class="tile t1"><small>Collected</small><b class="num">${ghs(o.monthIn)}</b></div>
       <div class="tile t2"><small>Average mark-up</small><b class="num">${o.avgMargin == null ? "–" : Math.round(o.avgMargin * 100) + "%"}</b></div>
     </div>
-    <div class="h"><h2>Coming soon</h2></div>
-    <div class="grid">${soon.map(([i, t, d, when, art]) => `<div class="album soon">${artTile(art)}<em class="badge">${when}</em><b>${t}</b><small>${d}</small></div>`).join("")}</div>`;
+    <div class="h"><h2>From your records</h2></div>
+    <div class="list">${cards.map(([id, i, t, sm]) => `<button class="li" data-rec="${id}"><span class="av" style="background:var(--s3)">${ico(i)}</span><span class="t"><b>${t}</b>${sm}</span></button>`).join("")}</div>
+    <div class="h"><h2>Work it out</h2></div>
+    <div class="list">${TOOLS.map(([id, i, t, d]) => `<button class="li" data-tool="${id}"><span class="av" style="background:var(--s3)">${ico(i)}</span><span class="t"><b>${t}</b><small>${d}</small></span></button>`).join("")}</div>
+    <p class="hint">Every answer shows its working. These are estimates from your own records, not financial advice.</p>`;
+}
+async function mountInsights() {
+  const data = await load(), R = fromRecords(data);
+  view.querySelectorAll("[data-tool]").forEach((b) => b.addEventListener("click", () => openTool(b.dataset.tool, data.settings)));
+  const titles = { forecast: ["Sales next week", "salesForecast", "A straight line through your weekly sales, fitted by least squares."],
+    groups: ["How customers pay", "payerGroups", "Groups come from each customer's record: the share paid on time and how late, on average."],
+    together: ["Often bought together", "boughtTogether", "When someone buys one, offer the other."] };
+  view.querySelectorAll("[data-rec]").forEach((b) => b.addEventListener("click", () => {
+    const id = b.dataset.rec;
+    if (id === "route") return routeSheet(data, R.areas);
+    const r = R[id];
+    if (r instanceof Error) return toast(r.message);
+    resultSheet(titles[id][0], titles[id][1], r, titles[id][2]);
+  }));
+}
+
+// The shortest trip to collect: pick areas, give travel minutes once (they're remembered), see the order
+function routeSheet(data, areas) {
+  const names = Object.keys(areas).sort(), travel = { ...(data.settings.travel || {}) };
+  if (!names.length) return toast("Add an area to customers who owe, and they'll show up here.");
+  openSheet(`<h2 id="sheetTitle">Collection route</h2>
+    <p class="hint" style="margin-top:0">Tick the areas to visit today. Enter travel minutes once; Akonta remembers them.</p>
+    <div class="list" id="rAreas">${names.map((a) => `<label class="li"><input type="checkbox" value="${esc(a)}" checked><span class="t"><b>${esc(a)}</b><small>${areas[a].map((c) => esc(c.customer.name.split(" ")[0]) + " " + ghs(c.balance)).join(" · ")}</small></span></label>`).join("")}</div>
+    <div class="h"><h2>Travel minutes</h2></div><form class="stack" id="rMins" novalidate></form><div id="rOut" aria-live="polite"></div>`, (el) => {
+    const mins = $("#rMins", el), out = $("#rOut", el);
+    const chosen = () => [...el.querySelectorAll("#rAreas input:checked")].map((x) => x.value);
+    const drawMins = () => {
+      const pts = ["Shop", ...chosen()], pairs = [];
+      for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) pairs.push(E.pairKey(pts[i], pts[j]));
+      mins.innerHTML = pairs.map((k) => `<label class="field"><span>${esc(k.replace("|", " ↔ "))}</span><input name="${esc(k)}" inputmode="numeric" value="${travel[k] ?? ""}" placeholder="minutes"></label>`).join("");
+      calc();
+    };
+    const calc = () => {
+      [...mins.elements].forEach((x) => { const v = num(x.value); if (v >= 0) travel[x.name] = v; else delete travel[x.name]; });
+      try {
+        const r = E.bestRoute({ areas: chosen(), minutes: travel });
+        out.innerHTML = `<section class="hero" style="margin-top:14px"><small>${esc(r.label)}</small><div class="big num">${big(r)}</div></section>${working("bestRoute", r)}`;
+      } catch (e) { out.innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
+    };
+    el.querySelectorAll("#rAreas input").forEach((x) => x.addEventListener("change", drawMins));
+    mins.addEventListener("input", calc);
+    mins.addEventListener("change", async () => { const st = await db.settings(); await db.saveSettings({ ...st, travel }); });
+    drawMins();
+  });
+}
+
+// ---------- stock: every item in the shop ----------
+const sameItem = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+const findItem = (items, name) => items.find((it) => sameItem(it.name, name));
+// how many of an item sold a week, from the last 4 weeks of sales
+const weeklyUnits = (sales, name, today) => sales.filter((s) => sameItem(s.item, name) && s.soldOn > addDays(today, -28)).length / 4;
+
+async function stock() {
+  const data = await load(), items = data.items.slice();
+  const low = (it) => it.qty <= (it.reorderAt ?? 0);
+  items.sort((a, b) => (low(b) - low(a)) || a.name.localeCompare(b.name));
+  const value = items.reduce((t, it) => t + it.cost * it.qty, 0), worth = items.reduce((t, it) => t + it.price * it.qty, 0);
+  return `<header class="lt"><div><small class="eyebrow">Your shop</small><h1>Stock</h1></div><button class="pillbtn pri" id="addItem">${ico("plus")} Add item</button></header>
+    <div class="tiles">
+      <div class="tile t1"><small>Stock cost</small><b class="num">${ghs(value)}</b></div>
+      <div class="tile t2"><small>Sells for</small><b class="num">${ghs(worth)}</b></div>
+    </div>
+    ${items.length ? `<div class="h"><h2>Items</h2><span class="meta">${items.length} · ${items.filter(low).length} running low</span></div>
+    <div class="list">${items.map((it) => `<button class="li" data-item="${esc(it.id)}"><span class="av" style="background:${grad(it.name)}">${esc(initials(it.name))}</span>
+      <span class="t"><b>${esc(it.name)}</b><small class="${low(it) ? "late" : ""}">${it.qty} left${low(it) ? " · reorder now" : ""} · sells for ${ghs(it.price)}</small></span>
+      <span class="a num">${ghs(it.cost * it.qty)}</span></button>`).join("")}</div>`
+    : `<div class="empty" style="margin-top:18px">No items yet. Add what you sell, and each sale will take one off the stock.</div>`}
+    <p class="hint">Each sale of an item takes one off its stock. Cost and price fill in for you on a new sale.</p>`;
+}
+function mountStock() {
+  $("#addItem")?.addEventListener("click", () => itemSheet());
+  view.querySelectorAll("[data-item]").forEach((b) => b.addEventListener("click", async () => itemSheet(await db.get("items", b.dataset.item))));
+}
+async function itemSheet(it) {
+  const data = await load(), per = it ? weeklyUnits(data.sales, it.name, data.today) : 0;
+  openSheet(`<h2 id="sheetTitle">${it ? esc(it.name) : "Add an item"}</h2>
+    <form id="itf" class="stack" novalidate>
+      <label class="field"><span>Name</span><input name="name" value="${esc(it?.name || "")}" placeholder="Phone case" required></label>
+      <div class="two"><label class="field"><span>You pay (GH₵)</span><input name="cost" inputmode="decimal" value="${it?.cost ?? ""}" placeholder="15"></label>
+      <label class="field"><span>You sell for (GH₵)</span><input name="price" inputmode="decimal" value="${it?.price ?? ""}" placeholder="35"></label></div>
+      <div class="two"><label class="field"><span>In stock</span><input name="qty" inputmode="numeric" value="${it?.qty ?? ""}" placeholder="20"></label>
+      <label class="field"><span>Reorder when down to</span><input name="reorderAt" inputmode="numeric" value="${it?.reorderAt ?? ""}" placeholder="5"></label></div>
+      ${it ? `<label class="field"><span>Just received (adds to stock)</span><input name="add" inputmode="numeric" placeholder="0"></label>` : ""}
+      <p class="err" id="iterr"></p>
+      <button class="btn pri" type="submit">${it ? "Save" : "Add item"}</button>
+      ${it ? `<p class="hint">Selling about ${money(per, per % 1 ? 1 : 0)} a week (last 4 weeks).</p><button class="btn ghost" type="button" id="itReorder">When to reorder</button><button class="btn ghost danger" type="button" id="itDel">Remove item</button>` : ""}
+    </form>`, (el) => {
+    const f = $("#itf", el);
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = f.name.value.trim(), cost = num(f.cost.value), price = num(f.price.value), qty = Math.round(num(f.qty.value) || 0) + Math.round(num(f.add?.value) || 0), reorderAt = Math.round(num(f.reorderAt.value) || 0);
+      const err = (m) => ($("#iterr", el).textContent = m);
+      if (!name) return err("What is the item called?");
+      if (!(cost > 0) || !(price > 0)) return err("Enter what you pay and what you sell it for.");
+      if (qty < 0) return err("Stock can't be below 0.");
+      const clash = (await db.all("items")).find((x) => sameItem(x.name, name) && x.id !== it?.id);
+      if (clash) return err(`${clash.name} is already in your stock.`);
+      await db.put("items", { ...(it || { id: db.uid(), createdAt: Date.now() }), name, cost, price, qty, reorderAt });
+      sheet.close(); toast(it ? "Item saved" : "Item added"); render();
+    });
+    $("#itReorder", el)?.addEventListener("click", () => {
+      const s = data.settings;
+      calcSheet({ title: `Reorder ${it.name}`, kind: "reorderPlan", intro: "Order too often and transport eats your profit; order too much and your money sits on the shelf.",
+        fields: [[["weekly", "Sold a week", per || 1], ["cost", "Cost of one (GH₵)", it.cost]], [["trip", "One restock trip (GH₵)", "40"], ["lead", "Days for stock to arrive", "3"]]],
+        run: (v) => E.reorderPlan({ weeklyUnits: v.weekly, unitCost: v.cost, tripCost: v.trip, yearlyRate: s.yearlyRate, leadDays: v.lead }) });
+    });
+    $("#itDel", el)?.addEventListener("click", async () => { if (!confirm(`Remove ${it.name} from your stock? Past sales stay.`)) return; await db.del("items", it.id); sheet.close(); toast("Item removed"); render(); });
+  });
 }
 
 async function settingsView() {
@@ -505,6 +747,8 @@ async function settingsView() {
       <label class="field"><span>Your MoMo number (shown in reminders)</span><input name="momo" inputmode="tel" value="${esc(s.momo)}" placeholder="024 123 4567"></label>
       <div class="two"><label class="field"><span>Profit target (%)</span><input name="targetMargin" inputmode="decimal" value="${Math.round(s.targetMargin * 1000) / 10}"></label>
       <label class="field"><span>Value of money (% a year)</span><input name="yearlyRate" inputmode="decimal" value="${Math.round(s.yearlyRate * 1000) / 10}"></label></div>
+      <div class="two"><label class="field"><span>Credit limit (GH₵)</span><input name="creditLimit" inputmode="decimal" value="${s.creditLimit}"></label>
+      <label class="field"><span>Stop credit when late (days)</span><input name="lateDays" inputmode="numeric" value="${s.lateDays}"></label></div>
       <span class="label">Look</span>
       <div class="seg two-seg" role="group" aria-label="Look">${[["dark", "Dark"], ["light", "Light"]].map(([k, v]) => `<button type="button" data-theme="${k}" aria-pressed="${(s.theme === "light" ? "light" : "dark") === k}">${v}</button>`).join("")}</div>
       <button class="btn pri" type="submit">Save settings</button>
@@ -528,7 +772,9 @@ function mountSettings() {
     const f = new FormData(form), s = await db.settings();
     const tm = num(f.get("targetMargin")), yr = num(f.get("yearlyRate"));
     if (!(tm >= 0 && tm <= 500) || !(yr >= 0 && yr <= 200)) { toast("Check the two percentages"); return; }
-    await db.saveSettings({ ...s, ownerName: f.get("ownerName").trim(), shopName: f.get("shopName").trim(), momo: f.get("momo").trim(), targetMargin: tm / 100, yearlyRate: yr / 100,
+    const cl = num(f.get("creditLimit")), ld = Math.round(num(f.get("lateDays")));
+    if (!(cl > 0) || !(ld > 0)) { toast("Check the credit limit and days"); return; }
+    await db.saveSettings({ ...s, ownerName: f.get("ownerName").trim(), shopName: f.get("shopName").trim(), momo: f.get("momo").trim(), targetMargin: tm / 100, yearlyRate: yr / 100, creditLimit: cl, lateDays: ld,
       theme: form.querySelector("[data-theme][aria-pressed=true]").dataset.theme });
     toast("Settings saved");
   });
@@ -546,7 +792,7 @@ function mountSettings() {
   $("#sample2").addEventListener("click", async () => { await loadSample(); toast("Sample shop loaded"); location.hash = "#/"; });
   $("#wipe").addEventListener("click", async () => {
     if (!confirm("Delete every customer, sale and payment on this phone? This can't be undone.")) return;
-    for (const st of ["customers", "sales", "payments"]) await db.clear(st);
+    for (const st of ["customers", "sales", "payments", "items"]) await db.clear(st);
     toast("Everything deleted"); location.hash = "#/";
   });
 }
@@ -554,7 +800,8 @@ function mountSettings() {
 // A clearly-labelled sample shop, so people can try Akonta before typing their own records
 async function loadSample() {
   const t = todayISO(), d = (n) => addDays(t, n);
-  const people = [["Kwame Mensah", "0241234567", "Madina"], ["Efua Asante", "0209876543", "Adenta"], ["Yaw Boateng", "0551112222", "Madina"], ["Abena Owusu", "0273334444", "Legon"]];
+  const people = [["Kwame Mensah", "0241234567", "Madina"], ["Efua Asante", "0209876543", "Adenta"], ["Yaw Boateng", "0551112222", "Madina"], ["Abena Owusu", "0273334444", "Legon"],
+    ["Ama Serwaa", "0245556666", "Dome"], ["Kofi Asare", "0207778888", "Adenta"]];
   const ids = [];
   for (const [name, phone, area] of people) { const id = db.uid(); ids.push(id); await db.put("customers", { id, name, phone, area, createdAt: Date.now(), sample: true }); }
   const mk = async (ci, item, cost, price, deposit, soldOffset, count, paidRows, lateBy = 0) => {
@@ -568,6 +815,25 @@ async function loadSample() {
   await mk(1, "Fridge", 2100, 2500, 500, -58, 8, 1, 0);
   await mk(2, "Earbuds", 180, 240, 0, -27, 2, 0);
   await mk(3, "Samsung A15", 1450, 1700, 400, -12, 4, 0);
+  // Ama paid two blender instalments, each smaller and later than the last; Kofi pays on time
+  const soldA = d(-95), planA = instalmentPlan({ price: 600, deposit: 100, count: 4, firstDue: addDays(soldA, 15) }).table;
+  const blender = { id: db.uid(), customerId: ids[4], item: "Blender", cost: 430, price: 600, deposit: 100, soldOn: soldA, how: "plan", plan: planA, createdAt: Date.now(), sample: true };
+  await db.put("sales", blender);
+  await db.put("payments", { id: db.uid(), saleId: blender.id, customerId: ids[4], amount: 100, paidOn: soldA, method: "At sale", kind: "deposit-at-sale", createdAt: Date.now() });
+  for (const [k, amt, late] of [[0, 125, 12], [1, 90, 20], [2, 60, 25]]) await db.put("payments", { id: db.uid(), saleId: blender.id, customerId: ids[4], amount: amt, paidOn: addDays(planA[k].due, late), method: "MoMo", createdAt: Date.now() + k });
+  await mk(5, "Speaker", 260, 340, 40, -75, 3, 2, 0);
+  for (const [name, cost, price, qty, reorderAt] of [["Tecno Spark 20", 1300, 1500, 2, 1], ["Samsung A15", 1450, 1700, 3, 1], ["Fridge", 2100, 2500, 1, 0], ["Earbuds", 180, 240, 6, 2],
+    ["Phone case", 15, 35, 25, 8], ["Charger", 45, 70, 4, 5], ["Blender", 430, 600, 2, 1], ["Speaker", 260, 340, 1, 1]])
+    await db.put("items", { id: db.uid(), name, cost, price, qty, reorderAt, createdAt: Date.now(), sample: true });
+  // everyday cash sales over the last eight weeks
+  const cash = [[0, "Phone case", 15, 35, -60], [0, "Charger", 45, 70, -55], [3, "Phone case", 15, 35, -10], [3, "Charger", 45, 70, -9], [1, "Charger", 45, 70, -40],
+    [5, "Earbuds", 180, 240, -50], [4, "Phone case", 15, 35, -45], [5, "Charger", 45, 70, -30], [4, "Earbuds", 180, 240, -20], [5, "Phone case", 15, 35, -16],
+    [2, "Charger", 45, 70, -5], [1, "Phone case", 15, 35, -2], [4, "Charger", 45, 70, -33], [0, "Earbuds", 180, 240, -24]];
+  for (const [ci, item, cost, price, off] of cash) {
+    const sale = { id: db.uid(), customerId: ids[ci], item, cost, price, deposit: 0, soldOn: d(off), how: "full", plan: [], createdAt: Date.now(), sample: true };
+    await db.put("sales", sale);
+    await db.put("payments", { id: db.uid(), saleId: sale.id, customerId: ids[ci], amount: price, paidOn: sale.soldOn, method: "Cash", kind: "full-at-sale", createdAt: Date.now() });
+  }
 }
 
 // "Up next": the most urgent customer, always one tap away (like a mini player)
@@ -605,7 +871,8 @@ const routes = [
   [/^#\/customer\/([\w-]+)$/, "customers", (m) => customer(m[1]), (m) => mountCustomer(m[1])],
   [/^#\/sale\/new(?:\?(.*))?$/, "sale", (m) => newSale(new URLSearchParams(m[1] || "")), async () => mountNewSale(await db.settings())],
   [/^#\/remind\/([\w-]+)$/, "customers", (m) => remind(m[1]), (m) => mountRemind(m[1])],
-  [/^#\/insights$/, "insights", () => insights(), null],
+  [/^#\/insights$/, "insights", () => insights(), mountInsights],
+  [/^#\/stock$/, "stock", () => stock(), mountStock],
   [/^#\/settings$/, "settings", () => settingsView(), mountSettings],
 ];
 let lastRoute = "";

@@ -1,7 +1,7 @@
 // Storage on the owner's phone (IndexedDB). Nothing leaves the device.
 // If IndexedDB isn't available (some previews and private modes), it falls back to memory
 // and the app shows a banner saying nothing will be kept.
-const NAME = "akonta", VERSION = 1, STORES = ["customers", "sales", "payments", "settings"];
+const NAME = "akonta", VERSION = 2, STORES = ["customers", "sales", "payments", "settings", "items"];
 let dbp = null, memory = null;
 
 function open() {
@@ -46,7 +46,7 @@ export const clear = (store) => tx(store, "readwrite", (os, mem) => (mem ? mem.c
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
-export const DEFAULT_SETTINGS = { id: "shop", shopName: "", ownerName: "", momo: "", targetMargin: 0.15, yearlyRate: 0.12, theme: "auto", lastBackup: null };
+export const DEFAULT_SETTINGS = { id: "shop", shopName: "", ownerName: "", momo: "", targetMargin: 0.15, yearlyRate: 0.12, creditLimit: 1000, lateDays: 14, travel: {}, theme: "auto", lastBackup: null };
 export async function settings() { return { ...DEFAULT_SETTINGS, ...((await get("settings", "shop")) || {}) }; }
 export const saveSettings = (s) => put("settings", { ...s, id: "shop" });
 
@@ -58,6 +58,7 @@ export async function exportAll() {
 }
 export async function importAll(data) {
   if (!data || data.app !== "akonta") throw new Error("That file isn't an Akonta backup.");
+  if (!Array.isArray(data.items)) data.items = []; // backups from before stock was added
   for (const s of STORES) {
     if (!Array.isArray(data[s])) throw new Error("That backup file is incomplete.");
   }

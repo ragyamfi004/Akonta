@@ -8,7 +8,7 @@ export const roundMoney = (x) => {
   const sign = x < 0 ? -1 : 1;
   return sign * Math.round(Math.abs(x) * 100 + 1e-7) / 100;
 };
-export const cedis = (x) => "GH₵" + roundMoney(x).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const cedis = (x) => { const r = roundMoney(x); return (r < 0 ? "−" : "") + "GH₵" + Math.abs(r).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
 const pct0 = (x) => Math.round(x * 100) + "%";
 
 export function addMonths(iso, months) {
