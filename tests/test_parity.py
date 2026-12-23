@@ -20,15 +20,19 @@ CASES = [
     ("lowestSafePrice", {"cost": 320, "targetMargin": 0.25, "deposit": 50, "count": 6, "yearlyRate": 0.3}),
     ("profitCheck", {"cost": 1450, "price": 1600, "deposit": 400, "count": 4, "yearlyRate": 0.12}),
     ("profitCheck", {"cost": 75, "price": 90, "deposit": 0, "count": 2, "yearlyRate": 0.24}),
+    ("instalmentPlan", {"price": 900, "deposit": 100, "count": 6, "firstDue": "2027-12-28", "every": "week"}),
+    ("instalmentPlan", {"price": 250, "deposit": 0, "count": 3, "firstDue": "2028-02-22", "every": "week"}),
+    ("lowestSafePrice", {"cost": 1450, "targetMargin": 0.15, "deposit": 400, "count": 8, "yearlyRate": 0.12, "every": "week"}),
+    ("profitCheck", {"cost": 1450, "price": 1600, "deposit": 400, "count": 8, "yearlyRate": 0.12, "every": "week"}),
 ]
 
 
 def python_result(fn, a):
     if fn == "instalmentPlan":
-        return instalment_plan(a["price"], a["deposit"], a["count"], a["firstDue"])
+        return instalment_plan(a["price"], a["deposit"], a["count"], a["firstDue"], a.get("every", "month"))
     if fn == "lowestSafePrice":
-        return lowest_safe_price(a["cost"], a["targetMargin"], a["deposit"], a["count"], a["yearlyRate"])
-    return profit_check(a["cost"], a["price"], a["deposit"], a["count"], a["yearlyRate"])
+        return lowest_safe_price(a["cost"], a["targetMargin"], a["deposit"], a["count"], a["yearlyRate"], a.get("every", "month"))
+    return profit_check(a["cost"], a["price"], a["deposit"], a["count"], a["yearlyRate"], a.get("every", "month"))
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is needed for the parity check")

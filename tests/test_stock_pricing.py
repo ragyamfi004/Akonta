@@ -31,3 +31,9 @@ def test_small_prices_round_to_the_cedi():
 def test_rejects_zero_cost():
     with raises(ValueError, match="more than 0"):
         lowest_safe_price(cost=0, target_margin=0.1, deposit=0, count=0)
+
+
+def test_weekly_waiting_is_cheaper_than_monthly():
+    # 8 weekly payments: financed 1,200 × 12% × 7 ÷ 365 × 4.5 = 12.43, against 4 months: 1,200 × 1% × 2.5 = 30.00
+    assert waiting_cost(1_600, 400, 8, 0.12, "week") == approx(12.43, abs=0.005)
+    assert waiting_cost(1_600, 400, 4, 0.12) == approx(30.00, abs=0.005)

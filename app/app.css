@@ -413,3 +413,4 @@ h1,h2,.lt h1{font-family:Geist,Inter,system-ui,sans-serif;letter-spacing:-.04em}
 .tourbtns{display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:8px}
 .tourbtns span{display:flex;gap:8px}
 @media (min-width:900px){.tourcard.above,.tourcard.below{left:260px;transform:none}}
+.seg.sm{grid-template-columns:1fr 1fr}

@@ -22,11 +22,22 @@ def _check(cost: float, deposit: float, count: int, yearly_rate: float) -> None:
         raise ValueError("The yearly rate can't be negative.")
 
 
-def waiting_cost(price: float, deposit: float, count: int, yearly_rate: float) -> float:
+def period_rate(yearly_rate: float, every: str = "month") -> float:
+    """The rate for one payment period: a twelfth of the year, or 7 days of 365."""
+    if every not in ("month", "week"):
+        raise ValueError("Payments are either monthly or weekly.")
+    return yearly_rate / 12 if every == "month" else yearly_rate * 7 / 365
+
+
+def _rate_text(yearly_rate: float, every: str) -> str:
+    return f"{yearly_rate:.0%} ÷ 12" if every == "month" else f"{yearly_rate:.0%} × 7 ÷ 365"
+
+
+def waiting_cost(price: float, deposit: float, count: int, yearly_rate: float, every: str = "month") -> float:
     """What the money tied up in an instalment plan costs you, in cedis."""
     financed = max(price - deposit, 0.0)
-    average_months = (count + 1) / 2 if count > 0 else 0.0
-    return financed * (yearly_rate / 12) * average_months
+    average_periods = (count + 1) / 2 if count > 0 else 0.0
+    return financed * period_rate(yearly_rate, every) * average_periods
 
 
 def clean_step(amount: float) -> int:
@@ -41,7 +52,7 @@ def clean_step(amount: float) -> int:
 
 
 def lowest_safe_price(cost: float, target_margin: float, deposit: float, count: int,
-                      yearly_rate: float = 0.12) -> Result:
+                      yearly_rate: float = 0.12, every: str = "month") -> Result:
     """The lowest clean price that still earns the target margin after waiting to be paid.
 
     target_margin and yearly_rate are decimals: 15% is 0.15.
@@ -50,14 +61,14 @@ def lowest_safe_price(cost: float, target_margin: float, deposit: float, count: 
     if target_margin < 0:
         raise ValueError("The profit target can't be negative.")
     base = cost * (1 + target_margin)
-    wait = waiting_cost(base, deposit, count, yearly_rate)
+    wait = waiting_cost(base, deposit, count, yearly_rate, every)
     raw = base + wait
     step = clean_step(raw)
     price = math.ceil(round(raw, 6) / step) * step
     steps = [
         f"What you paid: {cedis(cost)}",
         f"Your {target_margin:.0%} profit target: + {cedis(cost * target_margin)}",
-        f"Waiting {count} month{'s' if count != 1 else ''} for it: ({cedis(base)} − {cedis(deposit)}) × {yearly_rate:.0%} ÷ 12 × {(count + 1) / 2:g} = + {cedis(wait)}",
+        f"Waiting {count} {every}{'s' if count != 1 else ''} for it: ({cedis(base)} − {cedis(deposit)}) × {_rate_text(yearly_rate, every)} × {(count + 1) / 2:g} = + {cedis(wait)}",
         f"Rounded up to the next GH₵{step}: {cedis(raw)} → {cedis(price)}",
     ]
     return Result(
@@ -68,16 +79,16 @@ def lowest_safe_price(cost: float, target_margin: float, deposit: float, count: 
     )
 
 
-def profit_check(cost: float, price: float, deposit: float, count: int, yearly_rate: float = 0.12) -> Result:
+def profit_check(cost: float, price: float, deposit: float, count: int, yearly_rate: float = 0.12, every: str = "month") -> Result:
     """Real profit on a credit sale once the cost of waiting is taken off."""
     _check(cost, deposit, count, yearly_rate)
     if price <= 0:
         raise ValueError("The price must be more than 0.")
-    wait = waiting_cost(price, deposit, count, yearly_rate)
+    wait = waiting_cost(price, deposit, count, yearly_rate, every)
     profit = price - cost - wait
     steps = [
         f"Price − what you paid = {cedis(price)} − {cedis(cost)} = {cedis(price - cost)}",
-        f"Cost of waiting: ({cedis(price)} − {cedis(deposit)}) × {yearly_rate:.0%} ÷ 12 × {(count + 1) / 2:g} = {cedis(wait)}",
+        f"Cost of waiting: ({cedis(price)} − {cedis(deposit)}) × {_rate_text(yearly_rate, every)} × {(count + 1) / 2:g} = {cedis(wait)}",
         f"Real profit: {cedis(price - cost)} − {cedis(wait)} = {cedis(profit)}, which is {profit / cost:.1%} of what you paid",
     ]
     return Result(

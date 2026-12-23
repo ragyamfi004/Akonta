@@ -26,3 +26,11 @@ def test_month_end_dates_clamp():
 def test_plan_rejects_deposit_above_price():
     with raises(ValueError, match="deposit"):
         instalment_plan(price=500, deposit=600, count=2, first_due="2027-01-01")
+
+
+def test_weekly_plan_is_seven_days_apart():
+    # 900 − 100 = 800 over 6 weeks: 133.33 × 5 and a last payment of 133.35; Christmas week crosses the new year
+    r = instalment_plan(price=900, deposit=100, count=6, first_due="2027-12-28", every="week")
+    assert [row["due"] for row in r.table] == ["2027-12-28", "2028-01-04", "2028-01-11", "2028-01-18", "2028-01-25", "2028-02-01"]
+    assert r.answer == 133.33 and r.table[-1]["amount"] == 133.35
+    assert r.label == "Each weekly payment"

@@ -420,7 +420,8 @@ async function priceCheckSheet() {
       <div class="two"><label class="field"><span>You paid (cost)</span><input name="cost" inputmode="decimal" placeholder="1450"></label>
       <label class="field"><span>Selling for</span><input name="price" inputmode="decimal" placeholder="1600"></label></div>
       <div class="two"><label class="field"><span>Paid now</span><input name="deposit" inputmode="decimal" placeholder="0"></label>
-      <label class="field"><span>Monthly payments</span><select name="count">${[0, 1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => `<option value="${n}" ${n === 4 ? "selected" : ""}>${n === 0 ? "None, full now" : n}</option>`).join("")}</select></label></div>
+      <label class="field"><span>Payments</span><select name="count">${[0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 26].map((n) => `<option value="${n}" ${n === 4 ? "selected" : ""}>${n === 0 ? "None, full now" : n}</option>`).join("")}</select></label></div>
+      <label class="field"><span>How often</span><select name="every"><option value="week" ${st.planEvery === "week" ? "selected" : ""}>Weekly</option><option value="month" ${st.planEvery === "week" ? "" : "selected"}>Monthly</option></select></label>
       <div id="qcOut" aria-live="polite"></div>
     </form>`, (el) => {
     const f = $("#qc", el), out = $("#qcOut", el);
@@ -428,8 +429,9 @@ async function priceCheckSheet() {
       const cost = num(f.cost.value), price = num(f.price.value), count = +f.count.value, deposit = count ? Math.min(num(f.deposit.value) || 0, price) : price;
       if (!(cost > 0 && price > 0)) { out.innerHTML = ""; return; }
       try {
-        const pc = profitCheck({ cost, price, deposit, count, yearlyRate: st.yearlyRate });
-        const safe = lowestSafePrice({ cost, targetMargin: st.targetMargin, deposit, count, yearlyRate: st.yearlyRate });
+        const every = f.every.value;
+        const pc = profitCheck({ cost, price, deposit, count, yearlyRate: st.yearlyRate, every });
+        const safe = lowestSafePrice({ cost, targetMargin: st.targetMargin, deposit, count, yearlyRate: st.yearlyRate, every });
         const m = pc.stats["Margin (%)"], target = st.targetMargin * 100;
         out.innerHTML = `<div class="check ${pc.answer < 0 ? "" : m < target ? "thin" : "good"}"><b>${pc.answer < 0 ? "You'd lose " + ghs(-pc.answer) : "You'd make " + ghs(pc.answer) + " (" + m.toFixed(0) + "%)"}</b>
           ${m < target ? `To make your ${target.toFixed(0)}%, sell for <u>${ghs(safe.answer)}</u>.` : `That clears your ${target.toFixed(0)}% target.`}</div>`;
@@ -445,7 +447,7 @@ async function newSale(params) {
   const data = await load(), s = data.settings;
   if (!draft || params.get("fresh") !== null || params.get("c") || params.get("name")) {
     const pre = data.customers.find((c) => c.id === params.get("c"));
-    draft = { customerId: pre?.id || "", customerName: pre?.name || params.get("name") || "", item: "", cost: "", price: "", how: "plan", deposit: "", count: s.defaultCount || 4, laterDue: addDays(data.today, s.laterDays || 14), firstDue: addDays(data.today, s.firstDueDays || 30) };
+    draft = { customerId: pre?.id || "", customerName: pre?.name || params.get("name") || "", item: "", cost: "", price: "", how: "plan", deposit: "", count: s.defaultCount || 4, every: s.planEvery || "month", laterDue: addDays(data.today, s.laterDays || 14), firstDue: addDays(data.today, (s.planEvery === "week" ? 7 : s.firstDueDays) || 30) };
   }
   const opts = data.customers.slice().sort((a, b) => a.name.localeCompare(b.name)).map((c) => `<option value="${esc(c.name)}"></option>`).join("");
   // layout A: three short steps. 1 who and what, 2 the price (with the price check), 3 how they pay
@@ -480,11 +482,20 @@ const num = (v) => { const n = parseFloat(String(v ?? "").replace(/,/g, "")); re
 function mountNewSale(settings) {
   const form = $("#sf");
   const howBox = () => {
-    $("#howBox").innerHTML = draft.how === "plan" ? `<div class="two"><label class="field"><span>Deposit</span><input name="deposit" inputmode="decimal" value="${esc(draft.deposit)}" placeholder="0"></label>
-      <label class="field"><span>Monthly payments</span><select name="count">${[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => `<option ${n == draft.count ? "selected" : ""}>${n}</option>`).join("")}</select></label></div>
+    const counts = draft.every === "week" ? [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 26] : [1, 2, 3, 4, 5, 6, 8, 10, 12];
+    $("#howBox").innerHTML = draft.how === "plan" ? `<div class="seg sm" role="group" aria-label="How often" style="margin-bottom:9px">${[["week", "Weekly"], ["month", "Monthly"]].map(([k, v]) => `<button type="button" data-every="${k}" aria-pressed="${draft.every === k}">${v}</button>`).join("")}</div>
+      <div class="two"><label class="field"><span>Deposit</span><input name="deposit" inputmode="decimal" value="${esc(draft.deposit)}" placeholder="0"></label>
+      <label class="field"><span>${draft.every === "week" ? "Weekly" : "Monthly"} payments</span><select name="count">${counts.map((n) => `<option ${n == draft.count ? "selected" : ""}>${n}</option>`).join("")}</select></label></div>
       <label class="field" style="margin-top:9px"><span>First payment due</span><input name="firstDue" type="date" value="${esc(draft.firstDue)}"></label>`
       : draft.how === "later" ? `<div class="two"><label class="field"><span>Paid now</span><input name="deposit" inputmode="decimal" value="${esc(draft.deposit)}" placeholder="0"></label>
       <label class="field"><span>Rest due on</span><input name="laterDue" type="date" value="${esc(draft.laterDue)}"></label></div>` : "";
+    $("#howBox").querySelectorAll("[data-every]").forEach((b) => b.addEventListener("click", () => {
+      sync(); const was = draft.every; draft.every = b.dataset.every; if (was === draft.every) return;
+      // move the first due date with the choice, unless it was changed by hand
+      const def = (e) => addDays(todayISO(), e === "week" ? 7 : settings.firstDueDays || 30);
+      if (!draft.firstDue || draft.firstDue === def(was)) draft.firstDue = def(draft.every);
+      howBox(); update();
+    }));
   };
   const sync = () => { const f = new FormData(form); for (const [k, v] of f) draft[k] = v; draft.count = Number(draft.count) || 4; };
   const update = () => {
@@ -495,12 +506,13 @@ function mountNewSale(settings) {
     let html = "", hook = null;
     if (cost > 0 && price > 0 && deposit >= 0) {
       try {
-        const pc = profitCheck({ cost, price, deposit: Math.min(deposit, price), count, yearlyRate: settings.yearlyRate });
-        const safe = lowestSafePrice({ cost, targetMargin: settings.targetMargin, deposit: Math.min(deposit, price), count, yearlyRate: settings.yearlyRate });
+        const every = draft.how === "plan" ? draft.every : "month";
+        const pc = profitCheck({ cost, price, deposit: Math.min(deposit, price), count, yearlyRate: settings.yearlyRate, every });
+        const safe = lowestSafePrice({ cost, targetMargin: settings.targetMargin, deposit: Math.min(deposit, price), count, yearlyRate: settings.yearlyRate, every });
         const m = pc.stats["Margin (%)"], target = settings.targetMargin * 100;
         const cls = pc.answer < 0 ? "" : m < target ? "thin" : "good";
         html = `<div class="check ${cls}"><b>${pc.answer < 0 ? "You'd lose " + ghs(-pc.answer) : "You'd make " + ghs(pc.answer) + " (" + m.toFixed(0) + "%)"}</b>
-          ${m < target ? `Below your ${target.toFixed(0)}% target${count ? " once the wait is counted" : ""}. Try <u>${ghs(safe.answer)}</u> to stay safe.` : `That clears your ${target.toFixed(0)}% target${count ? ", even after waiting " + count + " month" + (count > 1 ? "s" : "") : ""}.`}
+          ${m < target ? `Below your ${target.toFixed(0)}% target${count ? " once the wait is counted" : ""}. Try <u>${ghs(safe.answer)}</u> to stay safe.` : `That clears your ${target.toFixed(0)}% target${count ? ", even after waiting " + count + " " + every + (count > 1 ? "s" : "") : ""}.`}
           <div><button type="button" id="why">Why?</button>${m < target ? ` <button type="button" id="useSafe">Use ${ghs(safe.answer)}</button>` : ""}</div></div>`;
         hook = () => { $("#why").onclick = () => whySheet(pc, safe); $("#useSafe") && ($("#useSafe").onclick = () => { form.price.value = safe.answer; update(); }); };
       } catch { /* incomplete numbers: no check yet */ }
@@ -511,8 +523,8 @@ function mountNewSale(settings) {
     const pb = $("#plan"); let ph = "";
     if (draft.how === "plan" && price > 0) {
       try {
-        const p = instalmentPlan({ price, deposit: Math.min(num(draft.deposit) || 0, price), count: draft.count, firstDue: draft.firstDue || addDays(todayISO(), 30) });
-        ph = `<div class="plan"><b>${ghs(p.answer)} a month${p.stats["Last payment"] !== p.answer ? " (last " + ghs(p.stats["Last payment"]) + ")" : ""}</b>${nice(p.table[0].due)} to ${nice(p.table.at(-1).due)} · ${ghs(p.stats["Left to pay"])} on credit</div>`;
+        const p = instalmentPlan({ price, deposit: Math.min(num(draft.deposit) || 0, price), count: draft.count, firstDue: draft.firstDue || addDays(todayISO(), 30), every: draft.every });
+        ph = `<div class="plan"><b>${ghs(p.answer)} a ${draft.every}${p.stats["Last payment"] !== p.answer ? " (last " + ghs(p.stats["Last payment"]) + ")" : ""}</b>${nice(p.table[0].due)} to ${nice(p.table.at(-1).due)} · ${ghs(p.stats["Left to pay"])} on credit</div>`;
       } catch (e) { ph = `<p class="err">${esc(e.message)}</p>`; }
     }
     if (pb.dataset.html !== ph) { pb.innerHTML = ph; pb.dataset.html = ph; }
@@ -575,11 +587,11 @@ function mountNewSale(settings) {
     if (!cust) { cust = { id: db.uid(), name, phone: "", area: "", createdAt: Date.now() }; await db.put("customers", cust); }
     const today = todayISO();
     let plan = [];
-    if (draft.how === "plan") plan = instalmentPlan({ price, deposit, count: draft.count, firstDue: draft.firstDue || addDays(today, 30) }).table;
+    if (draft.how === "plan") plan = instalmentPlan({ price, deposit, count: draft.count, firstDue: draft.firstDue || addDays(today, 30), every: draft.every }).table;
     if (draft.how === "later") plan = [{ n: 1, due: draft.laterDue || addDays(today, 14), amount: roundMoney(price - deposit) }];
     const stocked = findItem(await db.all("items"), item);
     if (stocked) { await db.put("items", { ...stocked, qty: Math.max(0, stocked.qty - 1) }); if (stocked.qty - 1 <= (stocked.reorderAt ?? 0)) setTimeout(() => toast(`${stocked.name}: ${Math.max(0, stocked.qty - 1)} left, time to reorder`), 2700); }
-    const sale = { id: db.uid(), customerId: cust.id, itemId: stocked?.id || null, item, cost: cost > 0 ? cost : null, price, deposit: draft.how === "full" ? 0 : deposit, soldOn: today, how: draft.how, plan, createdAt: Date.now() };
+    const sale = { id: db.uid(), customerId: cust.id, itemId: stocked?.id || null, item, cost: cost > 0 ? cost : null, price, deposit: draft.how === "full" ? 0 : deposit, soldOn: today, how: draft.how, every: draft.how === "plan" ? draft.every : null, plan, createdAt: Date.now() };
     if (draft.how === "full") sale.plan = [];
     await db.put("sales", sale);
     const paidNow = draft.how === "full" ? price : deposit;
@@ -1011,7 +1023,7 @@ async function itemSheet(it) {
 }
 
 // ---------- settings: grouped, and every change saves itself ----------
-const SET_NUM = { targetMargin: [0, 500, 100], yearlyRate: [0, 200, 100], creditLimit: [1, 1e9, 1], lateDays: [1, 365, 1], defaultCount: [1, 24, 1], firstDueDays: [1, 365, 1],
+const SET_NUM = { targetMargin: [0, 500, 100], yearlyRate: [0, 200, 100], creditLimit: [1, 1e9, 1], lateDays: [1, 365, 1], defaultCount: [1, 52, 1], firstDueDays: [1, 365, 1],
   laterDays: [1, 365, 1], payByDays: [1, 60, 1], reorderAtDefault: [0, 1e6, 1], tripCost: [0, 1e6, 1], leadDays: [0, 365, 1] }; // [min, max, divide by]
 // Settings works like a phone's: a short list of groups, and each opens its own page
 const SET_GROUPS = [["shop", "home", "Your shop"], ["prices", "tag", "Prices and profit"], ["sales", "plus", "New sales"], ["credit", "wa", "Credit and reminders"],
@@ -1030,8 +1042,9 @@ async function settingsView(open) {
       ${group("prices", "Every price check uses these. Changing them doesn't change prices you've already set.",
         `<div class="two">${f("targetMargin", "Profit target (%)", pc("targetMargin"))}${f("yearlyRate", "Value of money (% a year)", pc("yearlyRate"))}</div><div id="setLive" aria-live="polite"></div>`)}
       ${group("sales", "What a new sale starts with. You can still change it on each sale.",
-        `<label class="field"><span>Usual number of monthly payments</span><select name="defaultCount">${[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => `<option ${n === s.defaultCount ? "selected" : ""}>${n}</option>`).join("")}</select></label>
-         <div class="two">${f("firstDueDays", "First payment after (days)", s.firstDueDays, "30", "numeric")}${f("laterDays", "“Pay later” due after (days)", s.laterDays, "14", "numeric")}</div>`)}
+        `<p class="hint" style="margin:0 0 6px">Instalments are usually</p>${seg("planEvery", [["week", "Weekly"], ["month", "Monthly"]], s.planEvery === "week" ? "week" : "month")}
+         <label class="field" style="margin-top:9px"><span>Usual number of payments</span><select name="defaultCount">${[1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 26].map((n) => `<option ${n === s.defaultCount ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+         <div class="two">${f("firstDueDays", "First monthly payment after (days)", s.firstDueDays, "30", "numeric")}${f("laterDays", "“Pay later” due after (days)", s.laterDays, "14", "numeric")}</div>`)}
       ${group("credit", `A customer is “Stop” when they owe more than the limit <b>and</b> are that many days late, or have paid late 3 times.`,
         `<div class="two">${f("creditLimit", "Credit limit (GH₵)", s.creditLimit)}${f("lateDays", "Stop credit when late (days)", s.lateDays, "14", "numeric")}</div>
          ${f("payByDays", "Reminders ask to pay within (days)", s.payByDays, "3", "numeric")}
@@ -1046,7 +1059,7 @@ async function settingsView(open) {
     ${group("data", `${keep ? "Saved on this phone." : "This browser can't save data here, so nothing will be kept after you close it."} Akonta never sends your records anywhere.`,
       `<button class="btn ghost" type="button" id="sample2">Load a sample shop</button><button class="btn ghost danger" type="button" id="wipe">Delete everything</button>`)}`;
   const summary = { shop: s.shopName || s.ownerName || "Name, MoMo number", prices: `${pc("targetMargin")}% profit target · money worth ${pc("yearlyRate")}% a year`,
-    sales: `${s.defaultCount} monthly payments · first after ${s.firstDueDays} days`, credit: `Limit ${ghs(s.creditLimit)} · ${s.lateDays} days late · ${LANGS.find((l) => l[0] === s.reminderLang)?.[1] || "English"}`,
+    sales: `${s.defaultCount} ${s.planEvery === "week" ? "weekly" : "monthly"} payments${s.planEvery === "week" ? " · first after 7 days" : ` · first after ${s.firstDueDays} days`}`, credit: `Limit ${ghs(s.creditLimit)} · ${s.lateDays} days late · ${LANGS.find((l) => l[0] === s.reminderLang)?.[1] || "English"}`,
     stock: `Warn at ${s.reorderAtDefault} left · trip ${ghs(s.tripCost)}`, look: s.theme === "light" ? "Light mode" : "Dark mode", backup: lb, data: "Sample shop, delete everything" };
   const g = SET_GROUPS.find((x) => x[0] === open);
   if (!g) return `<header class="lt"><div><small class="eyebrow">Your shop</small><h1>Settings</h1></div></header>
