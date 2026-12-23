@@ -39,4 +39,9 @@ Every test says in a comment where its hand answer came from.
 
 - **Bad input:** negative amounts, zero years and blanks raise a clear `ValueError`, never a crash.
 - **Steps:** every `Result` has at least one working step.
-- **Edge cases:** the last repayment row ends at a balance of exactly 0.00.
+- **Edge cases:** the last repayment row ends at a balance of exactly 0.00; weekly plans land exactly 7 days apart, across the new year too.
+- **Phone copies:** the JavaScript versions of the maths give the same answers, figures and steps as the Python (`test_parity.py`, `test_engines_parity.py`).
+- **Ledger:** balances, lateness, home figures and money recovered on a hand-worked shop (`tests/js/ledger.test.mjs`).
+- **Screens:** every screen is opened on a phone and a laptop size and checked for page errors before each release.
+
+50 tests pass as of 23 December 2026.

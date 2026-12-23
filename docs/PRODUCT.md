@@ -19,26 +19,27 @@ Still unknown, and being found out in [customer interviews](#how-we-learn): who 
 
 The one job version 1 must do so well that owners open it every week: **know who owes what, and when.**
 
-| # | Screen | Must do |
+| # | Screen | What it does |
 | --- | --- | --- |
-| 1 | Home | Total owed, late now, due this week, and a "chase today" list sorted by urgency |
-| 2 | Customer | Balance, progress, the full payment timeline, and "remind" and "record payment" buttons |
-| 3 | New sale | Customer, item, cost and price, how they'll pay; a live price check; the instalment plan |
-| 4 | Price check | Lowest safe price, each step of the working, past margins on similar items |
-| 5 | Reminder | Friendly, firm, final or Twi tone; opens WhatsApp with the message ready |
+| 1 | Home | Total owed, late now, due this week, "Chase first", money recovered by reminders, and a backup reminder |
+| 2 | Customers | Each customer's balance, payment timeline, details (phone, area, note, reminder language) and checks; edit or delete any sale or payment, with undo |
+| 3 | New sale | Customer, item (from stock), cost and price, full, weekly, monthly or later; a live price check; the plan |
+| 4 | Stock | Every item with photo, cost, price and count; low-stock and below-target warnings; when to reorder |
+| 5 | Reminders | Today's list, one tap each; messages in English, Twi, Ga, Ewe or Hausa; voice notes |
+| 6 | Insights | Forecast, payer groups, bought together, collection route, eight calculators, and the shop health report |
+| 7 | Settings | A list of groups like a phone's: shop, prices, new sales, credit, stock, appearance, PIN lock, backup, data, plus the tour, change history, privacy and "Report a problem" |
 
-Version 1 has no accounts, no payments and no server.
+Version 1 has no accounts, takes no payments and has no server. Records stay on the phone. A new shop attendant gets a one-minute tour the first time the app opens.
+
+The Ga, Ewe and Hausa reminder wordings (and the Twi one) must be checked by a native speaker before real shops use them.
 
 ## Later features
 
-| Feature | Engine | When |
+| Feature | Needs | When |
 | --- | --- | --- |
-| Likely sales next month | `forecast`: least squares | Break, days 8 to 9 |
-| Reliable, slow and risky payer groups | `forecast`: Markov chain | Break, day 9 |
-| Collection route | `routes`: shortest paths, nearest-neighbour tour | Break, day 10 |
-| Reorder alerts | `stock`: EOQ and reorder point | Break, day 11 |
+| Customer accounts and each shop's own page: customers browse the stock, ask to buy on credit, the owner approves | A database, customer sign-in, Data Protection Commission registration | After the owner's app is finished and tested with shops |
+| Accounts, cloud sync across phones, staff access, active-shops dashboard | A database plan Robert approves, then registration | After the beta |
 | MoMo number check digits | `routes`: number theory | After launch |
-| Paid extras: backup across phones, staff access, reports | Needs a server and Data Protection Commission registration | When there are regular weekly users |
 
 ## How we learn
 

@@ -1,6 +1,6 @@
 # Design system
 
-> Status: **Apple Music-inspired look, chosen 22 December 2026** (Robert's brief: Apple Music as the only visual reference, dark foundation, controlled purple). It replaces the earlier cream "Midnight + Gold hour" look. Tokens live at the top of `app/app.css`.
+> Status: **ledger and cloth, in Ghana gold**, chosen by Robert on 22 December 2026: no purple, no gradients, no glows. It grew out of the Apple Music-inspired layout. Tokens live at the top of `app/app.css`; the "Ledger and cloth" section below is the current rule set.
 
 ## Direction
 

@@ -4,6 +4,22 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Added (23 Dec)
+- Maths features: forecast, payer groups, bought together, collection route, credit rule, will a debt be paid off, weekly plan, credit cost, supplier discount, best price, break-even, budget split, reorder and giving change.
+- Stock: every item with photo, cost, price and count. Sales take one off, low stock and prices below the profit target are flagged.
+- Weekly or monthly instalments in New sale and the price check, with a default in Settings.
+- Reminders: today's list, one tap each, in English, Twi, Ga, Ewe or Hausa; a reminder language for each customer; voice notes; money recovered after reminders.
+- Edit a customer's details; edit or delete any sale or payment, with undo; a change history.
+- Backup reminder on Home, sharing the backup file, a restore that shows what's in the file first, with undo.
+- PIN lock, privacy page, "Report a problem", shop health report as a PDF, and a guided tour for new shop attendants.
+- Settings as a list of groups, each with its own page; Appearance as a dark mode switch.
+
+### Changed (23 Dec)
+- Answers show the result and its key figures, without the step-by-step working.
+- The app no longer links back to the website; the logo goes to the app's Home.
+- The website's 3D drops the profit landscape, so phones scroll smoothly. All glows removed.
+- Deletes and WhatsApp work inside embedded previews too.
+
 ### Changed (22 Dec, Apple Music-inspired look)
 - New dark look led by artwork: every customer has generated album-style artwork; the customer page is an album page with payments as tracks; Customers is an artwork grid; Insights uses editorial tiles.
 - "Up next" mini bar with the most urgent customer and one-tap Remind or Pay.

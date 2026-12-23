@@ -4,7 +4,7 @@
 
 *Akonta* comes from the Twi *akontaabu*, counting.
 
-> Status: first working version. Once GitHub Pages is on, the website is at `https://ragyamfi004.github.io/Akonta/` and the app at `https://ragyamfi004.github.io/Akonta/app/`. See the [roadmap](docs/ROADMAP.md).
+> Status: beta, 23 December 2026. The website is at <https://ragyamfi004.github.io/Akonta/> and the app at <https://ragyamfi004.github.io/Akonta/app/>. See the [roadmap](docs/ROADMAP.md).
 
 ## Who it's for
 
@@ -14,18 +14,21 @@ Phone sellers, provisions shops, market traders, susu groups and campus business
 
 | Feature | What the owner sees | Maths engine |
 | --- | --- | --- |
-| Debt book | Who owes what, who is late, what's due this week | `finance` (MATH 363) |
-| Instalment plans | Deposit, payments and dates, made in seconds | `finance` (MATH 363) |
-| Price check | "You'd make 9%. Try GH₵1,700 to stay safe", with the working | `stock` (MATH 355), `solvers` (MATH 353) |
-| Reminders | A ready WhatsApp message in a friendly, firm or final tone | `routes` rules (MATH 359) |
-| Forecast | Likely sales next month; reliable, slow and risky payers | `forecast` (MATH 351) |
-| Collection route | The shortest loop to visit everyone who owes | `routes` graphs (MATH 359) |
-| Reorder | When and how much stock to buy | `stock` (MATH 355) |
+| Debt book | Who owes what, who is late, what's due this week, who to chase first | `finance` (MATH 363) |
+| Instalment plans | Weekly or monthly, with deposit, payments and dates, made in seconds | `finance` (MATH 363) |
+| Price check | "You'd make 9%. Try GH₵1,700 to stay safe", counting the wait for weekly or monthly payments | `stock` (MATH 355), `solvers` (MATH 353) |
+| Credit tools | Weekly plan for a debt, true cost of credit, supplier discount, credit rule (OK, Careful, Stop), will a debt be paid off | `finance`, `routes` logic, `solvers` |
+| Reminders | Today's list, one tap each, in English, Twi, Ga, Ewe or Hausa; voice notes; money recovered after reminders | `routes` rules (MATH 359) |
+| Stock | Every item with its photo, cost, price and count; sales take one off; prices below the profit target flagged | `stock` (MATH 355) |
+| Insights | Likely sales next week, steady, slow and risky payers, items bought together, collection route | `forecast` (MATH 351), `routes` (MATH 359) |
+| Shop tools | Best price, break-even, restock budget split, when to reorder, giving change | `stock`, `solvers`, `routes` |
+| Shop health report | One page for the month, saved as a PDF | all |
+| Safety | Backup reminders and restore with undo, PIN lock, edit or delete with undo, change history | |
 
 ## Why it's different
 
 - **Works with no data.** Everything runs on the phone, and records stay there.
-- **Numbers you can check.** Every answer has a "Why?" that shows the working, step by step.
+- **Numbers you can trust.** Every formula is tested against answers worked out by hand, and the phone's copy is checked against the Python on every push.
 - **Built for Ghana.** Cedis, MoMo, local terms, and reminders that sound like a person, not a bank.
 - **Free.** No sign-up and no payment. Paid extras come later, once people rely on it.
 
@@ -53,7 +56,8 @@ akonta/
 ├── website/src/            the 3D scene's source (three.js); `npm run build` makes assets/site/hero.js
 ├── app/                    the Akonta app (offline web app)
 │   ├── index.html  app.css  sw.js  manifest.webmanifest
-│   └── js/                 main (screens), ledger, db (storage), maths and rules (phone copies of the Python)
+│   └── js/                 main (screens), ledger, db (storage), insights (records to engine inputs),
+│                           maths, rules and engines (phone copies of the Python)
 ├── assets/site/hero.js     the built 3D bundle the front page loads
 ├── assets/js/
 │   ├── engine.js           loads Pyodide once and calls the Python maths
@@ -76,7 +80,7 @@ akonta/
 | --- | --- |
 | [Product](docs/PRODUCT.md) | Who it's for, the problem, every feature and how we'll know it works |
 | [System design](docs/ARCHITECTURE.md) | How the app, the offline storage and the maths engines fit together |
-| [Design system](docs/DESIGN_SYSTEM.md) | The look (in approval) |
+| [Design system](docs/DESIGN_SYSTEM.md) | The look: ledger and cloth, in Ghana gold |
 | [Testing](docs/TESTING.md) | How every answer is checked |
 | [Decisions](docs/decisions/) | Why we chose what we chose |
 | [Roadmap](docs/ROADMAP.md) | What gets built, and when |

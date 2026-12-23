@@ -30,7 +30,8 @@ flowchart TB
 | Styles | `app/app.css` | The look, from the [design system](DESIGN_SYSTEM.md) | Behaviour |
 | Ledger | `app/js/ledger.js` | Balances, lateness, who to chase, home figures, worked out from the records | Screens |
 | Storage | `app/js/db.js` | IndexedDB on the phone; backup file export and import | The maths |
-| Phone maths | `app/js/maths.js`, `app/js/rules.js` | Fast copies of the Python functions the screens need as you type | Screens |
+| Phone maths | `app/js/maths.js`, `app/js/rules.js`, `app/js/engines.js` | Fast copies of the Python functions the screens need | Screens |
+| Insights glue | `app/js/insights.js` | Turns records into engine inputs: weekly sales, payer records, baskets, areas to visit, money recovered | Screens, storage |
 | Maths engines | `py/akonta/**` | The tested source of truth: pure Python functions that return a `Result` | HTML, the browser, storage |
 | Offline | `app/sw.js`, `app/manifest.webmanifest` | Caches the app so it opens with no data; makes it installable | Everything else |
 
@@ -42,28 +43,29 @@ The price check runs on every keystroke, on cheap phones, offline. Waiting for P
 
 - `py/akonta/` is the **source of truth**, tested against hand-worked answers.
 - `app/js/maths.js` and `app/js/rules.js` are line-by-line copies for the phone.
-- `tests/test_parity.py` and `tests/test_routes_reminders.py` run the JavaScript and the Python on the same inputs and fail if any answer, figure or working step differs.
-
-Heavier insight maths (forecasts, routes) can still load the Python through `assets/js/engine.js` when it arrives.
+- `tests/test_parity.py`, `tests/test_engines_parity.py` and `tests/test_routes_reminders.py` run the JavaScript and the Python on the same inputs and fail if any answer, figure or working step differs.
 
 ## The data model (version 1)
 
-All records live on the owner's phone.
+All records live on the owner's phone, in IndexedDB (database `akonta`, version 3).
 
 ```mermaid
 erDiagram
     CUSTOMER ||--o{ SALE : buys
     SALE ||--o{ INSTALMENT : "is paid in"
     SALE ||--o{ PAYMENT : receives
+    SALE ||--o{ REMINDER : "was reminded"
     ITEM ||--o{ SALE : "is sold in"
-    CUSTOMER { string id; string name; string phone; string area; string note }
-    ITEM { string id; string name; number cost; number usual_price }
-    SALE { string id; date sold_on; number price; number cost; number deposit; string plan }
-    INSTALMENT { date due_on; number amount }
-    PAYMENT { date paid_on; number amount; string method }
+    CUSTOMER { string id; string name; string phone; string area; string note; string lang }
+    ITEM { string id; string name; number cost; number price; number qty; number reorderAt; string photo }
+    SALE { string id; date soldOn; number price; number cost; number deposit; string how; string every; string itemId }
+    INSTALMENT { date due; number amount }
+    PAYMENT { date paidOn; number amount; string method; string kind }
+    REMINDER { date on; string key }
+    HISTORY { string at; string action; string what }
 ```
 
-A sale's balance, lateness and status are always **calculated** from its instalments and payments, never stored, so they can't drift out of step.
+Stores: `customers`, `sales` (with their plan and reminders), `payments`, `items`, `settings` and `history`. A sale's balance, lateness and status are always **calculated** from its instalments and payments, never stored, so they can't drift out of step. Every change is added to `history`, which can't be edited and goes into backups. The PIN is kept only as a salted PBKDF2 hash.
 
 ## The Result contract
 
@@ -82,17 +84,18 @@ class Result:
 
 ## Where each engine is used
 
-| Screen moment | Function (planned) | Engine |
+| Screen moment | Function | Engine |
 | --- | --- | --- |
-| New sale: the plan | `instalment_plan(price, deposit, count, every)` | `finance` |
-| New sale: price check | `lowest_safe_price(cost, target_margin, months, rate)` | `stock` with `solvers` |
-| Price check: true rate of a plan | `bisection(f, low, high, tolerance)` | `solvers` |
-| Customer: late interest | `late_interest(amount, days, rate)` | `finance` |
-| Reminder: which tone to suggest | `suggest_tone(days_late, times_paid, times_late)` | `routes` (logic rules) |
-| Insights: next month | `forecast_sales(history)` | `forecast` |
-| Insights: payer groups | `payer_groups(history)` | `forecast` |
-| Insights: visit route | `collection_route(places, distances)` | `routes` |
-| Insights: reorder | `reorder_point(daily_sales, lead_days, order_cost, holding_cost)` | `stock` |
+| New sale: the plan | `instalment_plan(price, deposit, count, first_due, every)` | `finance.plans` |
+| New sale: price check | `lowest_safe_price(...)`, `profit_check(...)`, weekly or monthly wait | `stock.pricing` |
+| Customer: weekly plan, credit cost, supplier discount | `weekly_plan`, `credit_cost`, `supplier_discount` | `finance.credit` |
+| Customer: give more credit? | `credit_rule(owed, days_late, times_late, limit, late_days)` | `routes.logic` |
+| Customer: will it be paid off? | `will_it_clear(balance, payments)` | `solvers.analysis` |
+| Reminder: which tone to suggest | `suggest_tone(...)` | `routes.reminders` |
+| Insights: next week | `sales_forecast(weekly)` | `forecast.patterns` |
+| Insights: payer groups, bought together | `payer_groups(people)`, `bought_together(baskets)` | `forecast.patterns` |
+| Insights: visit route, giving change | `best_route(areas, minutes)`, `give_change(price, paid)` | `routes.logic` |
+| Insights: best price, budget, reorder, break-even | `best_price`, `budget_split`, `reorder_plan`, `break_even_sales` | `stock.optimise`, `solvers.analysis` |
 
 ## Offline and updates
 
@@ -125,7 +128,8 @@ sequenceDiagram
 ## Known risks
 
 - **Pyodide size.** It's a large first download on slow data. If interviews show that's a problem, the debt book runs in plain JavaScript and Pyodide loads only for the heavier insights.
-- **Lost phone.** Records live on one phone. Weekly backup reminders, then paid sync later.
+- **Lost phone.** Records live on one phone. Home asks for a backup every 7 days; sync across phones comes later.
+- **Previews block some phone features.** Inside an embedded preview, pop-ups, print and the browser's confirm box are blocked, so the app uses its own confirm box and shows WhatsApp messages to copy there.
 
 ## Deployment
 
