@@ -909,9 +909,12 @@ function whySheet(pc, safe) {
 
 // ---------- reminder ----------
 const TONES = {
-  friendly: (v) => `Hi ${v.first} 👋 hope you're well. Just a reminder that ${v.amount} for the ${v.item} was due on ${v.due}. ${v.left} is left. ${v.pay}Thank you! – ${v.shop}`,
-  firm: (v) => `Hello ${v.first}, your payment of ${v.amount} for the ${v.item} was due on ${v.due} and is now ${v.days} days late. Please pay by ${v.by}. ${v.pay}Thank you. – ${v.shop}`,
-  final: (v) => `Dear ${v.first}, this is a final reminder: ${v.amount} for the ${v.item} has been overdue since ${v.due}. ${v.left} is still unpaid. Please pay by ${v.by} or call me today. ${v.pay}– ${v.shop}`,
+  // English follows the date: "was due" only once the day has passed, "is due today", or "is due on" a day still to come
+  friendly: (v) => `Hi ${v.first} 👋 hope you're well. Just a reminder that ${v.amount} for the ${v.item} ${v.when}. ${v.left} is left. ${v.pay}Thank you! – ${v.shop}`,
+  firm: (v) => v.late ? `Hello ${v.first}, your payment of ${v.amount} for the ${v.item} was due on ${v.due} and is now ${v.days} day${v.days === 1 ? "" : "s"} late. Please pay by ${v.by}. ${v.pay}Thank you. – ${v.shop}`
+    : `Hello ${v.first}, your payment of ${v.amount} for the ${v.item} ${v.when}. Please make sure it is paid on time. ${v.pay}Thank you. – ${v.shop}`,
+  final: (v) => v.late ? `Dear ${v.first}, this is a final reminder: ${v.amount} for the ${v.item} has been overdue since ${v.due}. ${v.left} is still unpaid. Please pay by ${v.by} or call me today. ${v.pay}– ${v.shop}`
+    : `Dear ${v.first}, your payment of ${v.amount} for the ${v.item} ${v.when}. ${v.left} is still unpaid. Please pay on time or call me today. ${v.pay}– ${v.shop}`,
   twi: (v) => `${v.first}, maakye 👋 Mepa wo kyɛw, ɛyɛ nkaebɔ: ${v.amount} a ɛfa ${v.item} no ho no, ɛsɛ sɛ wotua no ${v.due}. ${v.left} na aka. ${v.pay}Medaase! – ${v.shop}`,
   // Ga, Ewe and Hausa are drafts: the app asks the owner to check them with a speaker before sending
   ga: (v) => `${v.first}, ojekoo 👋 Ofainɛ, ekaimɔ ni: ${v.amount} ni okɛ he ${v.item} lɛ, esa akɛ owo lɛ ${v.due}. ${v.left} eshwɛ. ${v.pay}Oyiwaladonn! – ${v.shop}`,
@@ -925,6 +928,8 @@ function reminderText(c, sale, st, s, today, key) {
   const row = st.rows.find((r) => r.paid < r.amount - 0.004) || st.rows.at(-1);
   const v = { first: c.name.split(" ")[0], item: sale.item, amount: ghs(st.lateAmount || (row ? row.amount - row.paid : st.balance)), due: row ? nice(row.due) : "", left: ghs(st.balance), days: st.daysLate,
     by: nice(addDays(today, s.payByDays || 3)), shop: s.shopName || s.ownerName || "your shop", pay: s.momo ? `You can pay by MoMo to ${s.momo}. ` : "" };
+  v.late = !!row && row.due < today;
+  v.when = !row ? "is due" : v.late ? `was due on ${v.due}` : row.due === today ? "is due today" : `is due on ${v.due}`;
   return TONES[key](v);
 }
 // which tone or language to start with: the customer's language if it isn't English, else the suggested tone
