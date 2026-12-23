@@ -172,6 +172,7 @@ function customerSheet(existing, after) {
       <label class="field"><span>Name</span><input name="name" required value="${esc(c.name)}" autocomplete="off"></label>
       <label class="field"><span>Phone (for WhatsApp)</span><input name="phone" inputmode="tel" value="${esc(c.phone)}" placeholder="024 123 4567"></label>
       <label class="field"><span>Area (optional)</span><input name="area" value="${esc(c.area)}" placeholder="Madina"></label>
+      <label class="field"><span>Note (optional)</span><input name="note" value="${esc(c.note)}" placeholder="Works at the market, pays on Fridays"></label>
       <p class="err" id="cerr"></p>
       <button class="btn pri" type="submit">Save</button>
     </form>`, (el) => {
@@ -179,7 +180,7 @@ function customerSheet(existing, after) {
       e.preventDefault();
       const f = new FormData(e.target), name = f.get("name").trim();
       if (!name) { $("#cerr", el).textContent = "Add the customer's name."; return; }
-      const rec = { ...c, id: c.id || db.uid(), name, phone: f.get("phone").trim(), area: f.get("area").trim(), createdAt: c.createdAt || Date.now() };
+      const rec = { ...c, id: c.id || db.uid(), name, phone: f.get("phone").trim(), area: f.get("area").trim(), note: f.get("note").trim(), createdAt: c.createdAt || Date.now() };
       await db.put("customers", rec); sheet.close(); toast("Saved"); after ? after(rec) : render();
     });
   });
@@ -202,7 +203,10 @@ async function customer(id) {
   const rule = E.creditRule({ owed: cs.balance, daysLate: cs.daysLate, timesLate: cs.states.reduce((t, x) => t + x.timesLate, 0), limit: data.settings.creditLimit, lateDays: data.settings.lateDays });
   let clear = null;
   if (w) { try { clear = E.willItClear({ balance: w.balance, payments: planPayments(w.sale, data.payments) }); } catch (e) { clear = e; } }
-  const checks = `<div class="h"><h2>Checks</h2></div><div class="list">
+  const checks = `<div class="h"><h2>Details</h2></div><div class="list">
+      <button class="li" id="editRow"><span class="av" style="background:var(--s3)">${ico("edit")}</span><span class="t"><b>${c.phone ? esc(c.phone) : "No phone number yet"}</b><small>${esc([c.area, c.note].filter(Boolean).join(" · ") || "Add an area or a note")}</small></span><span class="a">Edit</span></button>
+    </div>
+    <div class="h"><h2>Checks</h2></div><div class="list">
       <button class="li" id="ruleBtn"><span class="av" style="background:var(--s3)">${ico("users")}</span><span class="t"><b>${esc(rule.label)}</b><small>Your credit rule: over ${ghs(data.settings.creditLimit)} and ${data.settings.lateDays}+ days late</small></span><span class="a ${["okC", "dueC", "late"][rule.answer]}">${["OK", "Careful", "Stop"][rule.answer]}</span></button>
       ${w ? `<button class="li" id="clearBtn"><span class="av" style="background:var(--s3)">${ico("trend")}</span><span class="t"><b>Will ${esc(w.sale.item)} be paid off?</b><small class="${clear instanceof Error ? "" : clear.answer ? "" : "late"}">${clear instanceof Error ? "Not enough payments yet to tell" : clear.answer ? `At this rate, ${clear.answer} more payment${clear.answer > 1 ? "s" : ""}` : "Not at this rate: payments are shrinking"}</small></span></button>
       <button class="li" id="weeklyBtn"><span class="av" style="background:var(--s3)">${ico("cash")}</span><span class="t"><b>Spread ${ghs(cs.balance)} over weeks</b><small>See a weekly plan to agree with ${esc(c.name.split(" ")[0])}</small></span></button>` : ""}
@@ -231,6 +235,7 @@ async function customer(id) {
 }
 function mountCustomer(id) {
   $("#editC")?.addEventListener("click", async () => customerSheet(await db.get("customers", id)));
+  $("#editRow")?.addEventListener("click", async () => customerSheet(await db.get("customers", id)));
   const again = async () => {
     const data = await load(), c = data.customers.find((x) => x.id === id), cs = customerState(c, data.sales, data.payments, data.today);
     return { data, c, cs, rule: E.creditRule({ owed: cs.balance, daysLate: cs.daysLate, timesLate: cs.states.reduce((t, x) => t + x.timesLate, 0), limit: data.settings.creditLimit, lateDays: data.settings.lateDays }) };
@@ -820,7 +825,7 @@ async function loadSample() {
   const blender = { id: db.uid(), customerId: ids[4], item: "Blender", cost: 430, price: 600, deposit: 100, soldOn: soldA, how: "plan", plan: planA, createdAt: Date.now(), sample: true };
   await db.put("sales", blender);
   await db.put("payments", { id: db.uid(), saleId: blender.id, customerId: ids[4], amount: 100, paidOn: soldA, method: "At sale", kind: "deposit-at-sale", createdAt: Date.now() });
-  for (const [k, amt, late] of [[0, 125, 12], [1, 90, 20], [2, 60, 25]]) await db.put("payments", { id: db.uid(), saleId: blender.id, customerId: ids[4], amount: amt, paidOn: addDays(planA[k].due, late), method: "MoMo", createdAt: Date.now() + k });
+  for (const [k, amt, late] of [[0, 125, 12], [1, 90, 20], [2, 60, 8]]) await db.put("payments", { id: db.uid(), saleId: blender.id, customerId: ids[4], amount: amt, paidOn: addDays(planA[k].due, late), method: "MoMo", createdAt: Date.now() + k });
   await mk(5, "Speaker", 260, 340, 40, -75, 3, 2, 0);
   for (const [name, cost, price, qty, reorderAt] of [["Tecno Spark 20", 1300, 1500, 2, 1], ["Samsung A15", 1450, 1700, 3, 1], ["Fridge", 2100, 2500, 1, 0], ["Earbuds", 180, 240, 6, 2],
     ["Phone case", 15, 35, 25, 8], ["Charger", 45, 70, 4, 5], ["Blender", 430, 600, 2, 1], ["Speaker", 260, 340, 1, 1]])
