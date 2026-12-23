@@ -1552,5 +1552,10 @@ addEventListener("keydown", (e) => { if (e.key === "/" && !/INPUT|TEXTAREA|SELEC
   await render();
   if ((await db.all("customers")).length || (await db.all("items")).length) protectStorage();
   if (!(await db.settings()).toured && !/[?&]notour/.test(location.search) && (location.hash === "" || location.hash === "#/")) startTour();
-  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+    // when a new version takes over, reload once so the phone shows it now, not on the next visit
+    const hadOne = !!navigator.serviceWorker.controller; let reloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadOne && !reloaded && !sheet.open && !document.querySelector(".pinpad")) { reloaded = true; location.reload(); } });
+    navigator.serviceWorker.register("sw.js").then((r) => r.update()).catch(() => {});
+  }
 })();
