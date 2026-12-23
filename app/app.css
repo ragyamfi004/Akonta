@@ -414,3 +414,26 @@ h1,h2,.lt h1{font-family:Geist,Inter,system-ui,sans-serif;letter-spacing:-.04em}
 .tourbtns span{display:flex;gap:8px}
 @media (min-width:900px){.tourcard.above,.tourcard.below{left:260px;transform:none}}
 .seg.sm{grid-template-columns:1fr 1fr}
+/* tappable sale rows, change history */
+.track.tap{cursor:pointer}.track.tap:hover{background:var(--s1)}
+.track.tap:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.li.hist{align-items:flex-start;cursor:default}
+.li.hist .when{font-size:12.5px;color:var(--mut);width:44px;flex:none;padding-top:2px}
+.li.hist small{white-space:normal}
+.li.hist b.warn{color:var(--red)}
+/* PIN pad */
+.pinpad{position:fixed;inset:0;z-index:95;background:var(--bg);display:grid;place-items:center;padding:20px}
+.pinin{width:min(320px,100%);text-align:center}
+.pinin h2{margin:12px 0 4px;font-size:22px}
+.pinsub{color:var(--ink2);font-size:14px;min-height:20px}
+.pinpad .dots{display:flex;gap:16px;justify-content:center;margin:22px 0 8px}
+.pinpad .dots i{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--ink2)}
+.pinpad .dots i.on{background:var(--gold);box-shadow:none}
+.pinpad .dots.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.pinerr{color:var(--red);font-size:13.5px;min-height:20px;margin-bottom:10px}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.keys button{height:62px;border-radius:50%;border:0;background:var(--s2);color:var(--ink);font:500 24px "Geist Mono",Inter,monospace;cursor:pointer;justify-self:center;width:62px}
+.keys button:active{background:var(--s4)}
+.keys .ghostk{background:none;font:600 14px Inter;color:var(--ink2)}
+@media (prefers-reduced-motion:reduce){.pinpad .dots.shake{animation:none}}

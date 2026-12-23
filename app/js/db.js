@@ -1,7 +1,7 @@
 // Storage on the owner's phone (IndexedDB). Nothing leaves the device.
 // If IndexedDB isn't available (some previews and private modes), it falls back to memory
 // and the app shows a banner saying nothing will be kept.
-const NAME = "akonta", VERSION = 2, STORES = ["customers", "sales", "payments", "settings", "items"];
+const NAME = "akonta", VERSION = 3, STORES = ["customers", "sales", "payments", "settings", "items", "history"];
 let dbp = null, memory = null;
 
 function open() {
@@ -60,6 +60,7 @@ export async function exportAll() {
 export function checkBackup(data) {
   if (!data || data.app !== "akonta") throw new Error("That file isn't an Akonta backup.");
   if (!Array.isArray(data.items)) data.items = []; // backups from before stock was added
+  if (!Array.isArray(data.history)) data.history = []; // backups from before the change history
   for (const s of STORES) {
     if (!Array.isArray(data[s])) throw new Error("That backup file is incomplete.");
     if (data[s].some((v) => !v || typeof v !== "object" || v.id == null)) throw new Error("That backup file is damaged.");
@@ -69,4 +70,9 @@ export function checkBackup(data) {
 export async function importAll(data) {
   checkBackup(data);
   for (const s of STORES) { await clear(s); for (const v of data[s]) await put(s, v); }
+}
+
+// Change history: a plain list of what was changed and when, kept on this phone and in backups
+export async function logChange(action, what, extra = {}) {
+  try { await put("history", { id: uid(), at: new Date().toISOString(), action, what, ...extra }); } catch {}
 }
