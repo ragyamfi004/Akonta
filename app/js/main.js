@@ -267,7 +267,7 @@ async function home() {
   const data = await load(), s = data.settings, o = overview(data, data.today);
   const name = s.ownerName ? ", " + esc(s.ownerName) : "";
   const dateLine = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
-  const head = `<a class="tosite" href="../" aria-label="Back to the Akonta website">${ico("back")}Website</a><header class="lt"><div><small class="eyebrow">${dateLine}</small><h1>Today</h1></div><a class="me" href="#/settings" aria-label="Settings" style="background:${grad(s.ownerName || "A")}">${esc(initials(s.ownerName || s.shopName || "A"))}</a></header>`;
+  const head = `<header class="lt"><div><small class="eyebrow">${dateLine}</small><h1>Today</h1></div><a class="me" href="#/settings" aria-label="Settings" style="background:${grad(s.ownerName || "A")}">${esc(initials(s.ownerName || s.shopName || "A"))}</a></header>`;
   if (!data.customers.length) {
     return `${head}
       <section class="feature empty-feature"><small class="eyebrow">Akwaaba${name}</small><h2>Your debt book is empty</h2><p>Record a sale on credit and Akonta keeps every payment, tells you who to chase, and checks your price.</p>
@@ -450,6 +450,39 @@ function mountCustomer(id) {
   }));
 }
 
+
+// ---------- asking before a big step, and opening WhatsApp ----------
+// The app's own "Are you sure?" box: the browser's confirm() is silently blocked in some places (such as previews)
+function ask(title, body = "", ok = "Delete", danger = true) {
+  return new Promise((resolve) => {
+    const d = document.createElement("dialog"); d.className = "askbox"; d.setAttribute("aria-labelledby", "askT");
+    d.innerHTML = `<h2 id="askT">${esc(title)}</h2>${body ? `<p>${esc(body)}</p>` : ""}<div class="two"><button type="button" class="btn" data-a="0">Cancel</button><button type="button" class="btn ${danger ? "dangerfill" : "pri"}" data-a="1">${esc(ok)}</button></div>`;
+    document.body.append(d); d.showModal();
+    const end = (v) => { d.close(); d.remove(); resolve(v); };
+    d.querySelectorAll("[data-a]").forEach((b) => b.addEventListener("click", () => end(b.dataset.a === "1")));
+    d.addEventListener("cancel", (e) => { e.preventDefault(); end(false); });
+    d.querySelector('[data-a="0"]').focus();
+  });
+}
+// Open a WhatsApp link. Where pop-ups are blocked (a preview), show the message so it can be copied instead.
+function openOut(url, text = "") {
+  let w = null;
+  try { w = window.open(url, "_blank"); if (w) w.opener = null; } catch {}
+  if (w) return true;
+  const d = document.createElement("dialog"); d.className = "askbox";
+  d.innerHTML = `<h2>WhatsApp couldn't open here</h2><p>This preview blocks other apps. On your phone, the button opens WhatsApp with the message ready. Here is the message:</p>
+    ${text ? `<textarea readonly rows="6">${esc(text)}</textarea>` : ""}<div class="two"><button type="button" class="btn" data-a="close">Close</button><button type="button" class="btn pri" data-a="copy">Copy message</button></div>`;
+  document.body.append(d); d.showModal();
+  d.querySelector('[data-a="close"]').onclick = () => { d.close(); d.remove(); };
+  d.querySelector('[data-a="copy"]').onclick = async () => {
+    const ta = d.querySelector("textarea");
+    try { await navigator.clipboard.writeText(text); } catch { ta?.select(); document.execCommand?.("copy"); }
+    d.querySelector('[data-a="copy"]').textContent = "Copied";
+  };
+  return false;
+}
+const inPreview = (() => { try { return window.top !== window.self; } catch { return true; } })();
+
 // ---------- fixing mistakes: edit or delete a sale or a payment, with Undo ----------
 async function saleSheet(saleId) {
   const data = await load(), sale = data.sales.find((x) => x.id === saleId);
@@ -481,7 +514,7 @@ async function saleSheet(saleId) {
       toast("Sale saved", "Undo", async () => { await db.put("sales", sale); db.logChange("Undone", `Editing ${sale.item}`); render(); });
     });
     $("#delSale", el).addEventListener("click", async () => {
-      if (!confirm(`Delete the ${sale.item} sale to ${c?.name} and its ${st.payments.length} payment${st.payments.length === 1 ? "" : "s"}?`)) return;
+      if (!(await ask(`Delete the ${sale.item} sale?`, `This removes the sale to ${c?.name} and its ${st.payments.length} payment${st.payments.length === 1 ? "" : "s"}. You can undo it straight after.`, "Delete sale"))) return;
       const item = sale.itemId ? await db.get("items", sale.itemId) : null;
       await db.del("sales", sale.id);
       for (const p of st.payments) await db.del("payments", p.id);
@@ -523,7 +556,7 @@ async function paymentSheet(payId) {
       toast("Payment saved", "Undo", async () => { await db.put("payments", p); db.logChange("Undone", `Editing a ${ghs(p.amount)} payment`); render(); });
     });
     $("#delPay", el).addEventListener("click", async () => {
-      if (!confirm(`Delete the ${ghs(p.amount)} payment from ${c?.name}?`)) return;
+      if (!(await ask(`Delete this ${ghs(p.amount)} payment?`, `From ${c?.name} for ${sale.item}. You can undo it straight after.`, "Delete payment"))) return;
       await db.del("payments", p.id);
       db.logChange("Payment deleted", `${ghs(p.amount)} from ${c?.name} for ${sale.item}, paid ${nice(p.paidOn)}`);
       sheet.close(); render();
@@ -560,7 +593,7 @@ async function reportView() {
   const verdict = pctLate >= 40 ? ["red", "Too much of what you're owed is late. Chase the list below before giving more credit."] : pctLate >= 20 ? ["gold", "Some debts are slipping. Send reminders this week."] : ["green", "Healthy. Most of what you're owed is on time."];
   const row = (k, v) => `<tr><td>${k}</td><td class="num">${v}</td></tr>`;
   return `<div class="noprint top"><a class="iconbtn" href="#/insights" aria-label="Back">${ico("back")}</a><h1>Shop health report</h1></div>
-    <div class="noprint" style="margin:6px 0 14px"><button class="btn pri" type="button" id="printBtn">Save as PDF</button><p class="hint">On the next screen, choose “Save as PDF”, then share it to WhatsApp or keep it.</p></div>
+    <div class="noprint" style="margin:6px 0 14px"><button class="btn pri" type="button" id="printBtn">Save as PDF</button><p class="hint">${inPreview ? "Printing is blocked inside this preview. In the app on your phone, this opens the print screen, where you choose “Save as PDF”." : "On the next screen, choose “Save as PDF”, then share it to WhatsApp or keep it."}</p></div>
     <article class="report">
       <header><div><small>Shop health report</small><h1>${esc(s.shopName || "Your shop")}</h1><p>${esc(monthName)} · made ${nice(today)}</p></div><img src="coin.svg" alt="" width="44" height="44"></header>
       <p class="verdict ${verdict[0]}"><b>${pctLate}% of what you're owed is late.</b> ${verdict[1]}</p>
@@ -613,8 +646,7 @@ function reportProblemSheet() {
       const f = e.target, what = f.what.value.trim();
       if (!what) { $("#rperr", el).textContent = "Tell us what went wrong."; return; }
       const info = `Akonta problem report\n\nWhat went wrong: ${what}\nDoing: ${f.doing.value.trim() || "-"}\n\nScreen: ${lastRoute || "#/"}\nPhone: ${navigator.userAgent}\nDate: ${new Date().toISOString()}`;
-      window.open(`https://wa.me/${SUPPORT_WA}?text=${encodeURIComponent(info)}`, "_blank", "noopener");
-      sheet.close(); toast("Thank you. WhatsApp is opening.");
+      sheet.close(); if (openOut(`https://wa.me/${SUPPORT_WA}?text=${encodeURIComponent(info)}`, info)) toast("Thank you. WhatsApp is opening.");
     });
   });
 }
@@ -927,7 +959,7 @@ function mountRemind(saleId) {
   $("#send")?.addEventListener("click", async () => {
     const sale = await db.get("sales", saleId), c = await db.get("customers", sale.customerId);
     const text = $("#msg").innerText.trim(), n = waNumber(c.phone);
-    window.open(`https://wa.me/${n}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+    openOut(`https://wa.me/${n}?text=${encodeURIComponent(text)}`, text);
     logReminder(saleId, tone);
   });
   // voice note: record with the phone's microphone, then share the file to WhatsApp
@@ -982,7 +1014,7 @@ function mountReminders() {
   view.querySelectorAll("[data-send]").forEach((b) => b.addEventListener("click", async () => {
     const data = await load(), sale = data.sales.find((x) => x.id === b.dataset.send), c = data.customers.find((x) => x.id === sale.customerId);
     const st = saleState(sale, data.payments, data.today), text = reminderText(c, sale, st, data.settings, data.today, b.dataset.key);
-    window.open(`https://wa.me/${waNumber(c.phone)}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+    openOut(`https://wa.me/${waNumber(c.phone)}?text=${encodeURIComponent(text)}`, text);
     await logReminder(sale.id, b.dataset.key); render();
   }));
 }
@@ -1281,7 +1313,7 @@ async function itemSheet(it) {
         fields: [[["weekly", "Sold a week", per || 1], ["cost", "Cost of one (GH₵)", it.cost]], [["trip", "One restock trip (GH₵)", s.tripCost], ["lead", "Days for stock to arrive", s.leadDays]]],
         run: (v) => E.reorderPlan({ weeklyUnits: v.weekly, unitCost: v.cost, tripCost: v.trip, yearlyRate: s.yearlyRate, leadDays: v.lead }) });
     });
-    $("#itDel", el)?.addEventListener("click", async () => { if (!confirm(`Remove ${it.name} from your stock? Past sales stay.`)) return; await db.del("items", it.id); db.logChange("Stock item removed", it.name); sheet.close(); toast("Item removed", "Undo", async () => { await db.put("items", it); db.logChange("Undone", `Removing ${it.name}`); render(); }); render(); });
+    $("#itDel", el)?.addEventListener("click", async () => { if (!(await ask(`Remove ${it.name} from your stock?`, "Past sales stay. You can undo it straight after.", "Remove"))) return; await db.del("items", it.id); db.logChange("Stock item removed", it.name); sheet.close(); toast("Item removed", "Undo", async () => { await db.put("items", it); db.logChange("Undone", `Removing ${it.name}`); render(); }); render(); });
   });
 }
 
@@ -1393,7 +1425,7 @@ function mountSettings() {
   });
   $("#sample2")?.addEventListener("click", async () => { await loadSample(); toast("Sample shop loaded"); location.hash = "#/"; });
   $("#wipe")?.addEventListener("click", async () => {
-    if (!confirm("Delete every customer, sale, payment and stock item on this phone? This can't be undone.")) return;
+    if (!(await ask("Delete everything?", "Every customer, sale, payment and stock item on this phone will go. This can't be undone, so save a backup first.", "Delete everything"))) return;
     for (const st of ["customers", "sales", "payments", "items", "history"]) await db.clear(st);
     await db.logChange("Everything deleted", "All customers, sales, payments and stock on this phone");
     toast("Everything deleted"); location.hash = "#/";
@@ -1498,7 +1530,12 @@ async function render() {
   const changed = hash !== lastRoute; lastRoute = hash;
   const swap = () => { view.innerHTML = `<div class="${changed ? "view" : ""}">${html}</div>`; view.dataset.screen = hash.startsWith("#/customer/") ? "album" : route[1]; };
   // smooth page change where the browser supports it (cheap: the browser does the animation)
-  if (changed && document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) await document.startViewTransition(swap).updateCallbackDone; else swap();
+  if (changed && document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    // a quick second tap skips the first animation; that's fine, so don't let it surface as an error
+    const vt = document.startViewTransition(swap);
+    vt.ready.catch(() => {}); vt.finished.catch(() => {});
+    await vt.updateCallbackDone.catch(() => {});
+  } else swap();
   upNext(hash);
   tilt();
   document.querySelectorAll(".tabbar a").forEach((a) => (a.dataset.tab === route[1] ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));

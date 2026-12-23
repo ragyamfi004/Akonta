@@ -1,5 +1,5 @@
 // Akonta hero: one 3D world that the camera moves through as you scroll.
-// Beat 0: the glass cedi.  Beat 1: phone + customer cards + cedi + landscape, balanced.  Beat 2: the profit landscape and its best price.
+// Beat 0: the glass cedi.  Beat 1: phone + customer cards + cedi, balanced. (The profit landscape was taken out: it made phones lag.)
 // Each object has one pose per beat; scroll progress blends between them. Renders only while the hero is on screen.
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -7,23 +7,18 @@ import { roundedRect, drawScreen, coinTexture } from "./scene.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const smooth = (t) => t * t * (3 - 2 * t);
-// scroll progress 0..1 -> position between beats 0..2, holding still for a while on each beat
+// scroll progress 0..1 -> position between beats 0..1, holding still for a while on each beat
 export function beatPos(p) {
-  const hold = 0.16, seg = (1 - 3 * hold) / 2;
+  const hold = 0.25;
   if (p < hold) return 0;
-  if (p < hold + seg) return smooth((p - hold) / seg);
-  if (p < 2 * hold + seg) return 1;
-  if (p < 2 * hold + 2 * seg) return 1 + smooth((p - 2 * hold - seg) / seg);
-  return 2;
+  if (p < 1 - hold) return smooth((p - hold) / (1 - 2 * hold));
+  return 1;
 }
 // pick the two keyframes around beat position b (one keyframe per beat) and how far between them we are
 const pick = (b, k) => { const i = Math.max(0, Math.min(k.length - 2, Math.floor(b))); return [k[i], k[i + 1], Math.max(0, Math.min(1, b - i))]; };
 const num = (b, k) => { const [x, y, t] = pick(b, k); return x + (y - x) * t; };
 const vec = (b, k, out) => { const [x, y, t] = pick(b, k); return out.copy(x).lerp(y, t); };
 
-// the profit landscape: a hill whose top is the best price
-const hill = (x, z) => 2.0 * Math.exp(-(x * x / 6 + (z + 1) ** 2 / 4)) + 0.6 * Math.exp(-((x + 4) ** 2 + (z - 2) ** 2) / 3) + 0.08 * Math.sin(x * 1.7) * Math.cos(z * 1.3);
-const FLOOR = -3.4;
 
 // name, amount, status, status colour, woven cover (base, band, thread) as in the app
 const PEOPLE = [["Kwame M.", "GH₵600", "9 days late", "#e8604a", ["#1f8a5b", "#f2c14e", "#0b0906"]], ["Efua A.", "GH₵250", "Pays tomorrow", "#f2c14e", ["#c43d28", "#f2c14e", "#0b0906"]], ["Yaw B.", "GH₵120", "Due Friday", "#d8cfbf", ["#5a2a14", "#f2c14e", "#1f8a5b"]], ["Abena O.", "GH₵1,300", "On track", "#47c08a", ["#e3a92b", "#0e4d36", "#c43d28"]]];
@@ -74,26 +69,6 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", be
     const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 16), m); bar.position.set(x, 2, -9); bar.rotation.z = 0.35; world.add(bar);
   }
 
-  // landscape: coloured surface + faint wire grid on top
-  const segX = small || lowEnd ? 70 : 110, segZ = Math.round(segX * 0.66);
-  const geo = new THREE.PlaneGeometry(22, 14, segX, segZ); geo.rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position, cols = [], lo = new THREE.Color(0x0d0a05), mid = new THREE.Color(0x10241a), hi = new THREE.Color(0x2e2616);
-  for (let i = 0; i < pos.count; i++) {
-    const y = hill(pos.getX(i), pos.getZ(i)); pos.setY(i, y + FLOOR);
-    const t = Math.max(0, Math.min(1, y / 2.1));
-    cols.push(...(t < 0.5 ? lo.clone().lerp(mid, t * 2) : mid.clone().lerp(hi, (t - 0.5) * 2)).toArray());
-  }
-  geo.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
-  world.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05, envMapIntensity: 0.3 })));
-  const wg = new THREE.PlaneGeometry(22, 14, 66, 42); wg.rotateX(-Math.PI / 2);
-  const wp = wg.attributes.position; for (let i = 0; i < wp.count; i++) wp.setY(i, hill(wp.getX(i), wp.getZ(i)) + FLOOR + 0.02);
-  const wire = new THREE.LineSegments(new THREE.WireframeGeometry(wg), new THREE.LineBasicMaterial({ color: 0xc9a24a, transparent: true, opacity: 0.12 }));
-  world.add(wire); wg.dispose();
-  // the best-price light on the peak
-  const peak = V(0, hill(0, -1) + FLOOR + 0.2, -1);
-  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), new THREE.MeshStandardMaterial({ color: 0xe3a92b, metalness: 0.6, roughness: 0.35 })); orb.position.copy(peak); world.add(orb);
-  const peakLight = new THREE.PointLight(0xffe08a, 1.2, 8); peakLight.position.copy(peak).add(V(0, 0.6, 0)); world.add(peakLight);
-
   // glass cedi
   // glass look without "transmission", which re-draws the whole scene a second time every frame
   const glass = new THREE.MeshStandardMaterial({ color: 0xf7d68a, roughness: 0.08, metalness: 0.35, transparent: true, opacity: 0.3, envMapIntensity: 2.4, depthWrite: false });
@@ -131,19 +106,19 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", be
   const coinGroup = new THREE.Group(); world.add(coinGroup);
   const coins = coinSpots.map(([x, y, z], i) => { const m = new THREE.Mesh(coinGeo, [edge, face, face]); m.userData = { x, y, z, ph: i * 1.3 }; coinGroup.add(m); return m; });
 
-  // poses per beat. Hero: 0 glass cedi, 1 all together, 2 landscape.
-  // Then down the page: 3 "Why" (phone alone), 4 features (phone + cards), 5 the maths (low orbit over the landscape), 6 the last call (the cedi again).
+  // poses per beat. Hero: 0 glass cedi, 1 all together.
+  // Then down the page: 2 "Why" (phone alone), 3 features (phone + cards), 4 the maths (the cedi and coins), 5 the last call (the cedi again).
   const P = {
-    cam: [V(0.4, 0.8, 5.2), V(0.3, 1.6, 13.5), V(0, 4.2, 9.5), V(-1, 2.5, 12), V(0.3, 1.2, 12.5), V(7, 0.6, 7.5), V(0, 0.6, 7.5)],
-    look: [V(0.6, 0.6, -2.6), V(0.3, -0.2, -1), V(0, -2.4, -1), V(1.5, -0.5, -1), V(0.5, 0, -1), V(0, -2.6, -1), V(0, 0.6, -2.6)],
-    cedi: [V(0.6, 0.6, -2.6), V(3.0, 0.9, -1.6), V(3.4, 7.5, -2.6), V(3.4, 7.5, -2.6), V(3.6, 1.6, -4), V(-1.5, 2.4, -6), V(0.4, 0.6, -2.6)],
-    cediS: [0.86, 0.62, 0.5, 0.5, 0.5, 0.6, 0.8], cediRy: [-0.45, -0.6, -0.9, -0.9, -0.6, 0.4, -0.3],
-    phone: [V(-2.3, -7.5, 0.6), V(-2.3, 0.35, 0.6), V(-3.2, 7.5, 0.2), V(3.0, 0.1, 0.3), V(0.9, 0.6, 0.4), V(-3.2, 8, 0.2), V(-3.5, -8, 0.2)],
-    phoneRy: [0.9, 0.28, 0.1, -0.45, 0.2, 0.1, 0.1],
-    cards: [V(-1.3, -6, 0.2), V(-1.3, 0.25, 0.2), V(-1.3, 7, -0.5), V(-1.3, 7, -0.5), V(1.6, 0.45, 0.0), V(-1.3, 8, -0.5), V(-1.3, -8, -0.5)],
-    cardsS: [0.3, 0.78, 0.6, 0.6, 0.62, 0.6, 0.6], cardsOn: [0, 1, 0, 0, 1, 0, 0],
-    coins: [V(0, -9, 0), V(0, 0, 0), V(0, 0, 0), V(0, 0, 0), V(0, 0, 0), V(0, 0, 0), V(0, 0, 0)],
-    bars: [1, 0.35, 0.3, 0.3, 0.35, 0.2, 1], fogNear: [14, 14, 30, 20, 14, 30, 14],
+    cam: [V(0.4, 0.8, 5.2), V(0.3, 1.6, 13.5), V(-1, 2.5, 12), V(0.3, 1.2, 12.5), V(0.4, 0.8, 9), V(0, 0.6, 7.5)],
+    look: [V(0.6, 0.6, -2.6), V(0.3, -0.2, -1), V(1.5, -0.5, -1), V(0.5, 0, -1), V(1.6, 0.6, -2.6), V(0, 0.6, -2.6)],
+    cedi: [V(0.6, 0.6, -2.6), V(3.0, 0.9, -1.6), V(3.4, 7.5, -2.6), V(3.6, 1.6, -4), V(2.4, 0.6, -2.6), V(0.4, 0.6, -2.6)],
+    cediS: [0.86, 0.62, 0.5, 0.5, 0.7, 0.8], cediRy: [-0.45, -0.6, -0.9, -0.6, -0.2, -0.3],
+    phone: [V(-2.3, -7.5, 0.6), V(-2.3, 0.35, 0.6), V(3.0, 0.1, 0.3), V(0.9, 0.6, 0.4), V(-3.2, 8, 0.2), V(-3.5, -8, 0.2)],
+    phoneRy: [0.9, 0.28, -0.45, 0.2, 0.1, 0.1],
+    cards: [V(-1.3, -6, 0.2), V(-1.3, 0.25, 0.2), V(-1.3, 7, -0.5), V(1.6, 0.45, 0.0), V(-1.3, 8, -0.5), V(-1.3, -8, -0.5)],
+    cardsS: [0.3, 0.78, 0.6, 0.62, 0.6, 0.6], cardsOn: [0, 1, 0, 1, 0, 0],
+    coins: [V(0, -9, 0), V(0, 0, 0), V(0, 0, 0), V(0, 0, 0), V(0, 0, 0), V(0, 0, 0)],
+    bars: [1, 0.35, 0.3, 0.35, 0.5, 1], fogNear: [14, 14, 20, 14, 14, 14],
   };
   const tmp = V(0, 0, 0), look = V(0, 0, 0);
 
@@ -192,7 +167,6 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", be
 
     const barO = num(b, P.bars); barMats.forEach((m) => (m.opacity = barO * 0.6));
     scene.fog.near = num(b, P.fogNear);
-    peakLight.intensity = 0.6 + 0.8 * Math.max(0, 1 - Math.abs(b - 2));
 
     vec(b, P.coins, coinGroup.position);
     for (const c of coins) {
@@ -202,11 +176,7 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", be
     }
     renderer.render(scene, camera);
 
-    // where the best-price label should sit on screen
-    if (onFrame) {
-      const v = peak.clone().add(V(0, 0.6, 0)).applyMatrix4(world.matrixWorld).project(camera);
-      onFrame({ beat: b, label: { x: (v.x + 1) / 2, y: (1 - v.y) / 2 } });
-    }
+    if (onFrame) onFrame({ beat: b });
   }
   // When nobody scrolls or moves the mouse for 1.5 s, only the gentle drift is left, so draw every other frame.
   // If frames still come slowly, lower the pixel budget one step (at most twice).
@@ -242,7 +212,7 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", be
     const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach((x) => { for (const k of ["map", "emissiveMap"]) if (x[k]) renderer.initTexture(x[k]); });
   });
   renderer.compile(scene, camera);
-  for (let i = 0; i <= 6; i += 0.5) { forceBeat = i; frame(0); }
+  for (let i = 0; i <= 5; i += 0.5) { forceBeat = i; frame(0); }
   forceBeat = null; culled.forEach((o) => (o.frustumCulled = true));
   frame(0); setRunning(true);
   return { render: () => frame(0), dispose() {

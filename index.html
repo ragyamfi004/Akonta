@@ -47,8 +47,8 @@ a{color:inherit}
 .btn svg{width:16px;height:16px;transition:transform var(--fast) var(--ease)}
 .btn:hover svg{transform:translateX(3px)}
 
-/* hero: a tall block; the 3D stays pinned while you scroll through three beats */
-.hero{position:relative;height:330svh;isolation:isolate}
+/* hero: a tall block; the 3D stays pinned while you scroll through two beats */
+.hero{position:relative;height:230svh;isolation:isolate}
 .pin{position:sticky;top:0;height:100svh;overflow:clip}
 .pin::before{content:"";position:absolute;inset:0;z-index:-1;background:none}
 /* the 3D lives behind the whole page; --dim darkens it under the sections so the words stay readable */
@@ -57,7 +57,7 @@ a{color:inherit}
 main,footer{position:relative;z-index:1}
 #hero3d{position:absolute;inset:0;width:100%;height:100%;display:block}
 .pin::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(11,9,6,.82) 0%,rgba(11,9,6,.55) 30%,transparent 52%)}
-.copywrap{z-index:1}.pricetag,.scrollhint{z-index:1}
+.copywrap{z-index:1}.scrollhint{z-index:1}
 .copywrap{position:relative;height:100%;pointer-events:none}
 .beat-copy{position:absolute;left:24px;top:50%;margin-top:-190px;max-width:540px;will-change:opacity,transform}
 .beat-copy:not(:first-child){margin-top:-110px;opacity:0}
@@ -72,7 +72,6 @@ h1{font-size:clamp(38px,4.6vw,64px);line-height:1.02;letter-spacing:-.045em;marg
 .facts{display:flex;gap:22px;margin-top:34px;color:var(--mut);font-size:14px;flex-wrap:wrap}
 .facts span{display:flex;align-items:center;gap:8px}
 .facts i{width:6px;height:6px;border-radius:50%;background:var(--lav)}
-.pricetag{position:absolute;left:0;top:0;opacity:0;transform:translate(-50%,-100%);font-size:14px;font-weight:600;background:rgba(29,25,18,.85);border:1px solid rgba(247,214,138,.4);color:#fff0c8;padding:7px 14px;border-radius:999px;backdrop-filter:blur(8px);white-space:nowrap}
 .scrollhint{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;font:500 11px var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--mut)}
 .scrollhint i{width:1px;height:34px;background:linear-gradient(var(--lav),transparent);animation:hint 2s var(--ease) infinite}
 @keyframes hint{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
@@ -226,20 +225,14 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;
           <a class="btn p" href="#start">Try the free beta <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
           <a class="btn" href="#features">See what it does</a>
         </div>
-        <div class="facts"><span><i></i>Records stay on your phone</span><span><i></i>No sign-up</span><span><i></i>Every number shows its working</span></div>
+        <div class="facts"><span><i></i>Records stay on your phone</span><span><i></i>No sign-up</span><span><i></i>Checks your price before you sell</span></div>
       </div>
       <div class="beat-copy">
         <span class="kick">02 · Who owes you</span>
         <h2>Every customer.<br><span class="grad">Every cedi.</span></h2>
         <p class="lead">See who is late, who pays tomorrow, and send a polite WhatsApp reminder in one tap.</p>
       </div>
-      <div class="beat-copy">
-        <span class="kick">03 · Price it right</span>
-        <h2>Find the price<br><span class="grad">that still pays.</span></h2>
-        <p class="lead">Selling on credit means waiting for your money. Akonta counts that cost and shows the lowest safe price.</p>
-      </div>
     </div>
-    <div id="pricetag" class="pricetag num" aria-hidden="true">Best price · GH₵1,700</div>
     <div class="scrollhint" aria-hidden="true"><i></i>Scroll</div>
   </div>
 </header>
