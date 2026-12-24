@@ -791,6 +791,39 @@ async function priceCheckSheet() {
 let draft = null;
 try { draft = JSON.parse(sessionStorage.getItem("akonta-draft")); } catch {}
 const keepDraft = () => { try { draft ? sessionStorage.setItem("akonta-draft", JSON.stringify(draft)) : sessionStorage.removeItem("akonta-draft"); } catch {} };
+let saleSuggest = {};
+// a suggestion list under a text field: covers, names and a detail line, keyboard and touch friendly
+function suggest(input, list, newLabel) {
+  if (!input || !list.length) return;
+  const box = document.createElement("div"); box.className = "sugg"; box.setAttribute("role", "listbox"); box.hidden = true;
+  input.closest(".field").classList.add("hasSugg"); input.closest(".field").append(box);
+  input.setAttribute("role", "combobox"); input.setAttribute("aria-autocomplete", "list"); input.setAttribute("aria-expanded", "false");
+  let shown = [], at = -1;
+  const close = () => { box.hidden = true; input.setAttribute("aria-expanded", "false"); at = -1; };
+  const pick = (v) => { input.value = v; close(); input.dispatchEvent(new Event("input", { bubbles: true })); input.dispatchEvent(new Event("change", { bubbles: true })); };
+  const draw = () => {
+    const q = input.value.trim().toLowerCase();
+    shown = list.filter((o) => !q || o.value.toLowerCase().split(/\s+/).some((w) => w.startsWith(q)) || o.value.toLowerCase().includes(q)).slice(0, 6);
+    const exact = shown.some((o) => o.value.toLowerCase() === q);
+    if (!shown.length) return close(); // nothing matches: a new name, so get out of the way
+    if (exact && shown.length === 1) return close();
+    const mark = (v) => { const i = q ? v.toLowerCase().indexOf(q) : -1; return i < 0 ? esc(v) : `${esc(v.slice(0, i))}<b>${esc(v.slice(i, i + q.length))}</b>${esc(v.slice(i + q.length))}`; };
+    box.innerHTML = shown.map((o, i) => `<button type="button" role="option" class="so${i === at ? " on" : ""}" data-i="${i}">${o.av}<span class="t"><span class="n">${mark(o.value)}</span><small>${esc(o.sub)}</small></span></button>`).join("")
+      + (q && !exact ? `<div class="snew">${ico("plus")}<span>${esc(newLabel)}: <b>${esc(input.value.trim())}</b></span></div>` : "");
+    box.hidden = false; input.setAttribute("aria-expanded", "true");
+  };
+  input.addEventListener("input", () => { at = -1; draw(); });
+  input.addEventListener("focus", draw);
+  input.addEventListener("blur", () => setTimeout(close, 150));
+  input.addEventListener("keydown", (e) => {
+    if (box.hidden || !shown.length) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); at = (at + (e.key === "ArrowDown" ? 1 : shown.length - 1)) % shown.length; draw(); }
+    else if (e.key === "Enter" && at >= 0) { e.preventDefault(); e.stopPropagation(); pick(shown[at].value); }
+    else if (e.key === "Escape") close();
+  });
+  box.addEventListener("pointerdown", (e) => e.preventDefault()); // keep the field focused while choosing
+  box.addEventListener("click", (e) => { const b = e.target.closest(".so"); if (b) pick(shown[+b.dataset.i].value); });
+}
 const typed = () => !!draft && [draft.customerName, draft.item, draft.price, draft.cost].some((v) => String(v || "").trim());
 async function newSale(params) {
   const data = await load(), s = data.settings;
@@ -800,17 +833,19 @@ async function newSale(params) {
     const pre = data.customers.find((c) => c.id === params.get("c"));
     draft = { customerId: pre?.id || "", customerName: pre?.name || params.get("name") || "", item: "", cost: "", price: "", how: "plan", deposit: "", count: s.defaultCount || 4, every: s.planEvery || "month", laterDue: addDays(data.today, s.laterDays || 14), firstDue: addDays(data.today, (s.planEvery === "week" ? 7 : s.firstDueDays) || 30) };
   }
-  const opts = data.customers.slice().sort((a, b) => a.name.localeCompare(b.name)).map((c) => `<option value="${esc(c.name)}"></option>`).join("");
+  // our own suggestion lists (the phone's built-in list looks see-through and plain)
+  saleSuggest = {
+    customerName: data.customers.slice().sort((a, b) => a.name.localeCompare(b.name)).map((c) => ({ value: c.name, av: artTile(c.name, "sm"), sub: [c.area, c.phone].filter(Boolean).join(" · ") || "Customer" })),
+    item: data.items.slice().sort((a, b) => a.name.localeCompare(b.name)).map((it) => ({ value: it.name, av: it.photo ? itemAv(it) : artTile(it.name, "sm"), sub: `${it.qty} in stock · ${ghs(it.price)}` })),
+  };
   // layout A: three short steps. 1 who and what, 2 the price (with the price check), 3 how they pay
   return `<div class="top"><a class="iconbtn" href="#/" aria-label="Close" id="close">${ico("x")}</a><h1>New sale</h1><span class="stepno" id="stepNo">1 / 3</span></div>
     <div class="stepbar" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
     <form id="sf" novalidate>
       <div class="stp" data-step="1">
         <h2 class="ask">Who is buying, and what?</h2>
-        <label class="field"><span>Customer</span><input name="customerName" list="clist" value="${esc(draft.customerName)}" autocomplete="off" required placeholder="Kwame Mensah"></label>
-        <label class="field" style="margin-top:9px"><span>Item</span><input name="item" list="stockList" value="${esc(draft.item)}" placeholder="Samsung A15" required></label>
-        <datalist id="stockList">${data.items.map((it) => `<option value="${esc(it.name)}">${it.qty} in stock · ${ghs(it.price)}</option>`).join("")}</datalist>
-        <datalist id="clist">${opts}</datalist>
+        <label class="field"><span>Customer</span><input name="customerName" value="${esc(draft.customerName)}" autocomplete="off" required placeholder="Kwame Mensah"></label>
+        <label class="field" style="margin-top:9px"><span>Item</span><input name="item" value="${esc(draft.item)}" autocomplete="off" placeholder="Samsung A15" required></label>
       </div>
       <div class="stp" data-step="2" hidden>
         <small class="ctx" id="ctx2"></small><h2 class="ask">Set your price</h2>
@@ -831,6 +866,7 @@ async function newSale(params) {
 }
 function mountNewSale(settings) {
   const form = $("#sf");
+  for (const k of ["customerName", "item"]) suggest(form.querySelector(`input[name="${k}"]`), saleSuggest[k] || [], k === "customerName" ? "New customer" : "New item");
   const howBox = () => {
     const counts = draft.every === "week" ? [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 26] : [1, 2, 3, 4, 5, 6, 8, 10, 12];
     if (!counts.includes(+draft.count)) draft.count = Math.max(...counts.filter((n) => n <= draft.count)); // 26 weeks has no monthly match: use the nearest below
