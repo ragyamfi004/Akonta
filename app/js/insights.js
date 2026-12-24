@@ -53,18 +53,6 @@ export function planPayments(sale, payments) {
     .sort((a, b) => a.paidOn.localeCompare(b.paidOn) || a.createdAt - b.createdAt).map((p) => p.amount);
 }
 
-// Areas worth visiting: customers who are late or due within a week, grouped by area
-export function areasToVisit(states, today) {
-  const soon = addDays(today, 7), areas = {};
-  for (const c of states) {
-    if (!c.open.length || !(c.status === "late" || (c.worst?.next && c.worst.next.due <= soon))) continue;
-    const area = (c.customer.area || "").trim();
-    if (!area) continue;
-    (areas[area] ||= []).push(c);
-  }
-  return areas;
-}
-
 // "Money recovered": payments that came in within RECOVER_DAYS after a reminder for the same sale.
 // Payments taken at the sale itself never count. Only the window [from, to] (ISO dates) is counted.
 export const RECOVER_DAYS = 14;

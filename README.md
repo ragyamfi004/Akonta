@@ -20,8 +20,9 @@ Phone sellers, provisions shops, market traders, susu groups and campus business
 | Credit tools | Weekly plan for a debt, true cost of credit, supplier discount, credit rule (OK, Careful, Stop), will a debt be paid off | `finance`, `routes` logic, `solvers` |
 | Reminders | Today's list, one tap each, in English, Twi, Ga, Ewe or Hausa; voice notes; money recovered after reminders | `routes` rules (MATH 359) |
 | Stock | Every item with its photo, cost, price and count; sales take one off; prices below the profit target flagged | `stock` (MATH 355) |
-| Insights | Likely sales next week, steady, slow and risky payers, items bought together, collection route | `forecast` (MATH 351), `routes` (MATH 359) |
-| Shop tools | Best price, break-even, restock budget split, when to reorder, giving change | `stock`, `solvers`, `routes` |
+| Insights | Likely sales next week, steady, slow and risky payers, items bought together | `forecast` (MATH 351) |
+| Till | Tap items to add them up, then see the change to give in the fewest notes | `routes` (MATH 359) |
+| Shop tools | Best price, break-even, restock budget split, when to reorder | `stock`, `solvers`, `routes` |
 | Shop health report | One page for the month, saved as a PDF | all |
 | Safety | Backup reminders and restore with undo, PIN lock, edit or delete with undo, change history | |
 

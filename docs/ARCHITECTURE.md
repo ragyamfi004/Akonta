@@ -94,7 +94,7 @@ class Result:
 | Reminder: which tone to suggest | `suggest_tone(...)` | `routes.reminders` |
 | Insights: next week | `sales_forecast(weekly)` | `forecast.patterns` |
 | Insights: payer groups, bought together | `payer_groups(people)`, `bought_together(baskets)` | `forecast.patterns` |
-| Insights: visit route, giving change | `best_route(areas, minutes)`, `give_change(price, paid)` | `routes.logic` |
+| Insights: the till's change | `give_change(price, paid)` | `routes.logic` |
 | Insights: best price, budget, reorder, break-even | `best_price`, `budget_split`, `reorder_plan`, `break_even_sales` | `stock.optimise`, `solvers.analysis` |
 
 ## Offline and updates

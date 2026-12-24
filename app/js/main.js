@@ -4,7 +4,7 @@ import { instalmentPlan, lowestSafePrice, profitCheck, roundMoney } from "./math
 import { overview, customerState, saleState, todayISO, addDays, daysBetween, waNumber } from "./ledger.js";
 import { suggestTone } from "./rules.js";
 import * as E from "./engines.js";
-import { weeklySales, payerRecords, baskets, planPayments, areasToVisit, moneyRecovered, RECOVER_DAYS } from "./insights.js";
+import { weeklySales, payerRecords, baskets, planPayments, moneyRecovered, RECOVER_DAYS } from "./insights.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const view = $("#view");
@@ -68,7 +68,7 @@ const TOUR = [
   { sel: "#qaRemind", alt: '.tabbar [data-tab="home"]', t: "Reminders", b: "Remind opens today's list of who is late. Tap Send and WhatsApp opens with the message already written in the customer's language. You can also record a voice note." },
   { sel: '.tabbar [data-tab="customers"]', t: "Customers", b: "Everyone who owes, most urgent first. Open a customer to see every payment, change their phone number under Details, or check whether to give them more credit." },
   { sel: '.tabbar [data-tab="stock"]', t: "Stock", b: "Every item in the shop, with its photo, cost and price. Each sale takes one off. When new goods arrive, open the item and fill in “Just received”." },
-  { sel: '.tabbar [data-tab="insights"]', t: "Insights", b: "Helpers for the owner: likely sales, the best price, when to reorder, the best route to visit customers. You don't need these for daily work." },
+  { sel: '.tabbar [data-tab="insights"]', t: "Insights", b: "Helpers for the owner: likely sales, the best price, when to reorder. You don't need these for daily work." },
   { sel: '.tabbar [data-tab="settings"]', t: "Settings", b: "The owner's prices, credit limit and backups live here. Ask the owner before changing anything in Settings, and never tap “Delete everything”." },
   { t: "Your day with Akonta", list: ["Morning: open Home and send today's reminders.", "All day: record every credit sale and every payment the moment it happens.", "Evening: check “Chase first” matches what really happened.", "When Home asks, save a backup."], b: "You can take this tour again any time from Settings." },
 ];
@@ -1053,8 +1053,6 @@ function mountReminders() {
 // How each engine's table reads as rows: [title, small line, right-hand figure]
 const ROWS = {
   weeklyPlan: (r) => [`Week ${r.n}`, nice(r.due), ghs(r.amount)],
-  bestRoute: (r) => [`${r.from} → ${r.to}`, "", `${r.minutes} min`],
-  giveChange: (r) => [r.piece, "", `× ${r.count}`],
   breakEvenSales: (r) => [`Try ${r.try} sales`, r.enough ? "enough" : "too few", ghs(r.profit)],
   budgetSplit: (r) => [r.name, `${r.units} to buy · ${ghs(r.spend)}`, ghs(r.profit)],
   payerGroups: (r) => [r.name, `${r.on_time}% on time · ${r.days_late} days late on average`, r.group],
@@ -1102,8 +1100,6 @@ function openTool(id, s) {
     supplier: () => calcSheet({ title: "Pay the supplier now or later?", kind: "supplierDiscount", intro: "Your supplier gives a discount for paying early. Is it worth it?",
       fields: [[["price", "Supplier's price (GH₵)", "5000"], ["disc", "Discount (%)", "2"]], [["dd", "Pay within (days) for it", "10"], ["cd", "Or full price within (days)", "30"]], ["rate", "Value of money (% a year)", yr]],
       run: (v) => E.supplierDiscount({ price: v.price, discountRate: pctIn(v.disc), discountDays: v.dd, creditDays: v.cd, yearlyRate: pctIn(v.rate) }) }),
-    change: () => calcSheet({ title: "Change to give", kind: "giveChange", intro: "The fewest notes and coins.",
-      fields: [[["price", "Price (GH₵)", "37.50"], ["paid", "They gave (GH₵)", "100"]]], run: (v) => E.giveChange(v) }),
     breakeven: () => calcSheet({ title: "Break-even finder", kind: "breakEvenSales", intro: "How many sales a month pay for rent, transport, wages and other costs. Found step by step by halving.",
       fields: [["fixed", "Monthly costs (GH₵)", "2000"], [["price", "Usual price (GH₵)", "300"], ["cost", "Usual cost (GH₵)", "240"]], [["share", "Sold on credit (%)", "60"], ["months", "Usual months to pay", "4"]]],
       run: (v) => E.breakEvenSales({ fixedCosts: v.fixed, avgPrice: v.price, avgCost: v.cost, creditShare: pctIn(v.share), avgMonths: Math.round(v.months), yearlyRate: s.yearlyRate }) }),
@@ -1121,31 +1117,96 @@ function openTool(id, s) {
   if (id === "budget") $("#calc").querySelectorAll("[name^=n]").forEach((x) => { x.dataset.text = ""; x.inputMode = "text"; x.dispatchEvent(new Event("input", { bubbles: true })); });
 }
 
-const TOOLS = [["plan", "cash", "Weekly payment plan", "Split a debt into weekly payments"], ["credit", "trend", "True cost of credit", "What waiting for money costs you"],
-  ["supplier", "box", "Supplier: pay now or later?", "Is the early-payment discount worth it?"], ["bestprice", "tag", "Best price", "The price that makes the most profit"],
-  ["breakeven", "trend", "Break-even finder", "Sales a month that cover your costs"], ["budget", "box", "Split a restock budget", "Where each cedi earns the most"],
-  ["reorder", "box", "When to reorder", "How many to order, and when"], ["change", "cash", "Change to give", "Fewest notes and coins"]];
+// The everyday calculators have their own rows; the rest share one row, with chips on top to switch between them
+const TOOLS = [["till", "cash", "Total and change", "Tap what they're buying, then the money they give"],
+  ["plan", "cash", "Weekly payment plan", "Split a debt into weekly payments"], ["reorder", "box", "When to reorder", "How many to order, and when"],
+  ["bestprice", "tag", "Best price", "The price that makes the most profit"], ["breakeven", "trend", "Break-even", "Sales a month that cover your costs"],
+  ["more", "plus", "More calculators", "Restock budget, supplier discount, cost of credit"]];
+const MORE = [["budget", "Split a budget"], ["supplier", "Pay supplier"], ["credit", "Cost of credit"]];
+// A till: tap items from Stock to add them up, type what the customer gives, see the change. It only counts; it doesn't record a sale.
+async function tillSheet() {
+  const items = (await db.all("items")).sort((a, b) => a.name.localeCompare(b.name)), cart = new Map(); // key → { name, price, n, left }
+  let extra = 0;
+  openSheet(`<h2 id="sheetTitle">Total and change</h2>
+    ${items.length > 8 ? `<label class="search">${ico("search")}<span class="sr">Find an item</span><input id="tFind" placeholder="Find an item" autocomplete="off"></label>` : ""}
+    ${items.length ? `<div class="tgrid">${items.map((it) => `<button type="button" class="titem" data-add="${esc(it.id)}" data-name="${esc(it.name.toLowerCase())}">${itemAv(it)}<b>${esc(it.name)}</b><small class="num">${ghs(it.price)}</small><i class="tn" hidden></i></button>`).join("")}</div>`
+      : `<p class="hint" style="margin-top:0">Items you add in Stock show here to tap. For now, type a price below.</p>`}
+    <form class="tother" id="tOther" novalidate><label class="field"><span>Something else</span><input name="what" autocomplete="off" placeholder="Name (optional)"></label>
+      <label class="field"><span>Price (GH₵)</span><input name="price" inputmode="decimal" placeholder="0"></label><button class="pillbtn" type="submit">Add</button></form>
+    <div id="tCart"></div>
+    <div class="ttotal" id="tBar" hidden><span>Total <small id="tCount"></small></span><b class="num" id="tTotal" aria-live="polite"></b></div>
+    <div class="tpay" id="tPay" hidden>
+      <label class="field"><span>They gave (GH₵)</span><input id="tGave" inputmode="decimal" autocomplete="off" placeholder="0"></label>
+      <div class="fam" id="tQuick" role="group" aria-label="They gave"></div>
+      <div id="tOut" aria-live="polite"></div>
+      <button class="btn ghost" type="button" id="tClear">Start again</button>
+    </div>`, (el) => {
+    const gave = $("#tGave", el), total = () => roundMoney([...cart.values()].reduce((t, x) => t + x.price * x.n, 0));
+    const change = () => {
+      const t = total(), paid = num(gave.value), out = $("#tOut", el);
+      if (!(paid > 0)) { out.innerHTML = ""; return; }
+      if (paid < t - 0.004) { out.innerHTML = `<div class="tchange short"><small>Still to pay</small><b class="num">${ghs(roundMoney(t - paid))}</b></div>`; return; }
+      const r = E.giveChange({ price: t, paid });
+      out.innerHTML = r.stats.Change > 0 ? `<div class="tchange"><small>Change to give</small><b class="num">${ghs(r.stats.Change)}</b><p>${r.table.map((x) => `${esc(x.piece)} × ${x.count}`).join(" · ")}</p></div>` : `<div class="tchange"><small>Change to give</small><b>None, exact money</b></div>`;
+    };
+    const draw = () => {
+      const t = total(), n = [...cart.values()].reduce((a, x) => a + x.n, 0);
+      el.querySelectorAll("[data-add]").forEach((b) => { const c = cart.get(b.dataset.add), k = $(".tn", b); k.hidden = !c; k.textContent = c ? c.n : ""; b.classList.toggle("on", !!c); });
+      $("#tCart", el).innerHTML = [...cart].map(([k, x]) => `<div class="tline"><span class="t"><b>${esc(x.name)}</b><small class="${x.n > x.left ? "late" : ""}">${ghs(x.price)} each${x.n > x.left ? ` · only ${x.left} in stock` : ""}</small></span>
+        <button type="button" class="iconbtn" data-less="${esc(k)}" aria-label="One less ${esc(x.name)}">−</button><span class="num tq">${x.n}</span><button type="button" class="iconbtn" data-more="${esc(k)}" aria-label="One more ${esc(x.name)}">+</button><span class="num ta">${ghs(roundMoney(x.price * x.n))}</span></div>`).join("");
+      $("#tPay", el).hidden = $("#tBar", el).hidden = !n;
+      $("#tTotal", el).textContent = ghs(t); $("#tCount", el).textContent = `${n} item${n === 1 ? "" : "s"}`;
+      // the exact money, then the next notes someone is likely to hand over
+      const quick = [t, ...(t > 100 ? [20, 50, 100, 200] : [5, 10, 20, 50, 100, 200]).map((d) => Math.ceil(t / d - 1e-9) * d)].filter((x, i, a) => x > 0 && a.indexOf(x) === i).sort((a, b) => a - b).slice(0, 4);
+      $("#tQuick", el).innerHTML = quick.map((q) => `<button type="button" data-gave="${q}" aria-pressed="${num(gave.value) === q}">${q === t ? "Exact" : ghs(q)}</button>`).join("");
+      change();
+    };
+    const step = (k, by) => { const x = cart.get(k); x.n += by; if (x.n < 1) cart.delete(k); draw(); };
+    el.addEventListener("click", (e) => {
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.add) { const it = items.find((x) => x.id === b.dataset.add); if (!cart.has(it.id)) cart.set(it.id, { name: it.name, price: it.price, n: 0, left: it.qty }); step(it.id, 1); }
+      else if (b.dataset.more) { const k = b.dataset.more; step(k, 1); el.querySelector(`[data-more="${k}"]`)?.focus({ preventScroll: true }); }
+      else if (b.dataset.less) { const k = b.dataset.less; step(k, -1); el.querySelector(`[data-less="${k}"]`)?.focus({ preventScroll: true }); }
+      else if (b.dataset.gave) { gave.value = b.dataset.gave; draw(); }
+      else if (b.id === "tClear") { cart.clear(); gave.value = ""; draw(); el.scrollTo({ top: 0 }); }
+    });
+    gave.addEventListener("input", draw);
+    $("#tOther", el).addEventListener("submit", (e) => {
+      e.preventDefault(); const f = e.target, price = roundMoney(num(f.price.value)), box = f.price.closest(".field");
+      box.classList.toggle("bad", !(price > 0)); if (!(price > 0)) return f.price.focus();
+      const k = "x" + ++extra; cart.set(k, { name: f.what.value.trim() || "Other item", price, n: 0, left: Infinity }); f.reset(); step(k, 1);
+    });
+    $("#tFind", el)?.addEventListener("input", (e) => { const q = e.target.value.trim().toLowerCase(); el.querySelectorAll("[data-add]").forEach((b) => (b.hidden = !b.dataset.name.includes(q))); });
+  });
+}
+function openMore(settings, id = MORE[0][0]) {
+  openTool(id, settings);
+  const chips = document.createElement("div");
+  chips.className = "fam"; chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "More calculators");
+  chips.innerHTML = MORE.map(([k, name]) => `<button type="button" data-k="${k}" aria-pressed="${k === id}">${name}</button>`).join("");
+  $(".grab", sheet).after(chips);
+  chips.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+    if (b.dataset.k === id) return;
+    sheet.close(); openMore(settings, b.dataset.k); $(".fam [aria-pressed=true]", sheet)?.focus();
+  }));
+}
 
 function fromRecords(data) {
-  const cs = data.customers.map((c) => customerState(c, data.sales, data.payments, data.today));
   const tryRun = (f) => { try { return f(); } catch (e) { return e; } };
   return {
     forecast: tryRun(() => E.salesForecast({ weekly: weeklySales(data.sales, data.today) })),
     groups: tryRun(() => E.payerGroups({ people: payerRecords(data.customers, data.sales, data.payments, data.today) })),
     together: tryRun(() => E.boughtTogether({ baskets: baskets(data.customers, data.sales) })),
-    areas: areasToVisit(cs, data.today),
   };
 }
 
 async function insights() {
   const data = await load(), o = overview(data, data.today), R = fromRecords(data);
   const line = (r, ok) => (r instanceof Error ? `<small class="soonC">${esc(r.message)}</small>` : `<small>${ok(r)}</small>`);
-  const nAreas = Object.keys(R.areas).length;
   const cards = [
     ["forecast", "trend", "Sales next week", line(R.forecast, (r) => `About ${ghs(r.answer)}, give or take ${ghs(r.stats["Give or take"])}`)],
     ["groups", "users", "How customers pay", line(R.groups, (r) => `${r.stats.Steady} steady · ${r.stats.Slow} slow · ${r.stats.Risky} risky`)],
     ["together", "tag", "Often bought together", line(R.together, (r) => r.answer ? `${esc(r.table[0].a)} + ${esc(r.table[0].b)}${r.answer > 1 ? ` and ${r.answer - 1} more` : ""}` : "No pairs yet")],
-    ["route", "route", "Collection route", nAreas ? `<small>${nAreas} area${nAreas > 1 ? "s" : ""} with money to collect this week</small>` : `<small class="soonC">Nobody to visit: add an area to customers who owe</small>`],
   ];
   return `<header class="lt"><div><small class="eyebrow">This month</small><h1>Insights</h1></div></header>
     <div class="tiles big">
@@ -1161,47 +1222,16 @@ async function insights() {
 }
 async function mountInsights() {
   const data = await load(), R = fromRecords(data);
-  view.querySelectorAll("[data-tool]").forEach((b) => b.addEventListener("click", () => openTool(b.dataset.tool, data.settings)));
+  view.querySelectorAll("[data-tool]").forEach((b) => b.addEventListener("click", () => b.dataset.tool === "till" ? tillSheet() : b.dataset.tool === "more" ? openMore(data.settings) : openTool(b.dataset.tool, data.settings)));
   const titles = { forecast: ["Sales next week", "salesForecast", "A straight line through your weekly sales, fitted by least squares."],
     groups: ["How customers pay", "payerGroups", "Groups come from each customer's record: the share paid on time and how late, on average."],
     together: ["Often bought together", "boughtTogether", "When someone buys one, offer the other."] };
   view.querySelectorAll("[data-rec]").forEach((b) => b.addEventListener("click", () => {
     const id = b.dataset.rec;
-    if (id === "route") return routeSheet(data, R.areas);
     const r = R[id];
     if (r instanceof Error) return toast(r.message);
     resultSheet(titles[id][0], titles[id][1], r, titles[id][2]);
   }));
-}
-
-// The shortest trip to collect: pick areas, give travel minutes once (they're remembered), see the order
-function routeSheet(data, areas) {
-  const names = Object.keys(areas).sort(), travel = { ...(data.settings.travel || {}) };
-  if (!names.length) return toast("Add an area to customers who owe, and they'll show up here.");
-  openSheet(`<h2 id="sheetTitle">Collection route</h2>
-    <p class="hint" style="margin-top:0">Tick the areas to visit today. Enter travel minutes once; Akonta remembers them.</p>
-    <div class="list" id="rAreas">${names.map((a) => `<label class="li"><input type="checkbox" value="${esc(a)}" checked><span class="t"><b>${esc(a)}</b><small>${areas[a].map((c) => esc(c.customer.name.split(" ")[0]) + " " + ghs(c.balance)).join(" · ")}</small></span></label>`).join("")}</div>
-    <div class="h"><h2>Travel minutes</h2></div><form class="stack" id="rMins" novalidate></form><div id="rOut" aria-live="polite"></div>`, (el) => {
-    const mins = $("#rMins", el), out = $("#rOut", el);
-    const chosen = () => [...el.querySelectorAll("#rAreas input:checked")].map((x) => x.value);
-    const drawMins = () => {
-      const pts = [data.settings.shopPlace || "Shop", ...chosen()], pairs = [];
-      for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) pairs.push(E.pairKey(pts[i], pts[j]));
-      mins.innerHTML = pairs.map((k) => `<label class="field"><span>${esc(k.replace("|", " ↔ "))}</span><input name="${esc(k)}" inputmode="numeric" value="${travel[k] ?? ""}" placeholder="minutes"></label>`).join("");
-      calc();
-    };
-    const calc = () => {
-      [...mins.elements].forEach((x) => { const v = num(x.value); if (v >= 0) travel[x.name] = v; else delete travel[x.name]; });
-      try {
-        const r = E.bestRoute({ areas: chosen(), minutes: travel, start: data.settings.shopPlace || "Shop" });
-        out.innerHTML = `<section class="hero" style="margin-top:14px"><small>${esc(r.label)}</small><div class="big num">${big(r)}</div></section>${details("bestRoute", r)}`;
-      } catch (e) { out.innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
-    };
-    el.querySelectorAll("#rAreas input").forEach((x) => x.addEventListener("change", drawMins));
-    mins.addEventListener("input", calc);
-    mins.addEventListener("change", async () => { const st = await db.settings(); await db.saveSettings({ ...st, travel }); });
-    drawMins();
-  });
 }
 
 // ---------- stock: every item in the shop ----------
@@ -1363,7 +1393,7 @@ async function settingsView(open) {
   void ` // build every group's page once (each group() call stores its HTML in G)
       ${group("shop", "Your name, shop name and MoMo number appear in reminders.",
         `<div class="two">${f("ownerName", "Your name", s.ownerName, "Ama", "text")}${f("shopName", "Shop name", s.shopName, "Ama's Phones", "text")}</div>
-         ${f("momo", "MoMo number (for reminders)", s.momo, "024 123 4567", "tel")}${f("shopPlace", "Where trips start (collection route)", s.shopPlace, "Shop", "text")}`)}
+         ${f("momo", "MoMo number (for reminders)", s.momo, "024 123 4567", "tel")}`)}
       ${group("prices", "Every price check uses these. Changing them doesn't change prices you've already set.",
         `<div class="two">${f("targetMargin", "Profit target (%)", pc("targetMargin"))}${f("yearlyRate", "Value of money (% a year)", pc("yearlyRate"))}</div><div id="setLive" aria-live="polite"></div>`)}
       ${group("sales", "What a new sale starts with. You can still change it on each sale.",
@@ -1441,7 +1471,7 @@ function mountSettings() {
       const [lo, hi, div] = SET_NUM[name], v = num(el.value);
       if (!(v >= lo && v <= hi)) { field?.classList.add("bad"); toast("That number doesn't look right"); return; }
       save(name, div === 100 ? v / 100 : name === "creditLimit" || name === "tripCost" ? v : Math.round(v), labelOf(el));
-    } else save(name, el.value.trim() || (name === "shopPlace" ? "Shop" : ""), labelOf(el));
+    } else save(name, el.value.trim(), labelOf(el));
   });
   form.querySelectorAll("[data-seg] button").forEach((b) => b.addEventListener("click", () => {
     const g = b.closest("[data-seg]"), name = g.dataset.seg;

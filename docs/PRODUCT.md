@@ -26,7 +26,7 @@ The one job version 1 must do so well that owners open it every week: **know who
 | 3 | New sale | Customer, item (from stock), cost and price, full, weekly, monthly or later; a live price check; the plan |
 | 4 | Stock | Every item with photo, cost, price and count; low-stock and below-target warnings; when to reorder |
 | 5 | Reminders | Today's list, one tap each; messages in English, Twi, Ga, Ewe or Hausa; voice notes |
-| 6 | Insights | Forecast, payer groups, bought together, collection route, eight calculators, and the shop health report |
+| 6 | Insights | Forecast, payer groups, bought together, a till that totals items and works out the change, seven calculators (four in front, three under "More calculators"), and the shop health report |
 | 7 | Settings | A list of groups like a phone's: shop, prices, new sales, credit, stock, appearance, PIN lock, backup, data, plus the tour, change history, privacy and "Report a problem" |
 
 Version 1 has no accounts, takes no payments and has no server. Records stay on the phone. A new shop attendant gets a one-minute tour the first time the app opens.
