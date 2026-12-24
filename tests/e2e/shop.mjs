@@ -175,6 +175,11 @@ check("weekly and monthly each remember their own choices", async (page) => {
   await page.click('[data-every="month"]'); await page.selectOption("[name=count]", "5"); await page.click('[data-every="week"]'); eq([await page.inputValue("[name=count]"), await page.inputValue("[name=firstDue]")], ["16", DAY(3)], "weekly");
   await page.click('[data-every="month"]'); eq(await page.inputValue("[name=count]"), "5", "monthly");
 });
+check("a problem report can go on WhatsApp or by email", async (page) => {
+  await page.evaluate(() => { window.open = (u) => { window.__out = u; return {}; }; }); await go(page, "#/settings"); await page.click("#reportBtn"); await page.click('#rpf [value="wa"]'); ok(/Tell us/.test(await page.innerText("#rperr")), "empty report was sent");
+  eq(await page.locator('#rpf [value="email"]').count(), 1, "email button"); await page.fill("#rpf [name=what]", "Balance & total wrong"); await page.click('#rpf [value="wa"]'); await page.waitForTimeout(100);
+  const u = new URL(await page.evaluate(() => window.__out)); eq(u.host, "wa.me", "where it goes"); ok(u.searchParams.get("text").includes("Balance & total wrong"), "message");
+});
 check("Your shop saves everything with one button, and offers it if you leave", async (page) => {
   await go(page, "#/settings/shop"); for (const [k, v] of [["ownerName", "Ama"], ["shopName", "Ama's Phones"], ["momo", "024 000 0000"]]) await page.fill(`[name=${k}]`, v);
   const saved = async () => { const s = (await all(page, "settings"))[0] || {}; return [s.ownerName || "", s.shopName || "", s.momo || ""]; };

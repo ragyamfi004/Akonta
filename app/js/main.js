@@ -177,6 +177,7 @@ async function lockNow() {
   if (locked) return;
   locked = true;
   const s = await db.settings(); if (!s.pin) { locked = false; return; }
+  const boxOpen = sheet.open, place = location.hash;
   await pinPad({ title: s.shopName || "Akonta", sub: "Enter your PIN", cancel: false, check: async (pin) => {
     if (Date.now() < waitUntil) return `Too many tries. Wait ${Math.ceil((waitUntil - Date.now()) / 1000)} seconds.`;
     if (await pinMatches(pin, (await db.settings()).pin)) { fails = 0; return true; }
@@ -184,6 +185,8 @@ async function lockNow() {
     return `Wrong PIN. ${5 - fails} ${5 - fails === 1 ? "try" : "tries"} left before a short wait.`;
   } });
   locked = false;
+  // Back pressed on the lock screen can also close the box behind it: open it again, as it was
+  if (boxOpen && !sheet.open && location.hash === place) sheet.showModal();
 }
 async function setPinFlow() {
   const first = await pinPad({ title: "Choose a 4-digit PIN", sub: "Don't use your birthday or 1234." }); if (!first) return false;
@@ -681,15 +684,16 @@ function privacyView() {
 }
 // Who receives problem reports on WhatsApp (international format, e.g. "233241234567"). Empty: WhatsApp asks which chat.
 const SUPPORT_WA = "";     // the owner's WhatsApp number, country code first with no + (e.g. 233241234567)
-const SUPPORT_EMAIL = "ragyamfi004@gmail.com";  // or a support email address; when set, reports go there
+const SUPPORT_EMAIL = "ragyamfi004@gmail.com";  // the support email address
 function reportProblemSheet() {
   openSheet(`<h2 id="sheetTitle">Report a problem</h2>
     <form id="rpf" class="stack" novalidate>
       <label class="field"><span>What went wrong?</span><textarea name="what" rows="4" placeholder="I recorded a payment but the balance didn't change…"></textarea></label>
       <label class="field"><span>What were you doing?</span><input name="doing" placeholder="Recording a payment for Kwame"></label>
-      <p class="hint">This opens ${SUPPORT_EMAIL ? "your email app" : "WhatsApp"} with your message and your phone's app details, addressed to the Akonta team. No customer records are included.</p>
+      <p class="hint">This opens WhatsApp or your email app with your message and your phone's app details, addressed to the Akonta team. No customer records are included.</p>
       <p class="err" id="rperr"></p>
-      <button class="btn pri" type="submit">${SUPPORT_EMAIL ? "Send by email" : `${ico("wa")} Send on WhatsApp`}</button>
+      <button class="btn pri" type="submit" value="wa">${ico("wa")} Send on WhatsApp</button>
+      <button class="btn" type="submit" value="email">Send by email</button>
     </form>`, (el) => {
     $("#rpf", el).addEventListener("submit", (e) => {
       e.preventDefault();
@@ -697,7 +701,7 @@ function reportProblemSheet() {
       if (!what) { $("#rperr", el).textContent = "Tell us what went wrong."; return; }
       const info = `Akonta problem report\n\nWhat went wrong: ${what}\nDoing: ${f.doing.value.trim() || "-"}\n\nScreen: ${lastRoute || "#/"}\nPhone: ${navigator.userAgent}\nDate: ${new Date().toISOString()}`;
       sheet.close();
-      if (SUPPORT_EMAIL) { location.href = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Akonta problem report")}&body=${encodeURIComponent(info)}`; toast("Thank you. Your email app is opening."); }
+      if (e.submitter?.value === "email") { location.href = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Akonta problem report")}&body=${encodeURIComponent(info)}`; toast("Thank you. Your email app is opening."); }
       else if (openOut(`https://wa.me/${SUPPORT_WA}?text=${encodeURIComponent(info)}`, info)) toast("Thank you. WhatsApp is opening.");
     });
   });
@@ -1511,7 +1515,7 @@ async function settingsView(open) {
     <div class="list setlist" style="margin-top:14px"><button class="li" type="button" id="tourRow"><span class="av" style="background:var(--s3)">${ico("search")}</span><span class="t"><b>Show me around</b><small>A one-minute tour for anyone new in the shop</small></span><span class="a chev" aria-hidden="true">›</span></button>
       <a class="li" href="#/history"><span class="av" style="background:var(--s3)">${ico("clock")}</span><span class="t"><b>Change history</b><small>Every sale, payment and change, with the time</small></span><span class="a chev" aria-hidden="true">›</span></a>
       <a class="li" href="#/privacy"><span class="av" style="background:var(--s3)">${ico("lock")}</span><span class="t"><b>Privacy</b><small>What Akonta keeps, and where</small></span><span class="a chev" aria-hidden="true">›</span></a>
-      <button class="li" type="button" id="reportBtn"><span class="av" style="background:var(--s3)">${ico("wa")}</span><span class="t"><b>Report a problem</b><small>Tell us what went wrong, on WhatsApp</small></span><span class="a chev" aria-hidden="true">›</span></button></div>`;
+      <button class="li" type="button" id="reportBtn"><span class="av" style="background:var(--s3)">${ico("wa")}</span><span class="t"><b>Report a problem</b><small>Tell us what went wrong, on WhatsApp or by email</small></span><span class="a chev" aria-hidden="true">›</span></button></div>`;
   return `<div class="top"><a class="iconbtn" href="#/settings" aria-label="Back to settings">${ico("back")}</a><h1>${g[2]}</h1></div>
     <form id="setf" novalidate>${G[open]}</form>`;
 }
