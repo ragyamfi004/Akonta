@@ -172,18 +172,27 @@ function pinPad({ title, sub = "", cancel = true, check = null }) {
     box.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => press(b.dataset.k)));
   });
 }
-let locked = false, fails = 0, waitUntil = 0, hiddenAt = 0;
+// Wrong tries are counted on the phone, so closing and opening the app doesn't give a guesser a fresh start.
+// Every 5 wrong tries the wait gets longer: 30 seconds, 2 minutes, then 15 minutes. The right PIN clears the count.
+const WAITS = [30, 120, 900];
+const guesses = () => { try { const g = JSON.parse(localStorage.getItem("akonta-guesses")); if (g?.fails > 0) return { fails: g.fails, until: Math.min(Number(g.until) || 0, Date.now() + 900000) }; } catch {} return { fails: 0, until: 0 }; };
+const inWords = (sec) => sec < 60 ? `${sec} second${sec === 1 ? "" : "s"}` : `${Math.ceil(sec / 60)} minute${sec > 60 ? "s" : ""}`;
+async function checkPin(pin) {
+  const g = guesses(), left = Math.ceil((g.until - Date.now()) / 1000);
+  if (left > 0) return `Too many tries. Wait ${inWords(left)}.`;
+  if (await pinMatches(pin, (await db.settings()).pin)) { try { localStorage.removeItem("akonta-guesses"); } catch {} return true; }
+  const fails = g.fails + 1, wait = fails % 5 ? 0 : WAITS[Math.min(fails / 5, WAITS.length) - 1];
+  try { localStorage.setItem("akonta-guesses", JSON.stringify({ fails, until: wait ? Date.now() + wait * 1000 : 0 })); } catch {}
+  if (wait) return `Too many tries. Wait ${inWords(wait)}.`;
+  const n = 5 - fails % 5; return `Wrong PIN. ${n} ${n === 1 ? "try" : "tries"} left before a short wait.`;
+}
+let locked = false, hiddenAt = 0;
 async function lockNow() {
   if (locked) return;
   locked = true;
   const s = await db.settings(); if (!s.pin) { locked = false; return; }
   const boxOpen = sheet.open, place = location.hash;
-  await pinPad({ title: s.shopName || "Akonta", sub: "Enter your PIN", cancel: false, check: async (pin) => {
-    if (Date.now() < waitUntil) return `Too many tries. Wait ${Math.ceil((waitUntil - Date.now()) / 1000)} seconds.`;
-    if (await pinMatches(pin, (await db.settings()).pin)) { fails = 0; return true; }
-    fails++; if (fails >= 5) { waitUntil = Date.now() + 30000; fails = 0; return "Too many tries. Wait 30 seconds."; }
-    return `Wrong PIN. ${5 - fails} ${5 - fails === 1 ? "try" : "tries"} left before a short wait.`;
-  } });
+  await pinPad({ title: s.shopName || "Akonta", sub: "Enter your PIN", cancel: false, check: checkPin });
   locked = false;
   // Back pressed on the lock screen can also close the box behind it: open it again, as it was
   if (boxOpen && !sheet.open && location.hash === place) sheet.showModal();
@@ -196,7 +205,7 @@ async function setPinFlow() {
   await db.patchSettings({ pin: await hashPin(first) }); db.logChange("PIN lock turned on", "The app now asks for a PIN");
   return true;
 }
-const askCurrent = async (title) => { const s = await db.settings(); return pinPad({ title, sub: "Enter your current PIN", check: async (p) => ((await pinMatches(p, s.pin)) ? true : "Wrong PIN.") }); };
+const askCurrent = (title) => pinPad({ title, sub: "Enter your current PIN", check: checkPin });
 document.addEventListener("visibilitychange", async () => {
   if (document.hidden) { hiddenAt = Date.now(); if (shownDay) keepPlace(); return; }
   const s = await db.settings();
@@ -281,6 +290,7 @@ function applyTheme(theme) {
 
 // ---------- sheet (bottom drawer) ----------
 const sheet = $("#sheet");
+sheet.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) sheet.close(); });
 function openSheet(html, onMount) {
   sheet.innerHTML = `<div class="sheet" role="document"><div class="grab"></div>${html}</div>`;
   if (!sheet.open) sheet.showModal(); // some phones refuse to open a box that is already open
@@ -423,7 +433,7 @@ async function customer(id) {
   const tracks = (st) => `<div class="tracks plain">${st.rows.map((r, i) => {
       const done = r.paid >= r.amount - 0.004, late = !done && r.due < data.today;
       const sub = done ? (r.paidOn > r.due ? `paid ${nice(r.paidOn)} · ${daysLate(daysBetween(r.due, r.paidOn))}` : `paid ${nice(r.paidOn)}`) : late ? `due ${nice(r.due)} · ${daysLate(daysBetween(r.due, data.today))}` : r.paid > 0 ? `due ${nice(r.due)} · ${ghs(r.paid)} paid so far` : `due ${nice(r.due)}`;
-      return `<div class="track ${done ? "is-done" : late ? "is-late" : ""}"><span class="no">${done ? "✓" : late ? "!" : r.kind === "deposit" ? "D" : r.kind === "full" ? "₵" : r.n}</span><span class="t"><b>${r.kind === "deposit" ? "Deposit" : r.kind === "full" ? "Full price" : "Payment " + r.n}</b><small class="${late ? "late" : ""}">${sub}</small></span><span class="amt num">${ghs(r.amount)}</span></div>`;
+      return `<div class="track ${done ? "is-done" : late ? "is-late" : ""}"><span class="no">${done ? "✓" : late ? "!" : r.kind === "deposit" ? "D" : r.kind === "full" ? "₵" : esc(r.n)}</span><span class="t"><b>${r.kind === "deposit" ? "Deposit" : r.kind === "full" ? "Full price" : "Payment " + esc(r.n)}</b><small class="${late ? "late" : ""}">${sub}</small></span><span class="amt num">${ghs(r.amount)}</span></div>`;
     }).join("") || `<div class="track"><span class="t"><b>Paid in full</b></span></div>`}</div>`;
   const open = sales.filter((st) => st.balance > 0.004);
   const rule = E.creditRule({ owed: cs.balance, daysLate: cs.daysLate, timesLate: cs.states.reduce((t, x) => t + x.timesLate, 0), limit: data.settings.creditLimit, lateDays: data.settings.lateDays });
@@ -627,7 +637,7 @@ async function recoveredSheet() {
     <div class="tiles" style="margin-top:12px"><div class="tile"><small>Since you started</small><b class="num">${ghs(ever.total)}</b></div><div class="tile"><small>Customers who paid</small><b class="num">${ever.customers}</b></div></div>
     ${ever.rows.length ? `<div class="h"><h2>Payments after a reminder</h2></div><div class="list">${ever.rows.slice(0, 12).map((r) => `<div class="li hist"><span class="t"><b>${esc(name(r.customerId))} · ${esc(r.item)}</b><small>Reminded ${nice(r.remindedOn)}, paid ${nice(r.paidOn)} (${r.days} day${r.days === 1 ? "" : "s"} later)</small></span><span class="a num">${ghs(r.amount)}</span></div>`).join("")}</div>` : ""}
     <p class="hint">A payment counts when it comes in within ${RECOVER_DAYS} days after you send a reminder for that sale from Akonta.</p>
-    <button class="btn pri" onclick="this.closest('dialog').close()">Done</button>`);
+    <button class="btn pri" data-close>Done</button>`);
 }
 
 // ---------- shop health report: one page, saved as a PDF with the phone's Print → Save as PDF ----------
@@ -1036,7 +1046,7 @@ function whySheet(pc, safe) {
       <div class="gauge" aria-hidden="true"><i style="left:${pos}%"></i></div><div class="scale"><span>Loss</span><span>Thin</span><span>Healthy</span></div>
       <small style="margin-top:6px">The marker shows your price now: ${pc.stats["Margin (%)"].toFixed(1)}% real profit</small></section>
     <p class="hint">“Waiting” is what the money tied up in the plan would earn elsewhere, at your yearly rate in Settings. These are estimates, not financial advice.</p>
-    <button class="btn pri" onclick="this.closest('dialog').close()">Got it</button>`);
+    <button class="btn pri" data-close>Got it</button>`);
 }
 
 // ---------- reminder ----------
@@ -1158,7 +1168,7 @@ function resultSheet(title, kind, r, note = "") {
   openSheet(`<h2 id="sheetTitle">${esc(title)}</h2>
     <section class="hero" style="margin-top:0"><small>${esc(r.label)}</small><div class="big num">${big(r)}</div></section>
     ${details(kind, r)}${note ? `<p class="hint">${note}</p>` : ""}
-    <button class="btn pri" onclick="this.closest('dialog').close()">Done</button>`);
+    <button class="btn pri" data-close>Done</button>`);
 }
 // A calculator: fields on top, the answer updates as you type
 function calcSheet({ title, intro, kind, fields, run, note = "" }) {

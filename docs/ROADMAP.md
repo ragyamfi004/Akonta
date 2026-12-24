@@ -23,6 +23,16 @@ Christmas break build, 22 December 2026 to 4 January 2027. Robert decides what g
 | 3 Jan | Polish from shop-owner feedback |
 | 4 Jan | Demo |
 
+## Security
+
+| When | Step | Who |
+| --- | --- | --- |
+| 24 Dec | Tampered backup files can't run code, the wait after wrong PINs survives a restart, and the app runs only its own code | Built |
+| Now | Two-step login on GitHub and on the project's email account | Robert |
+| 26 Dec | A password on backup files, previewed first; older backups still open | Build |
+| With sign-ups | Each shop can only ever read its own records, tested by trying to break in before anyone joins | Build |
+| With sign-ups | Tell owners to keep a screen lock on their phone, because the PIN doesn't scramble the records | Build |
+
 ## After the break
 
 - 10 shops using it weekly.
