@@ -187,6 +187,7 @@ async function lockNow() {
   locked = false;
   // Back pressed on the lock screen can also close the box behind it: open it again, as it was
   if (boxOpen && !sheet.open && location.hash === place) sheet.showModal();
+  if (shownDay && shownDay !== todayISO() && quiet()) render(); // locked overnight: who is late has changed
 }
 async function setPinFlow() {
   const first = await pinPad({ title: "Choose a 4-digit PIN", sub: "Don't use your birthday or 1234." }); if (!first) return false;
@@ -690,10 +691,9 @@ function reportProblemSheet() {
     <form id="rpf" class="stack" novalidate>
       <label class="field"><span>What went wrong?</span><textarea name="what" rows="4" placeholder="I recorded a payment but the balance didn't change…"></textarea></label>
       <label class="field"><span>What were you doing?</span><input name="doing" placeholder="Recording a payment for Kwame"></label>
-      <p class="hint">This opens WhatsApp or your email app with your message and your phone's app details, addressed to the Akonta team. No customer records are included.</p>
+      <p class="hint">This opens your email app with your message and your phone's app details, addressed to the Akonta team. No customer records are included.</p>
       <p class="err" id="rperr"></p>
-      <button class="btn pri" type="submit" value="wa">${ico("wa")} Send on WhatsApp</button>
-      <button class="btn" type="submit" value="email">Send by email</button>
+      <button class="btn pri" type="submit">${SUPPORT_EMAIL ? "Send by email" : `${ico("wa")} Send on WhatsApp`}</button>
     </form>`, (el) => {
     $("#rpf", el).addEventListener("submit", (e) => {
       e.preventDefault();
@@ -701,7 +701,7 @@ function reportProblemSheet() {
       if (!what) { $("#rperr", el).textContent = "Tell us what went wrong."; return; }
       const info = `Akonta problem report\n\nWhat went wrong: ${what}\nDoing: ${f.doing.value.trim() || "-"}\n\nScreen: ${lastRoute || "#/"}\nPhone: ${navigator.userAgent}\nDate: ${new Date().toISOString()}`;
       sheet.close();
-      if (e.submitter?.value === "email") { location.href = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Akonta problem report")}&body=${encodeURIComponent(info)}`; toast("Thank you. Your email app is opening."); }
+      if (SUPPORT_EMAIL) { location.href = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Akonta problem report")}&body=${encodeURIComponent(info)}`; toast("Thank you. Your email app is opening."); }
       else if (openOut(`https://wa.me/${SUPPORT_WA}?text=${encodeURIComponent(info)}`, info)) toast("Thank you. WhatsApp is opening.");
     });
   });
@@ -848,6 +848,7 @@ function mountNewSale(settings) {
       : draft.how === "later" ? `<div class="two"><label class="field"><span>Paid now</span><input name="deposit" inputmode="decimal" value="${esc(draft.deposit)}" placeholder="0"></label>
       <label class="field"><span>Rest due on</span><input name="laterDue" type="date" value="${esc(draft.laterDue)}"></label></div>` : "";
     $("#howBox").querySelectorAll("[data-every]").forEach((b) => b.addEventListener("click", () => {
+      if (!draft) return;
       sync(); const was = draft.every; draft.every = b.dataset.every; if (was === draft.every) return;
       // weekly and monthly each remember what was chosen for them
       const kept = (draft.kept ||= {}); kept[was] = { count: draft.count, firstDue: draft.firstDue };
@@ -858,8 +859,9 @@ function mountNewSale(settings) {
       howBox(); update();
     }));
   };
-  const sync = () => { const f = new FormData(form); for (const [k, v] of f) draft[k] = v; draft.count = Number(draft.count) || 4; keepDraft(); };
+  const sync = () => { if (!draft) return; const f = new FormData(form); for (const [k, v] of f) draft[k] = v; draft.count = Number(draft.count) || 4; keepDraft(); };
   const update = () => {
+    if (!draft) return; // saved or closed, and the page is on its way out
     sync();
     const cost = num(draft.cost), price = num(draft.price), deposit = draft.how === "full" ? price : num(draft.deposit) || 0;
     const count = draft.how === "plan" ? draft.count : draft.how === "later" ? 1 : 0;
@@ -905,6 +907,7 @@ function mountNewSale(settings) {
     if (focus) form.querySelector(`.stp[data-step="${n}"] input`)?.focus({ preventScroll: true });
   };
   $("#next").addEventListener("click", () => {
+    if (!draft) return;
     sync();
     const err = (n, msg) => { form[n]?.closest(".field")?.classList.add("bad"); $("#serr").textContent = msg; form[n]?.focus(); };
     form.querySelectorAll(".field").forEach((f) => f.classList.remove("bad"));
@@ -914,7 +917,7 @@ function mountNewSale(settings) {
     if (step === 2 && !(num(draft.price) > 0)) return err("price", "Enter the selling price.");
     go(step + 1);
   });
-  $("#back").addEventListener("click", () => { sync(); go(step - 1); });
+  $("#back").addEventListener("click", () => { if (!draft) return; sync(); go(step - 1); });
   form.addEventListener("keydown", (e) => { if (e.key === "Enter" && step < 3 && e.target.tagName === "INPUT") { e.preventDefault(); $("#next").click(); } });
   howBox(); update();
   if (draft.step > 1) go(draft.step, false); // back to the step they were on
@@ -975,12 +978,14 @@ function mountNewSale(settings) {
     draft.filled = now; update();
   });
   form.querySelectorAll("[data-how]").forEach((b) => b.addEventListener("click", () => {
+    if (!draft) return;
     sync(); draft.how = b.dataset.how;
     form.querySelectorAll("[data-how]").forEach((x) => x.setAttribute("aria-pressed", x === b));
     howBox(); update();
   }));
   $("#close").addEventListener("click", () => { draft = null; keepDraft(); });
   form.addEventListener("submit", once(async () => {
+    if (!draft) return;
     sync();
     const err = $("#serr"), name = tidy(draft.customerName), item = tidy(draft.item);
     const price = roundMoney(num(draft.price)), cost = num(draft.cost);
@@ -1001,6 +1006,7 @@ function mountNewSale(settings) {
     const today = todayISO();
     let plan = [];
     if (draft.how === "plan") plan = instalmentPlan({ price, deposit, count: draft.count, firstDue: draft.firstDue || addDays(today, 30), every: draft.every }).table;
+    if (plan.some((r) => !(r.amount > 0))) return bad("count", "That's too many payments for such a small amount. Choose fewer.");
     if (draft.how === "later") plan = [{ n: 1, due: draft.laterDue || addDays(today, 14), amount: roundMoney(price - deposit) }];
     const stocked = findItem(await db.all("items"), item);
     const took = stocked ? Math.min(1, Math.max(0, stocked.qty)) : 0;
@@ -1087,8 +1093,9 @@ async function remind(saleId) {
 function mountRemind(saleId) {
   document.querySelectorAll("[data-tone]").forEach((b) => b.addEventListener("click", () => { tone = b.dataset.tone; render(); }));
   $("#send")?.addEventListener("click", async () => {
+    const text = $("#msg")?.innerText.trim() ?? ""; // read it before anything can change the page
     const sale = await db.get("sales", saleId), c = await db.get("customers", sale.customerId);
-    const text = $("#msg").innerText.trim(), n = waNumber(c.phone);
+    const n = waNumber(c.phone);
     openOut(`https://wa.me/${n}?text=${encodeURIComponent(text)}`, text);
     logReminder(saleId, tone);
   });
@@ -1515,7 +1522,7 @@ async function settingsView(open) {
     <div class="list setlist" style="margin-top:14px"><button class="li" type="button" id="tourRow"><span class="av" style="background:var(--s3)">${ico("search")}</span><span class="t"><b>Show me around</b><small>A one-minute tour for anyone new in the shop</small></span><span class="a chev" aria-hidden="true">›</span></button>
       <a class="li" href="#/history"><span class="av" style="background:var(--s3)">${ico("clock")}</span><span class="t"><b>Change history</b><small>Every sale, payment and change, with the time</small></span><span class="a chev" aria-hidden="true">›</span></a>
       <a class="li" href="#/privacy"><span class="av" style="background:var(--s3)">${ico("lock")}</span><span class="t"><b>Privacy</b><small>What Akonta keeps, and where</small></span><span class="a chev" aria-hidden="true">›</span></a>
-      <button class="li" type="button" id="reportBtn"><span class="av" style="background:var(--s3)">${ico("wa")}</span><span class="t"><b>Report a problem</b><small>Tell us what went wrong, on WhatsApp or by email</small></span><span class="a chev" aria-hidden="true">›</span></button></div>`;
+      <button class="li" type="button" id="reportBtn"><span class="av" style="background:var(--s3)">${ico("wa")}</span><span class="t"><b>Report a problem</b><small>Tell us what went wrong, by email</small></span><span class="a chev" aria-hidden="true">›</span></button></div>`;
   return `<div class="top"><a class="iconbtn" href="#/settings" aria-label="Back to settings">${ico("back")}</a><h1>${g[2]}</h1></div>
     <form id="setf" novalidate>${G[open]}</form>`;
 }

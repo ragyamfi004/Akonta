@@ -6,6 +6,8 @@ All notable changes to Akonta. Newest first.
 
 ### Fixed (24 Dec): getting the app solid
 - After the PIN, you're back on the screen you left, with anything half typed still there, even if Back was pressed on the lock screen. If the phone closed Akonta in the background, opening it within 30 minutes returns to the same screen, and a half-typed sale is kept for the day, at the same step.
+- A very small amount can't be split into more payments than it has pesewas, which made a payment below 0.
+- Tapping again while a page is closing no longer causes an error, and a phone unlocked the next morning shows the new day.
 - Weekly and monthly payments each remember the number of payments and first date you chose when you switch between them.
 - **Nothing recorded twice.** A double tap on Save sale, Record payment or Add item saves once.
 - **Nothing half saved.** A sale with its customer, stock and payment is saved in one step, and so is restoring a backup. If the phone runs out of space, the old records stay and the app says it couldn't save.
@@ -27,7 +29,7 @@ All notable changes to Akonta. Newest first.
 - Settings → Your shop has one Save button for your name, shop name and MoMo number.
 - Voice note opens the customer's own WhatsApp chat, where the owner holds WhatsApp's microphone to record and send. It replaces recording inside the app.
 - English reminders say "is due on" for a date still to come, and "was due on" only once it has passed.
-- "Report a problem" can be sent on WhatsApp or by email.
+- "Report a problem" opens an email to Akonta support.
 - Insights is shorter: the most used calculators have their own rows, and the budget split, supplier discount and cost of credit share "More calculators".
 
 ### Removed (24 Dec)
