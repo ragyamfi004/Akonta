@@ -42,6 +42,7 @@ Every test says in a comment where its hand answer came from.
 - **Edge cases:** the last repayment row ends at a balance of exactly 0.00; weekly plans land exactly 7 days apart, across the new year too.
 - **Phone copies:** the JavaScript versions of the maths give the same answers, figures and steps as the Python (`test_parity.py`, `test_engines_parity.py`).
 - **Ledger:** balances, lateness, home figures and money recovered on a hand-worked shop (`tests/js/ledger.test.mjs`).
+- **Real use:** `node tests/e2e/shop.mjs` uses the app on a phone-sized screen and tries to break it: double taps, odd amounts, a full phone, damaged records, no data, slow data and new versions. It needs Playwright, takes about 30 seconds and isn't part of `pytest`, so run it before each release.
 - **Screens:** every screen is opened on a phone and a laptop size and checked for page errors before each release.
 
-50 tests pass as of 23 December 2026.
+50 tests and 36 real-use checks pass as of 24 December 2026.

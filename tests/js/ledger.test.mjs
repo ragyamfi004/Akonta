@@ -1,6 +1,6 @@
 // node tests/js/ledger.test.mjs — checks balances, lateness and the home figures on a hand-worked shop
 import assert from "node:assert/strict";
-import { saleState, overview, waNumber } from "../../app/js/ledger.js";
+import { saleState, overview, waNumber, parseAmount } from "../../app/js/ledger.js";
 
 const sale = { id: "s1", customerId: "c1", price: 1500, cost: 1300, deposit: 300, soldOn: "2026-11-01",
   plan: [{ n: 1, due: "2026-12-01", amount: 300 }, { n: 2, due: "2026-12-13", amount: 300 }, { n: 3, due: "2027-01-13", amount: 300 }, { n: 4, due: "2027-02-13", amount: 300 }] };
@@ -35,6 +35,20 @@ assert.equal(o.trend.at(-1), 900);
 
 assert.equal(waNumber("024 123 4567"), "233241234567");
 assert.equal(waNumber("+233 24 123 4567"), "233241234567");
+assert.equal(waNumber("+233 (0)24 123 4567"), "233241234567");
+assert.equal(waNumber("00233 24 123 4567"), "233241234567");
+
+// Paid in full (150), then the payment is corrected to 100: 50 is owed from the day of the sale, 3 days late on the 22nd
+{
+  const cash = { id: "f1", customerId: "c1", price: 150, deposit: 0, soldOn: "2026-12-19", how: "full", plan: [] };
+  assert.equal(saleState(cash, [{ saleId: "f1", amount: 150, paidOn: "2026-12-19", createdAt: 0 }], "2026-12-22").status, "paid");
+  const s = saleState(cash, [{ saleId: "f1", amount: 100, paidOn: "2026-12-19", createdAt: 0 }], "2026-12-22");
+  assert.equal(s.status, "late"); assert.equal(s.lateAmount, 50); assert.equal(s.daysLate, 3); assert.equal(s.balance, 50);
+}
+
+// Amounts as people type them; anything unclear is refused rather than guessed
+for (const [typed, want] of [["1500", 1500], ["1,500", 1500], ["1 500", 1500], ["GH₵ 1,500.50", 1500.5], ["12,50", 12.5], ["1,234,567", 1234567], [".5", 0.5], ["15%", 15], ["-3", -3], [20, 20]]) assert.equal(parseAmount(typed), want, typed);
+for (const typed of ["", " ", null, "abc", "12abc", "1,5000", "1.2.3", "10-12", "1e9"]) assert.ok(Number.isNaN(parseAmount(typed)), String(typed));
 console.log("ledger: all checks passed");
 
 // Money recovered, hand-worked: reminded on 1 Dec and 20 Dec.
