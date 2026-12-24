@@ -632,7 +632,7 @@ function privacyView() {
 }
 // Who receives problem reports on WhatsApp (international format, e.g. "233241234567"). Empty: WhatsApp asks which chat.
 const SUPPORT_WA = "";     // the owner's WhatsApp number, country code first with no + (e.g. 233241234567)
-const SUPPORT_EMAIL = "";  // or a support email address; when set, reports go there
+const SUPPORT_EMAIL = "ragyamfi004@gmail.com";  // or a support email address; when set, reports go there
 function reportProblemSheet() {
   openSheet(`<h2 id="sheetTitle">Report a problem</h2>
     <form id="rpf" class="stack" novalidate>
