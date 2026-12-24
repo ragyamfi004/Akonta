@@ -1,0 +1,238 @@
+// Uses the real app the way a shop does, on a small phone screen, and tries to break it.
+//   node tests/e2e/shop.mjs            every check
+//   node tests/e2e/shop.mjs restore    only the checks whose name contains "restore"
+// Needs Playwright with Chromium. Not part of `pytest`: run it before each release.
+import { createRequire } from "node:module";
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+const { chromium } = createRequire(import.meta.url)("playwright");
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json" };
+// a tiny web server that can be made slow, broken, or serve a changed file; each worker has its own
+const live = (s) => s.replace("akonta-dev\";", "akonta-test\";"); // like the deployed site, where the version is filled in
+async function serve() {
+const net = { delay: 0, status: 0, swap: {} };
+const server = http.createServer(async (req, res) => {
+  let p = decodeURIComponent(req.url.split("?")[0]); if (p.endsWith("/")) p += "index.html";
+  if (net.delay) await new Promise((r) => setTimeout(r, net.delay));
+  if (net.status) { res.writeHead(net.status, { "content-type": "text/html" }); return res.end("<h1>Data bundle finished</h1>"); }
+  try {
+    let body = fs.readFileSync(path.join(ROOT, p)); if (p === "/app/sw.js") body = live(body.toString()); if (net.swap[p]) body = net.swap[p](body.toString());
+    res.writeHead(200, { "content-type": TYPES[path.extname(p)] || "application/octet-stream", "cache-control": "max-age=600" }); res.end(body);
+  } catch { res.writeHead(404); res.end("no"); }
+});
+await new Promise((r) => server.listen(0, r));
+return { net, server, url: `http://localhost:${server.address().port}/app/` };
+}
+
+const checks = [];
+const check = (name, fn, opts = {}) => checks.push({ name, fn, opts });
+const eq = (a, b, what) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${what}: expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`); };
+const ok = (v, what) => { if (!v) throw new Error(what); };
+
+const TODAY = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const DAY = (n) => { const d = new Date(TODAY() + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const all = (page, store) => page.evaluate(async (s) => (await import("./js/db.js")).all(s), store);
+const put = (page, store, v) => page.evaluate(async ([s, x]) => { await (await import("./js/db.js")).put(s, x); }, [store, v]);
+const go = async (page, hash) => { await page.evaluate((h) => { location.hash = h; }, hash); await page.waitForTimeout(350); };
+const again = async (page) => { await page.reload(); await page.waitForSelector("#view h1"); await page.waitForTimeout(200); };
+const toStep3 = async (page, who, item, cost, price) => {
+  await go(page, "#/sale/new?fresh"); await page.fill("[name=customerName]", who); await page.fill("[name=item]", item); await page.click("#next");
+  if (cost !== null) await page.fill("[name=cost]", cost); if (price !== null) await page.fill("[name=price]", price); await page.click("#next");
+};
+const twice = async (page, sel) => { await page.waitForSelector(sel); return page.evaluate((s) => { const b = document.querySelector(s); b.click(); b.click(); }, sel); };
+const kwame = { id: "c1", name: "Kwame Mensah", phone: "0240000000", area: "", createdAt: 1 };
+const fridge = (more = {}) => ({ id: "s1", customerId: "c1", itemId: null, item: "Fridge", cost: 800, price: 1000, deposit: 200, soldOn: DAY(-40), how: "plan", every: "month",
+  plan: [{ n: 1, due: DAY(-10), amount: 400 }, { n: 2, due: DAY(20), amount: 400 }], createdAt: 1, ...more });
+const dep = { id: "p0", saleId: "s1", customerId: "c1", amount: 200, paidOn: DAY(-40), method: "At sale", kind: "deposit-at-sale", createdAt: 1 };
+const seed = async (page, more) => { await put(page, "customers", kwame); await put(page, "sales", fridge(more)); await put(page, "payments", dep); await again(page); };
+
+// ---------- records are not lost or miscounted ----------
+check("double tap on Save sale records one sale", async (page) => {
+  await toStep3(page, "Ama", "Kettle", "100", "150"); await page.click('[data-how="full"]'); await twice(page, "#save"); await page.waitForTimeout(500);
+  eq([(await all(page, "sales")).length, (await all(page, "customers")).length, (await all(page, "payments")).length], [1, 1, 1], "sales, customers, payments");
+});
+check("double tap on Record payment records one payment", async (page) => {
+  await seed(page); await go(page, "#/customer/c1"); await page.click("#pay"); await twice(page, "#pf [type=submit]"); await page.waitForTimeout(400);
+  eq((await all(page, "payments")).length, 2, "payments (deposit + one)");
+});
+check("double tap on Add item adds one item", async (page) => {
+  await go(page, "#/stock"); await page.click("#addItem"); await page.fill("#itf [name=name]", "Rice"); await page.fill("#itf [name=cost]", "10"); await page.fill("#itf [name=price]", "20"); await page.fill("#itf [name=qty]", "5");
+  await twice(page, "#itf [type=submit]"); await page.waitForTimeout(400); eq((await all(page, "items")).length, 1, "items");
+});
+check("amounts typed with spaces, commas or a cedi sign", async (page) => {
+  for (const [typed, want] of [["1 500", 1500], ["1,500", 1500], ["GH₵1,500", 1500], ["12,50", 12.5], ["1,500.50", 1500.5]]) {
+    await toStep3(page, "Ama", "Kettle", "", typed); await page.click('[data-how="full"]'); await page.click("#save"); await page.waitForTimeout(300);
+    const s = (await all(page, "sales")).sort((a, b) => b.createdAt - a.createdAt)[0]; eq(s?.price, want, `"${typed}"`);
+  }
+});
+check("an amount that isn't a number is refused, not guessed", async (page) => {
+  await seed(page); await go(page, "#/customer/c1"); await page.click("#pay"); await page.fill("#pf [name=amount]", "12abc"); await page.click("#pf [type=submit]"); await page.waitForTimeout(200);
+  eq((await all(page, "payments")).length, 1, "payments");
+});
+check("a deposit that isn't a number is refused, not dropped", async (page) => {
+  await toStep3(page, "Ama", "Kettle", "100", "150"); await page.fill("[name=deposit]", "fifty"); await page.click("#save"); await page.waitForTimeout(300); eq((await all(page, "sales")).length, 0, "sales");
+});
+check("a payment can't be dated in the future", async (page) => {
+  await seed(page); await go(page, "#/customer/c1");
+  for (const d of [DAY(30), DAY(1)]) { await page.click("#pay"); await page.fill("#pf [name=date]", d); await page.click("#pf [type=submit]"); await page.waitForTimeout(200); eq((await all(page, "payments")).length, 1, "payments after " + d); await page.evaluate(() => document.querySelector("#sheet").close()); }
+});
+check("changing the item changes the price that was filled in for it", async (page) => {
+  await put(page, "items", { id: "i1", name: "Phone", cost: 1000, price: 1300, qty: 5, reorderAt: 1 }); await put(page, "items", { id: "i2", name: "Charger", cost: 45, price: 70, qty: 5, reorderAt: 1 });
+  await go(page, "#/sale/new?fresh"); await page.fill("[name=customerName]", "Ama"); await page.fill("[name=item]", "Phone"); await page.locator("[name=item]").blur(); await page.waitForTimeout(150);
+  await page.fill("[name=item]", "Charger"); await page.locator("[name=item]").blur(); await page.waitForTimeout(150);
+  eq([await page.inputValue("[name=cost]"), await page.inputValue("[name=price]")], ["45", "70"], "cost and price");
+});
+check("a price typed by hand is kept when the item changes", async (page) => {
+  await put(page, "items", { id: "i1", name: "Phone", cost: 1000, price: 1300, qty: 5, reorderAt: 1 });
+  await go(page, "#/sale/new?fresh"); await page.fill("[name=customerName]", "Ama"); await page.fill("[name=item]", "Other"); await page.click("#next"); await page.fill("[name=price]", "999"); await page.click("#back");
+  await page.fill("[name=item]", "Phone"); await page.locator("[name=item]").blur(); await page.waitForTimeout(150); eq(await page.inputValue("[name=price]"), "999", "price");
+});
+check("deleting a sale only returns stock the sale took", async (page) => {
+  await put(page, "items", { id: "i1", name: "Kettle", cost: 100, price: 150, qty: 0, reorderAt: 0 });
+  await toStep3(page, "Ama", "Kettle", null, null); await page.click('[data-how="full"]'); await page.click("#save"); await page.waitForTimeout(400);
+  await page.click("[data-sale]"); await page.click("#delSale"); await page.click('.askbox [data-a="1"]'); await page.waitForTimeout(300); eq((await all(page, "items"))[0].qty, 0, "stock");
+});
+check("correcting the item on a sale moves the stock too", async (page) => {
+  await put(page, "items", { id: "i1", name: "Phone", cost: 1000, price: 1300, qty: 5, reorderAt: 1 }); await put(page, "items", { id: "i2", name: "Charger", cost: 45, price: 70, qty: 5, reorderAt: 1 });
+  await toStep3(page, "Ama", "Phone", null, null); await page.click('[data-how="full"]'); await page.click("#save"); await page.waitForTimeout(400);
+  await page.click("[data-sale]"); await page.fill("#esf [name=item]", "Charger"); await page.click("#esf [type=submit]"); await page.waitForTimeout(300);
+  const q = async () => Object.fromEntries((await all(page, "items")).map((i) => [i.name, i.qty])); eq(await q(), { Phone: 5, Charger: 4 }, "stock");
+  await page.click(".toast button"); await page.waitForTimeout(300); eq(await q(), { Phone: 4, Charger: 5 }, "stock after undo");
+});
+check("a new sale from a customer's page goes to that customer, even with a shared name", async (page) => {
+  await put(page, "customers", kwame); await put(page, "customers", { ...kwame, id: "c2" });
+  await go(page, "#/sale/new?c=c2"); await page.fill("[name=item]", "Kettle"); await page.click("#next"); await page.fill("[name=price]", "50"); await page.click("#next"); await page.click('[data-how="full"]'); await page.click("#save"); await page.waitForTimeout(400);
+  eq((await all(page, "sales"))[0].customerId, "c2", "customer");
+});
+check("an extra space in a name doesn't make a second customer", async (page) => {
+  await put(page, "customers", kwame); await toStep3(page, "kwame  mensah ", "Kettle", "", "50"); await page.click('[data-how="full"]'); await page.click("#save"); await page.waitForTimeout(400); eq((await all(page, "customers")).length, 1, "customers");
+});
+check("a full payment that is deleted shows as money owed and gets chased", async (page) => {
+  await put(page, "customers", kwame); await put(page, "sales", fridge({ how: "full", deposit: 0, plan: [], soldOn: DAY(-3) })); await again(page);
+  ok(/Kwame/.test(await page.locator(".tracks").first().innerText().catch(() => "")), "not under Chase first"); await go(page, "#/customer/c1"); ok(!/Paid in full/.test(await page.innerText("#view")), "says Paid in full");
+});
+check("pesewas are shown in the big amounts", async (page) => {
+  await seed(page, { price: 1000.5, plan: [{ n: 1, due: DAY(-10), amount: 400 }, { n: 2, due: DAY(20), amount: 400.5 }] });
+  ok((await page.innerText(".ledger .big")).includes("800.50"), "home: " + await page.innerText(".ledger .big")); await go(page, "#/customer/c1"); ok((await page.innerText(".albumhead .big")).includes("800.50"), "customer page");
+});
+check("weekly count is kept close when switching to monthly", async (page) => {
+  await toStep3(page, "Ama", "Kettle", "100", "2600"); await page.click('[data-every="week"]'); await page.selectOption("[name=count]", "26"); await page.click('[data-every="month"]'); eq(await page.inputValue("[name=count]"), "12", "payments");
+});
+check("editing a phone number doesn't change the reminder language", async (page) => {
+  await seed(page); await put(page, "settings", { id: "shop", toured: true, reminderLang: "twi" }); await go(page, "#/customer/c1"); await page.click("#editC"); await page.click("#cf [type=submit]"); await page.waitForTimeout(200);
+  eq((await all(page, "customers"))[0].lang, "twi", "language");
+});
+
+// ---------- saving fails, storage closes ----------
+const failPut = (page, nth) => page.evaluate((n) => { let k = 0; const real = IDBObjectStore.prototype.put; window.__fix = () => { IDBObjectStore.prototype.put = real; }; IDBObjectStore.prototype.put = function (...a) { if (++k >= n) throw new DOMException("full", "QuotaExceededError"); return real.apply(this, a); }; }, nth);
+check("restore that fails half way keeps the old records", async (page) => {
+  await seed(page); const file = await page.evaluate(async () => JSON.stringify(await (await import("./js/db.js")).exportAll()));
+  await go(page, "#/settings/backup"); await page.setInputFiles("#imp", { name: "b.json", mimeType: "application/json", buffer: Buffer.from(file) }); await page.waitForSelector("#doRestore"); await failPut(page, 2); await page.click("#doRestore"); await page.waitForTimeout(500);
+  await again(page); eq([(await all(page, "customers")).length, (await all(page, "sales")).length, (await all(page, "payments")).length], [1, 1, 1], "records");
+});
+check("a sale is saved whole or not at all, and the owner is told", async (page) => {
+  await toStep3(page, "Ama", "Kettle", "100", "150"); await page.click('[data-how="full"]'); await failPut(page, 3); await page.click("#save"); await page.waitForTimeout(400);
+  ok(/couldn.t save/i.test(await page.innerText("body")), "no message"); await page.evaluate(() => window.__fix()); eq([(await all(page, "customers")).length, (await all(page, "sales")).length], [0, 0], "customers, sales");
+  await page.click("#save"); await page.waitForTimeout(400); eq([(await all(page, "sales")).length, (await all(page, "payments")).length], [1, 1], "after trying again");
+});
+check("a payment that can't be saved says so", async (page) => {
+  await seed(page); await go(page, "#/customer/c1"); await page.click("#pay"); await failPut(page, 1); await page.click("#pf [type=submit]"); await page.waitForTimeout(300); ok(/couldn.t save/i.test(await page.innerText("body")), "no message");
+}, { errors: true });
+check("the app carries on after the phone closes its storage", async (page) => {
+  await seed(page); await page.evaluate(async () => { const db = await import("./js/db.js"); if (db._close) await db._close(); else { const real = IDBDatabase.prototype.transaction; let n = 0; IDBDatabase.prototype.transaction = function (...a) { if (!n++) throw new DOMException("closing", "InvalidStateError"); return real.apply(this, a); }; } });
+  await go(page, "#/customer/c1"); ok(/Kwame/.test(await page.innerText("#view h1")), "customer page didn't open");
+});
+check("changing two settings quickly keeps both", async (page) => {
+  await go(page, "#/settings/shop"); await page.evaluate(() => { const f = document.querySelector("#setf"); f.ownerName.value = "Ama"; f.shopName.value = "Ama's Phones"; for (const n of ["ownerName", "shopName"]) f[n].dispatchEvent(new Event("change", { bubbles: true })); });
+  await page.waitForTimeout(300); const s = (await all(page, "settings"))[0]; eq([s.ownerName, s.shopName], ["Ama", "Ama's Phones"], "settings");
+});
+check("a damaged record doesn't blank the app", async (page) => {
+  await seed(page); await put(page, "sales", { id: "bad", customerId: "gone", item: null, price: 5 }); await put(page, "payments", { id: "badp", saleId: "nope", amount: 5 }); await again(page);
+  ok(/Kwame/.test(await page.innerText("#view")), "home is blank"); for (const h of ["#/customers", "#/customer/c1", "#/insights", "#/report", "#/remind/bad", "#/history"]) { await go(page, h); ok((await page.innerText("#view")).trim().length > 20, h + " is blank"); }
+});
+
+// ---------- backups, PIN, sample shop ----------
+check("restore: a PIN in an old backup can't lock the owner out", async (page) => {
+  const pin = { salt: "00", hash: "11" }; const b = { app: "akonta", version: 1, customers: [kwame], sales: [], payments: [], items: [], history: [], settings: [{ id: "shop", toured: true, pin }] };
+  await go(page, "#/settings/backup"); await page.setInputFiles("#imp", { name: "b.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(b)) }); await page.click("#doRestore"); await page.waitForTimeout(400); await page.reload(); await page.waitForTimeout(500);
+  eq(await page.locator(".pinpad").count(), 0, "PIN pads"); eq((await all(page, "customers")).length, 1, "customers");
+});
+check("a backup file never holds the PIN", async (page) => {
+  await put(page, "settings", { id: "shop", toured: true, pin: { salt: "00", hash: "11" } }); eq(await page.evaluate(async () => (await (await import("./js/db.js")).exportAll()).settings[0].pin ?? null), null, "pin");
+});
+check("restore says when a record is damaged, and leaves it out", async (page) => {
+  const b = { app: "akonta", version: 1, customers: [kwame], sales: [{ id: "s", customerId: "c1", price: "lots" }], payments: [], items: [], history: [], settings: [] };
+  await go(page, "#/settings/backup"); await page.setInputFiles("#imp", { name: "b.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(b)) }); await page.waitForTimeout(300); ok(/1 damaged record/.test(await page.innerText("#sheet")), "no warning"); await page.click("#doRestore"); await page.waitForTimeout(300); eq([(await all(page, "customers")).length, (await all(page, "sales")).length], [1, 0], "customers, sales");
+});
+check("backup and restore bring back every record", async (page) => {
+  await seed(page); const before = await page.evaluate(async () => { const d = await (await import("./js/db.js")).exportAll(); delete d.exportedAt; return d; });
+  const text = JSON.stringify({ ...before, exportedAt: new Date().toISOString() }); await page.evaluate(async () => { const db = await import("./js/db.js"); for (const s of ["customers", "sales", "payments"]) await db.clear(s); });
+  await go(page, "#/settings/backup"); await page.setInputFiles("#imp", { name: "b.json", mimeType: "", buffer: Buffer.from(text) }); await page.click("#doRestore"); await page.waitForTimeout(400);
+  for (const s of ["customers", "sales", "payments"]) eq(await all(page, s), before[s], s);
+});
+check("loading the sample shop again keeps real sales, and can be undone", async (page) => {
+  await page.click("#sample"); await page.waitForTimeout(900); const who = (await all(page, "customers")).find((c) => c.name === "Kwame Mensah").id;
+  await put(page, "sales", fridge({ id: "real", customerId: who })); await go(page, "#/settings/data"); const n = (await all(page, "sales")).length;
+  await page.click("#sample2"); await page.waitForTimeout(900); const s = (await all(page, "sales")).find((x) => x.id === "real"); ok(s && (await all(page, "customers")).some((c) => c.id === s.customerId), "the real sale lost its customer");
+  await page.click(".toast button"); await page.waitForTimeout(500); eq((await all(page, "sales")).length, n, "sales after undo"); ok((await all(page, "customers")).some((c) => c.id === who), "customer after undo");
+});
+
+// ---------- moving around ----------
+check("Back closes an open box instead of leaving it over another page", async (page) => {
+  await seed(page); await go(page, "#/customers"); await go(page, "#/customer/c1"); await page.click("#pay"); await page.waitForTimeout(100); await page.evaluate(() => history.back()); await page.waitForTimeout(400); eq(await page.evaluate(() => document.querySelector("#sheet").open), false, "sheet open");
+});
+check("fast taps between tabs end on the last one", async (page) => {
+  await seed(page); for (let i = 0; i < 6; i++) { await page.evaluate(() => { location.hash = "#/insights"; }); await page.waitForTimeout(3); await page.evaluate(() => { location.hash = "#/settings"; }); await page.waitForTimeout(3); }
+  await page.waitForTimeout(700); eq(await page.innerText("#view h1"), "Settings", "screen"); await page.click('a[href="#/settings/shop"]'); await page.waitForTimeout(300); ok(await page.locator("#setf").count(), "settings didn't open");
+});
+check("the app moves to the new day when it's opened again next morning", async (page) => {
+  await seed(page); await page.evaluate(() => { const Real = Date, ahead = 864e5; window.Date = class extends Real { constructor(...a) { a.length ? super(...a) : super(Real.now() + ahead); } static now() { return Real.now() + ahead; } }; document.dispatchEvent(new Event("visibilitychange")); });
+  await page.waitForTimeout(500); ok(/11 days late/.test(await page.innerText("#view")), "still shows yesterday");
+});
+
+// ---------- no data, bad network, new versions ----------
+const ready = async (page) => { await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 5000 }).catch(() => {}); await page.waitForTimeout(400); await again(page); };
+check("offline: opens and records a payment that is still there afterwards", async (page, ctx) => {
+  await seed(page); await ready(page); await ctx.setOffline(true); await again(page); await go(page, "#/customer/c1"); await page.click("#pay"); await page.click("#pf [type=submit]"); await page.waitForTimeout(300);
+  await again(page); eq((await all(page, "payments")).length, 2, "payments");
+}, { sw: true });
+check("slow network: opens within 3 seconds", async (page, ctx, net) => {
+  await ready(page); net.delay = 20000; const t = Date.now(); await page.reload({ waitUntil: "commit" }); await page.waitForSelector("#view h1", { timeout: 30000 }); const s = (Date.now() - t) / 1000; ok(s < 3, `took ${s.toFixed(1)} s`);
+}, { sw: true });
+check("a network error page doesn't replace the app", async (page, ctx, net) => {
+  await ready(page); for (const st of [503, 511]) { net.status = st; await page.reload({ waitUntil: "commit" }); await page.waitForSelector("#view h1", { timeout: 9000 }); }
+}, { sw: true });
+const newVersion = (net) => { net.swap["/app/sw.js"] = (s) => s.replace(/const VERSION = "[^"]*"/, 'const VERSION = "akonta-next"'); net.swap["/app/js/main.js"] = (s) => s + "\nwindow.__next = true;"; };
+check("a new version shows without being asked for", async (page, ctx, net) => {
+  await ready(page); newVersion(net); await page.reload(); await page.waitForFunction(() => window.__next, null, { timeout: 8000 });
+}, { sw: true });
+check("a new version doesn't wipe a sale being typed", async (page, ctx, net) => {
+  await ready(page); await go(page, "#/sale/new?fresh"); await page.fill("[name=customerName]", "Ama"); newVersion(net); await page.evaluate(async () => { (await navigator.serviceWorker.getRegistration()).update(); }); await page.waitForTimeout(2500);
+  eq(await page.inputValue("[name=customerName]"), "Ama", "customer"); await go(page, "#/"); await page.waitForFunction(() => window.__next, null, { timeout: 5000 });
+}, { sw: true });
+
+// ---------- run ----------
+const only = process.argv[2], browser = await chromium.launch(), todo = checks.filter((x) => !only || x.name.includes(only)), total = todo.length;
+let bad = 0;
+async function worker() {
+  const { net, server, url } = await serve();
+  for (let c; (c = todo.shift());) {
+    Object.assign(net, { delay: 0, status: 0, swap: {} });
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true, serviceWorkers: c.opts.sw ? "allow" : "block" });
+    await ctx.route(/fonts\.g/, (r) => r.abort());
+    const page = await ctx.newPage(), errors = []; page.on("pageerror", (e) => errors.push(e.message)); page.setDefaultTimeout(4000);
+    try {
+      await page.goto(url + "?notour"); await page.waitForSelector("#view h1"); await page.waitForTimeout(150);
+      await c.fn(page, ctx, net); if (errors.length) throw new Error("page error: " + errors[0]); console.log("ok   " + c.name);
+    } catch (e) { bad++; console.log("FAIL " + c.name + "\n       " + String(e.message).split("\n")[0]); }
+    net.delay = 0; await ctx.close();
+  }
+  server.closeAllConnections(); server.close();
+}
+await Promise.all([worker(), worker(), worker()]); // three phones at a time
+await browser.close();
+console.log(`\n${total - bad} of ${total} passed`); process.exit(bad ? 1 : 0);

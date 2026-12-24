@@ -345,6 +345,11 @@ h1,h2,.lt h1{font-family:Geist,Inter,system-ui,sans-serif;letter-spacing:-.04em}
 .art i{color:var(--artInk,#fff);text-shadow:none}
 .feature.ledger{background:var(--s1) repeating-linear-gradient(180deg,transparent 0 31px,var(--line) 31px 32px);box-shadow:inset 0 0 0 1px var(--line)}
 .feature.ledger>*:not(.fan){padding-left:18px}
+@media (max-width:599px){ /* a long amount owed: the covers move down so they never hide the figure */
+  .feature.ledger.long .fan{align-self:flex-end;top:14px}
+  .feature.ledger.long .big{white-space:nowrap}
+  .feature.ledger.longer .big{font-size:36px}
+}
 .empty-feature{background:var(--s1) repeating-linear-gradient(180deg,transparent 0 31px,var(--line) 31px 32px)}
 .tile.t1,.tile.t2{box-shadow:inset 0 0 0 1px var(--line)}
 .tile.t1 b{color:var(--green)}.tile.t2 b{color:var(--acc)}

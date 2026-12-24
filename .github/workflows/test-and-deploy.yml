@@ -31,6 +31,10 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      # a new app version whenever anything in app/ changes, so phones pick it up (see app/sw.js)
+      - run: |
+          sed -i "s/akonta-dev\"; *$/akonta-$(git rev-parse --short=12 HEAD:app)\";/" app/sw.js
+          grep -q 'const VERSION = "akonta-[0-9a-f]\{12\}"' app/sw.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .

@@ -1,7 +1,7 @@
 // Akonta app: a tiny hash router and one function per screen. Plain JS, no framework (decision 4).
 import * as db from "./db.js";
 import { instalmentPlan, lowestSafePrice, profitCheck, roundMoney } from "./maths.js";
-import { overview, customerState, saleState, todayISO, addDays, daysBetween, waNumber } from "./ledger.js";
+import { overview, customerState, saleState, todayISO, addDays, daysBetween, waNumber, parseAmount as num } from "./ledger.js";
 import { suggestTone } from "./rules.js";
 import * as E from "./engines.js";
 import { weeklySales, payerRecords, baskets, planPayments, moneyRecovered, RECOVER_DAYS } from "./insights.js";
@@ -11,6 +11,8 @@ const view = $("#view");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const money = (x, dp = 0) => Number(x).toLocaleString("en-GB", { minimumFractionDigits: dp, maximumFractionDigits: dp === 0 ? 0 : 2 });
 const ghs = (x) => "GH₵" + money(x, Number.isInteger(roundMoney(x)) ? 0 : 2);
+const cash = (x) => money(x, Number.isInteger(roundMoney(x)) ? 0 : 2); // for the big figures: pesewas only when there are some
+const daysLate = (n) => `${n} day${n === 1 ? "" : "s"} late`;
 const ico = (n) => `<svg class="ico"><use href="#i-${n}"/></svg>`;
 const initials = (n) => String(n || "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 const nice = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -38,7 +40,7 @@ const weave = (name) => {
 };
 const grad = (name) => weave(name).bg;
 const artTile = (name, cls = "") => { const w = weave(name); return `<span class="art ${cls}" style="background:${w.bg};--artInk:${w.ink}" aria-hidden="true"><i>${esc(initials(name))}</i></span>`; };
-const statusWord = (c) => c.status === "late" ? `<span class="late">${c.daysLate} day${c.daysLate === 1 ? "" : "s"} late</span>` : c.status === "due" ? `<span class="dueC">Due ${nice(c.worst.next.due)}</span>` : c.status === "paid" ? `<span class="okC">Paid up</span>` : `<span class="okC">On track</span>`;
+const statusWord = (c) => c.status === "late" ? `<span class="late">${daysLate(c.daysLate)}</span>` : c.status === "due" ? `<span class="dueC">Due ${nice(c.worst.next.due)}</span>` : c.status === "paid" ? `<span class="okC">Paid up</span>` : `<span class="okC">On track</span>`;
 
 // The one celebration in the app: the gold cedi coin flips once when a payment is recorded.
 function coinFlip() {
@@ -53,11 +55,30 @@ function toast(msg, action, onAction, ms = 2600) {
   const t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); t.textContent = msg;
   if (action) {
     const b = document.createElement("button"); b.type = "button"; b.textContent = action;
-    b.addEventListener("click", () => { t.remove(); onAction(); });
+    b.addEventListener("click", once(async () => { t.remove(); await onAction(); return true; }));
     t.append(" ", b); ms = Math.max(ms, 9000);
   }
-  document.body.append(t); setTimeout(() => t.remove(), ms);
+  // an open box covers the page, so a message has to go inside it to be seen
+  (sheet.open ? sheet : document.body).append(t); setTimeout(() => t.remove(), ms);
 }
+// Saving didn't work: say so plainly. The change was not made, so trying again is safe.
+function failed(e) {
+  console.error(e);
+  toast(/Quota/.test(e?.name) ? "Couldn't save: this phone is out of space. Free some, then try again." : "Couldn't save that. Nothing was changed. Try again.", null, null, 7000);
+}
+// For buttons that save: a second tap while the first is still saving does nothing, and a failure is shown.
+// If the job returns true it's finished, and further taps are ignored too.
+const once = (job) => {
+  let busy = false;
+  return async (e) => {
+    e?.preventDefault?.();
+    if (busy) return;
+    busy = true;
+    let done = false;
+    try { done = (await job(e)) === true; } catch (err) { failed(err); }
+    if (!done) busy = false;
+  };
+};
 
 // ---------- a guided tour for a new shop attendant ----------
 const TOUR = [
@@ -80,7 +101,7 @@ async function startTour() {
 }
 async function endTour() {
   tourAt = -1; document.querySelector(".tour")?.remove(); removeEventListener("resize", drawTour);
-  const s = await db.settings(); if (!s.toured) await db.saveSettings({ ...s, toured: true });
+  const s = await db.settings(); if (!s.toured) await db.patchSettings({ toured: true });
 }
 function drawTour() {
   if (tourAt < 0) return;
@@ -150,8 +171,10 @@ function pinPad({ title, sub = "", cancel = true, check = null }) {
 }
 let locked = false, fails = 0, waitUntil = 0, hiddenAt = 0;
 async function lockNow() {
-  const s = await db.settings(); if (!s.pin || locked) return;
-  locked = true; sheet.open && sheet.close();
+  if (locked) return;
+  locked = true;
+  const s = await db.settings(); if (!s.pin) { locked = false; return; }
+  sheet.open && sheet.close();
   await pinPad({ title: s.shopName || "Akonta", sub: "Enter your PIN", cancel: false, check: async (pin) => {
     if (Date.now() < waitUntil) return `Too many tries. Wait ${Math.ceil((waitUntil - Date.now()) / 1000)} seconds.`;
     if (await pinMatches(pin, (await db.settings()).pin)) { fails = 0; return true; }
@@ -164,7 +187,7 @@ async function setPinFlow() {
   const first = await pinPad({ title: "Choose a 4-digit PIN", sub: "Don't use your birthday or 1234." }); if (!first) return false;
   if (/^(\d)\1{3}$/.test(first) || ["1234", "4321", "0123"].includes(first)) { toast("That PIN is too easy to guess. Try another."); return setPinFlow(); }
   const again = await pinPad({ title: "Enter it again", check: async (p) => (p === first ? true : "That didn't match. Try again.") }); if (!again) return false;
-  const s = await db.settings(); await db.saveSettings({ ...s, pin: await hashPin(first) }); db.logChange("PIN lock turned on", "The app now asks for a PIN");
+  await db.patchSettings({ pin: await hashPin(first) }); db.logChange("PIN lock turned on", "The app now asks for a PIN");
   return true;
 }
 const askCurrent = async (title) => { const s = await db.settings(); return pinPad({ title, sub: "Enter your current PIN", check: async (p) => ((await pinMatches(p, s.pin)) ? true : "Wrong PIN.") }); };
@@ -172,6 +195,7 @@ document.addEventListener("visibilitychange", async () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }
   const s = await db.settings();
   if (s.pin && hiddenAt && Date.now() - hiddenAt >= (s.lockAfter ?? 60) * 1000) lockNow();
+  if (shownDay && shownDay !== todayISO() && quiet()) render(); // left open overnight: who is late has changed
 });
 
 // ---------- keeping records safe ----------
@@ -193,17 +217,17 @@ function backupDue(data) {
 // one file with every record; on a phone it opens the share menu (WhatsApp it to yourself), elsewhere it downloads
 async function saveBackup() {
   const before = await db.settings(), stamp = new Date().toISOString();
-  await db.saveSettings({ ...before, lastBackup: stamp, backupSnooze: null }); // so the file itself knows when it was made
+  await db.patchSettings({ lastBackup: stamp, backupSnooze: null }); // so the file itself knows when it was made
   const data = await db.exportAll(), text = JSON.stringify(data, null, 1), name = `akonta-backup-${todayISO()}.json`;
   const file = new File([text], name, { type: "application/json" });
   let shared = false;
   if (navigator.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file], title: "Akonta backup" }); shared = true; }
-    catch (e) { if (e.name === "AbortError") { await db.saveSettings(before); return false; } }
+    catch (e) { if (e.name === "AbortError") { await db.patchSettings({ lastBackup: before.lastBackup, backupSnooze: before.backupSnooze ?? null }); return false; } }
   }
   if (!shared) {
     const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: name });
-    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   }
   return true;
 }
@@ -211,8 +235,9 @@ async function saveBackup() {
 async function restoreSheet(file) {
   let data;
   try { data = db.checkBackup(JSON.parse(await file.text())); } catch (err) { toast(err instanceof SyntaxError ? "That file isn't an Akonta backup." : err.message); return; }
-  const n = (st) => data[st].length, when = data.exportedAt ? nice(data.exportedAt.slice(0, 10)) : "an unknown date";
+  const n = (st) => data[st].filter((v) => db.readable(st, v)).length, bad = db.unreadable(data), when = data.exportedAt ? nice(data.exportedAt.slice(0, 10)) : "an unknown date";
   const now = await db.exportAll();
+  const badNote = bad ? `<p class="err">${bad} damaged record${bad === 1 ? "" : "s"} in this file can't be read and will be left out.</p>` : "";
   openSheet(`<h2 id="sheetTitle">Restore this backup?</h2>
     <p class="hint">Saved on ${esc(when)}. It holds:</p>
     <div class="list rows">
@@ -221,20 +246,24 @@ async function restoreSheet(file) {
       <div class="li"><span class="t"><b>Payments</b></span><span class="a num">${n("payments")}</span></div>
       <div class="li"><span class="t"><b>Stock items</b></span><span class="a num">${n("items")}</span></div>
     </div>
+    ${badNote}
     <p class="hint">This phone has ${now.customers.length} customers, ${now.sales.length} sales and ${now.items.length} stock items now. Restoring replaces them with the backup. You can undo it straight after.</p>
     <button class="btn pri" type="button" id="doRestore">Replace with this backup</button>
     <button class="btn ghost" type="button" id="noRestore">Cancel</button>`, (el) => {
     $("#noRestore", el).addEventListener("click", () => sheet.close());
-    $("#doRestore", el).addEventListener("click", async () => {
-      await db.importAll(data); await db.logChange("Backup restored", `File saved ${when}`); sheet.close(); render();
+    $("#doRestore", el).addEventListener("click", once(async () => {
+      await db.importAll(data); await db.repair(); await db.logChange("Backup restored", `File saved ${when}`); sheet.close(); render();
       toast("Backup restored", "Undo", async () => { await db.importAll(now); await db.logChange("Undone", "Restoring a backup"); toast("Restore undone"); render(); });
-    });
+      return true;
+    }));
   });
 }
 
 async function load() {
-  const [customers, sales, payments, settings, items] = await Promise.all([db.all("customers"), db.all("sales"), db.all("payments"), db.settings(), db.all("items")]);
-  return { customers, sales, payments, settings, items, today: todayISO() };
+  const read = async (st) => (await db.all(st)).filter((v) => db.readable(st, v));
+  const [customers, sales, payments, settings, items] = await Promise.all([read("customers"), read("sales"), read("payments"), db.settings(), read("items")]);
+  const known = new Set(sales.map((s) => s.id)); // a payment only counts with the sale it belongs to
+  return { customers, sales, payments: payments.filter((p) => known.has(p.saleId)), settings, items, today: todayISO() };
 }
 
 // Dark is the default look; "light" is the only other choice
@@ -248,7 +277,7 @@ function applyTheme(theme) {
 const sheet = $("#sheet");
 function openSheet(html, onMount) {
   sheet.innerHTML = `<div class="sheet" role="document"><div class="grab"></div>${html}</div>`;
-  sheet.showModal();
+  if (!sheet.open) sheet.showModal(); // some phones refuse to open a box that is already open
   sheet.onclick = (e) => { if (e.target === sheet) sheet.close(); };
   onMount && onMount($(".sheet", sheet));
 }
@@ -280,7 +309,7 @@ async function home() {
     const late = c.status === "late", amt = late ? c.lateAmount : c.worst.next.amount - c.worst.next.paid;
     const action = late ? `<a class="pillbtn sm pri" href="#/remind/${esc(c.worst.sale.id)}">${ico("wa")}Remind</a>` : `<button class="pillbtn sm" data-pay="${esc(c.customer.id)}">Paid</button>`;
     return `<div class="track"><span class="no">${i + 1}</span><a href="#/customer/${esc(c.customer.id)}" tabindex="-1" aria-hidden="true">${artTile(c.customer.name, "sm")}</a>
-      <a class="t" href="#/customer/${esc(c.customer.id)}"><b>${esc(c.customer.name)}</b><small class="${late ? "late" : "soon"}">${late ? c.daysLate + " days late" : "Due " + nice(c.worst.next.due)} · <span class="ph-amt">${ghs(amt)} · </span>${esc(c.worst.sale.item)}</small></a>
+      <a class="t" href="#/customer/${esc(c.customer.id)}"><b>${esc(c.customer.name)}</b><small class="${late ? "late" : "soon"}">${late ? daysLate(c.daysLate) : "Due " + nice(c.worst.next.due)} · <span class="ph-amt">${ghs(amt)} · </span>${esc(c.worst.sale.item)}</small></a>
       <span class="amt num">${ghs(amt)}</span>${action}</div>`;
   }).join("");
   const due = backupDue(data), since = daysSinceBackup(s, data.today);
@@ -291,9 +320,9 @@ async function home() {
     ${backupCard}
     <label class="search">${ico("search")}<span class="sr">Search customers</span><input id="q" placeholder="Find a customer" autocomplete="off"><kbd>/</kbd></label>
     <div class="results" id="results"></div>
-    <section class="feature ledger" aria-label="Summary">
+    <section class="feature ledger${cash(o.owed).length > 5 ? " long" : ""}${cash(o.owed).length > 8 ? " longer" : ""}" aria-label="Summary">
       <div class="fcopy"><small class="eyebrow">Owed to you</small>
-        <div class="big num"><span>GH₵</span>${money(o.owed)}</div>
+        <div class="big num"><span>GH₵</span>${cash(o.owed)}</div>
         <div class="chips">${o.late > 0 ? `<span class="chip late">${ghs(o.late)} late</span>` : `<span class="chip">Nobody late</span>`}<span class="chip">${ghs(o.dueWeek)} due this week</span></div>
         ${spark(o.trend)}
         <small class="meta">${o.inWeek > 0 ? ghs(o.inWeek) + " came in this week" : "Nothing collected this week yet"} · ${o.owing} customer${o.owing === 1 ? "" : "s"} owing</small></div>
@@ -320,15 +349,15 @@ async function home() {
     <div class="shelf">${shelf}</div>`;
 }
 function mountHome() {
-  $("#sample")?.addEventListener("click", async () => { await loadSample(); db.logChange("Sample shop loaded", "Made-up customers and stock to try the app"); toast("Sample shop loaded. Clear it in Settings."); render(); });
+  $("#sample")?.addEventListener("click", once(async () => { await sampleShop("Sample shop loaded. Clear it in Settings."); render(); return true; }));
   $("#tourBtn")?.addEventListener("click", startTour);
   view.querySelectorAll("[data-pay]").forEach((b) => b.addEventListener("click", () => paySheet(b.dataset.pay)));
   $("#qaPay")?.addEventListener("click", () => pickCustomer("Payment from…", (c) => paySheet(c.id)));
   $("#qaRemind")?.addEventListener("click", () => { location.hash = "#/reminders"; });
   $("#qaCheck")?.addEventListener("click", () => priceCheckSheet());
   $("#recovBtn")?.addEventListener("click", recoveredSheet);
-  $("#homeBackup")?.addEventListener("click", async () => { if (await saveBackup()) { toast("Backup saved"); render(); } });
-  $("#laterBackup")?.addEventListener("click", async () => { const s = await db.settings(); await db.saveSettings({ ...s, backupSnooze: todayISO() }); render(); });
+  $("#homeBackup")?.addEventListener("click", once(async () => { if (await saveBackup()) { toast("Backup saved"); render(); } }));
+  $("#laterBackup")?.addEventListener("click", once(async () => { await db.patchSettings({ backupSnooze: todayISO() }); render(); }));
   const q = $("#q"); if (!q) return;
   q.addEventListener("input", async () => {
     const term = q.value.trim().toLowerCase(), box = $("#results");
@@ -351,26 +380,29 @@ async function customers() {
 }
 function mountCustomers() { $("#addC")?.addEventListener("click", () => customerSheet()); }
 
-function customerSheet(existing, after) {
-  const c = existing || {};
+const tidy = (s) => String(s ?? "").trim().replace(/\s+/g, " ");
+const sameName = (a, b) => tidy(a).toLowerCase() === tidy(b).toLowerCase();
+async function customerSheet(existing, after) {
+  const c = existing || {}, lang = c.lang || (await db.settings()).reminderLang || "en";
   openSheet(`<h2 id="sheetTitle">${existing ? "Edit customer" : "New customer"}</h2>
     <form id="cf" class="stack" novalidate>
       <label class="field"><span>Name</span><input name="name" required value="${esc(c.name)}" autocomplete="off"></label>
       <label class="field"><span>Phone (for WhatsApp)</span><input name="phone" inputmode="tel" value="${esc(c.phone)}" placeholder="024 123 4567"></label>
       <label class="field"><span>Area (optional)</span><input name="area" value="${esc(c.area)}" placeholder="Madina"></label>
-      <label class="field"><span>Reminder language</span><select name="lang">${LANGS.map(([k, v]) => `<option value="${k}" ${(c.lang || "") === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+      <label class="field"><span>Reminder language</span><select name="lang">${LANGS.map(([k, v]) => `<option value="${k}" ${lang === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
       <label class="field"><span>Note (optional)</span><input name="note" value="${esc(c.note)}" placeholder="Works at the market, pays on Fridays"></label>
       <p class="err" id="cerr"></p>
       <button class="btn pri" type="submit">Save</button>
     </form>`, (el) => {
-    $("#cf", el).addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const f = new FormData(e.target), name = f.get("name").trim();
+    $("#cf", el).addEventListener("submit", once(async (e) => {
+      const f = new FormData(e.target), name = tidy(f.get("name"));
       if (!name) { $("#cerr", el).textContent = "Add the customer's name."; return; }
+      if (!sameName(name, c.name) && (await db.all("customers")).some((x) => sameName(x.name, name))) { $("#cerr", el).textContent = `You already have a customer called ${name}. Add something to tell them apart, such as “${name} Madina”.`; return; }
       const rec = { ...c, id: c.id || db.uid(), name, phone: f.get("phone").trim(), area: f.get("area").trim(), note: f.get("note").trim(), lang: f.get("lang") || "en", createdAt: c.createdAt || Date.now() };
       await db.put("customers", rec); db.logChange(existing ? "Customer edited" : "Customer added", rec.name + (existing && existing.phone !== rec.phone ? `, phone ${existing.phone || "none"} → ${rec.phone || "none"}` : ""));
       sheet.close(); toast("Saved"); after ? after(rec) : render();
-    });
+      return true;
+    }));
   });
 }
 
@@ -384,8 +416,8 @@ async function customer(id) {
   const sub = [c.area, cs.open.length ? cs.open.length + " open sale" + (cs.open.length > 1 ? "s" : "") : "nothing owed", record].filter(Boolean).join(" · ");
   const tracks = (st) => `<div class="tracks plain">${st.rows.map((r, i) => {
       const done = r.paid >= r.amount - 0.004, late = !done && r.due < data.today;
-      const sub = done ? (r.paidOn > r.due ? `paid ${nice(r.paidOn)} · ${daysBetween(r.due, r.paidOn)} days late` : `paid ${nice(r.paidOn)}`) : late ? `due ${nice(r.due)} · ${daysBetween(r.due, data.today)} days late` : r.paid > 0 ? `due ${nice(r.due)} · ${ghs(r.paid)} paid so far` : `due ${nice(r.due)}`;
-      return `<div class="track ${done ? "is-done" : late ? "is-late" : ""}"><span class="no">${done ? "✓" : late ? "!" : r.kind === "deposit" ? "D" : r.n}</span><span class="t"><b>${r.kind === "deposit" ? "Deposit" : "Payment " + r.n}</b><small class="${late ? "late" : ""}">${sub}</small></span><span class="amt num">${ghs(r.amount)}</span></div>`;
+      const sub = done ? (r.paidOn > r.due ? `paid ${nice(r.paidOn)} · ${daysLate(daysBetween(r.due, r.paidOn))}` : `paid ${nice(r.paidOn)}`) : late ? `due ${nice(r.due)} · ${daysLate(daysBetween(r.due, data.today))}` : r.paid > 0 ? `due ${nice(r.due)} · ${ghs(r.paid)} paid so far` : `due ${nice(r.due)}`;
+      return `<div class="track ${done ? "is-done" : late ? "is-late" : ""}"><span class="no">${done ? "✓" : late ? "!" : r.kind === "deposit" ? "D" : r.kind === "full" ? "₵" : r.n}</span><span class="t"><b>${r.kind === "deposit" ? "Deposit" : r.kind === "full" ? "Full price" : "Payment " + r.n}</b><small class="${late ? "late" : ""}">${sub}</small></span><span class="amt num">${ghs(r.amount)}</span></div>`;
     }).join("") || `<div class="track"><span class="t"><b>Paid in full</b></span></div>`}</div>`;
   const open = sales.filter((st) => st.balance > 0.004);
   const rule = E.creditRule({ owed: cs.balance, daysLate: cs.daysLate, timesLate: cs.states.reduce((t, x) => t + x.timesLate, 0), limit: data.settings.creditLimit, lateDays: data.settings.lateDays });
@@ -405,9 +437,9 @@ async function customer(id) {
     <header class="albumhead">
       <div class="bigart" data-tilt>${artTile(c.name, "xl")}</div>
       <div class="ah-copy">
-        <small class="eyebrow ${cs.status === "late" ? "late" : ""}">${cs.status === "late" ? cs.daysLate + " days late" : cs.status === "paid" ? "All paid up" : cs.status === "due" ? "Payment due soon" : "On track"}</small>
+        <small class="eyebrow ${cs.status === "late" ? "late" : ""}">${cs.status === "late" ? daysLate(cs.daysLate) : cs.status === "paid" ? "All paid up" : cs.status === "due" ? "Payment due soon" : "On track"}</small>
         <h1>${esc(c.name)}</h1><p class="sub">${esc(sub)}</p>
-        <div class="big num"><span>GH₵</span>${money(cs.balance)}<em>${w ? "left" + (cs.open.length === 1 ? " of " + ghs(w.sale.price) : "") : "owed"}</em></div>
+        <div class="big num"><span>GH₵</span>${cash(cs.balance)}<em>${w ? "left" + (cs.open.length === 1 ? " of " + ghs(w.sale.price) : "") : "owed"}</em></div>
         ${w ? `<div class="prog"><i style="width:${pct}%"></i></div><small class="meta">${pct}% paid${w.next ? " · next " + ghs(w.next.amount - w.next.paid) + " on " + nice(w.next.due) : ""}</small>` : ""}
         <div class="pills dock">${w ? `<a class="pillbtn pri lg" href="#/remind/${esc(w.sale.id)}">${ico("wa")} Remind</a><button class="pillbtn lg" id="pay">${ico("cash")} Record payment</button>` : `<a class="pillbtn pri lg" href="#/sale/new?c=${esc(c.id)}">${ico("plus")} New sale</a>`}</div>
       </div>
@@ -470,7 +502,7 @@ function openOut(url, text = "") {
   try { w = window.open(url, "_blank"); if (w) w.opener = null; } catch {}
   if (w) return true;
   const d = document.createElement("dialog"); d.className = "askbox";
-  d.innerHTML = `<h2>WhatsApp couldn't open here</h2><p>This preview blocks other apps. On your phone, the button opens WhatsApp with the message ready. Here is the message:</p>
+  d.innerHTML = `<h2>WhatsApp couldn't open here</h2><p>${inPreview ? "This preview blocks other apps. On your phone, the button opens WhatsApp with the message ready." : "Your browser stopped it from opening. Copy the message, then paste it in WhatsApp."}${text ? " Here is the message:" : ""}</p>
     ${text ? `<textarea readonly rows="6">${esc(text)}</textarea>` : ""}<div class="two"><button type="button" class="btn" data-a="close">Close</button><button type="button" class="btn pri" data-a="copy">Copy message</button></div>`;
   document.body.append(d); d.showModal();
   d.querySelector('[data-a="close"]').onclick = () => { d.close(); d.remove(); };
@@ -503,31 +535,44 @@ async function saleSheet(saleId) {
       <button class="btn ghost danger" type="button" id="delSale">Delete this sale</button>
     </form>`, (el) => {
     el.querySelectorAll("[data-p]").forEach((b) => b.addEventListener("click", () => paymentSheet(b.dataset.p)));
-    $("#esf", el).addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const f = e.target, item = f.item.value.trim(), cost = f.cost.value.trim() ? num(f.cost.value) : null;
+    $("#esf", el).addEventListener("submit", once(async (e) => {
+      const f = e.target, item = tidy(f.item.value), cost = f.cost.value.trim() ? num(f.cost.value) : null;
       if (!item) { $("#eserr", el).textContent = "What was sold?"; return; }
       if (cost != null && !(cost > 0)) { $("#eserr", el).textContent = "The cost must be more than 0, or left empty."; return; }
-      await db.put("sales", { ...sale, item, cost });
+      // the item was wrong and the right one is in Stock: put the wrong one back on the shelf and take the right one off
+      const items = await db.all("items"), right = findItem(items, item), wrong = items.find((x) => x.id === sale.itemId), after = { ...sale, item, cost }, changes = [], back = [];
+      if (!sameItem(item, sale.item) && right && right.id !== sale.itemId) {
+        after.itemId = right.id; after.took = Math.min(1, right.qty);
+        if (after.took) { changes.push(["items", "put", { ...right, qty: right.qty - 1 }]); back.push(right.id, 1); }
+        if (wrong && tookOf(sale)) { changes.push(["items", "put", { ...wrong, qty: wrong.qty + 1 }]); back.push(wrong.id, -1); }
+      }
+      await db.batch([["sales", "put", after], ...changes]);
       db.logChange("Sale edited", `${c?.name}: ${sale.item}${sale.item !== item ? ` → ${item}` : ""}${(sale.cost ?? null) !== cost ? `, cost ${sale.cost == null ? "none" : ghs(sale.cost)} → ${cost == null ? "none" : ghs(cost)}` : ""}`);
       sheet.close(); render();
-      toast("Sale saved", "Undo", async () => { await db.put("sales", sale); db.logChange("Undone", `Editing ${sale.item}`); render(); });
-    });
-    $("#delSale", el).addEventListener("click", async () => {
+      toast("Sale saved", "Undo", async () => { await db.batch([["sales", "put", sale], ...(await stockMoves(back))]); db.logChange("Undone", `Editing ${sale.item}`); render(); });
+      return true;
+    }));
+    $("#delSale", el).addEventListener("click", once(async () => {
       if (!(await ask(`Delete the ${sale.item} sale?`, `This removes the sale to ${c?.name} and its ${st.payments.length} payment${st.payments.length === 1 ? "" : "s"}. You can undo it straight after.`, "Delete sale"))) return;
-      const item = sale.itemId ? await db.get("items", sale.itemId) : null;
-      await db.del("sales", sale.id);
-      for (const p of st.payments) await db.del("payments", p.id);
-      if (item) await db.put("items", { ...item, qty: item.qty + 1 }); // it goes back on the shelf
+      const back = sale.itemId ? [sale.itemId, tookOf(sale)] : []; // what the sale took goes back on the shelf
+      await db.batch([["sales", "del", sale.id], ...st.payments.map((p) => ["payments", "del", p.id]), ...(await stockMoves(back))]);
       db.logChange("Sale deleted", `${sale.item} to ${c?.name}, ${ghs(sale.price)}, with ${st.payments.length} payment${st.payments.length === 1 ? "" : "s"}`);
       sheet.close(); render();
       toast("Sale deleted", "Undo", async () => {
-        await db.put("sales", sale); for (const p of st.payments) await db.put("payments", p);
-        if (item) { const now = await db.get("items", item.id); if (now) await db.put("items", { ...now, qty: Math.max(0, now.qty - 1) }); }
+        await db.batch([["sales", "put", sale], ...st.payments.map((p) => ["payments", "put", p]), ...(await stockMoves(back.length ? [back[0], -back[1]] : []))]);
         db.logChange("Undone", `Deleting the ${sale.item} sale`); render();
       });
-    });
+      return true;
+    }));
   });
+}
+// how many a sale took off the shelf: none if the stock count was already 0. Sales from before this was kept took one.
+const tookOf = (sale) => (sale.itemId ? sale.took ?? 1 : 0);
+// stock changes ready to save with others: [item id, how many to add, item id, how many to add, …]
+async function stockMoves(moves) {
+  const out = [];
+  for (let i = 0; i < moves.length; i += 2) { const it = await db.get("items", moves[i]); if (it && moves[i + 1]) out.push(["items", "put", { ...it, qty: Math.max(0, it.qty + moves[i + 1]) }]); }
+  return out;
 }
 async function paymentSheet(payId) {
   const data = await load(), p = data.payments.find((x) => x.id === payId);
@@ -544,24 +589,26 @@ async function paymentSheet(payId) {
       <button class="btn pri" type="submit">Save payment</button>
       <button class="btn ghost danger" type="button" id="delPay">Delete this payment</button>
     </form>`, (el) => {
-    $("#epf", el).addEventListener("submit", async (e) => {
-      e.preventDefault();
+    $("#epf", el).addEventListener("submit", once(async (e) => {
       const f = e.target, amount = roundMoney(num(f.amount.value));
       if (!(amount > 0)) { $("#eperr", el).textContent = "Enter an amount more than 0."; return; }
       if (amount > most + 0.004) { $("#eperr", el).textContent = `That's more than the ${ghs(most)} this sale can take.`; return; }
+      if (f.date.value > todayISO()) { $("#eperr", el).textContent = NOT_YET; return; }
       const after = { ...p, amount, paidOn: f.date.value || p.paidOn, method: f.method.value };
       await db.put("payments", after);
       db.logChange("Payment edited", `${c?.name}, ${sale.item}: ${ghs(p.amount)} on ${nice(p.paidOn)} → ${ghs(amount)} on ${nice(after.paidOn)}`);
       sheet.close(); render();
       toast("Payment saved", "Undo", async () => { await db.put("payments", p); db.logChange("Undone", `Editing a ${ghs(p.amount)} payment`); render(); });
-    });
-    $("#delPay", el).addEventListener("click", async () => {
+      return true;
+    }));
+    $("#delPay", el).addEventListener("click", once(async () => {
       if (!(await ask(`Delete this ${ghs(p.amount)} payment?`, `From ${c?.name} for ${sale.item}. You can undo it straight after.`, "Delete payment"))) return;
       await db.del("payments", p.id);
       db.logChange("Payment deleted", `${ghs(p.amount)} from ${c?.name} for ${sale.item}, paid ${nice(p.paidOn)}`);
       sheet.close(); render();
       toast("Payment deleted", "Undo", async () => { await db.put("payments", p); db.logChange("Undone", `Deleting a ${ghs(p.amount)} payment`); render(); });
-    });
+      return true;
+    }));
   });
 }
 
@@ -570,7 +617,7 @@ async function recoveredSheet() {
   const data = await load(), month = moneyRecovered(data.sales, data.payments, data.today.slice(0, 8) + "01", data.today), ever = moneyRecovered(data.sales, data.payments);
   const name = (id) => data.customers.find((c) => c.id === id)?.name || "";
   openSheet(`<h2 id="sheetTitle">Money recovered</h2>
-    <section class="hero" style="margin-top:0"><small>This month</small><div class="big num"><span>GH₵</span>${money(month.total)}</div><small>${month.count} payment${month.count === 1 ? "" : "s"} · ${month.sent} reminder${month.sent === 1 ? "" : "s"} sent</small></section>
+    <section class="hero" style="margin-top:0"><small>This month</small><div class="big num"><span>GH₵</span>${cash(month.total)}</div><small>${month.count} payment${month.count === 1 ? "" : "s"} · ${month.sent} reminder${month.sent === 1 ? "" : "s"} sent</small></section>
     <div class="tiles" style="margin-top:12px"><div class="tile"><small>Since you started</small><b class="num">${ghs(ever.total)}</b></div><div class="tile"><small>Customers who paid</small><b class="num">${ever.customers}</b></div></div>
     ${ever.rows.length ? `<div class="h"><h2>Payments after a reminder</h2></div><div class="list">${ever.rows.slice(0, 12).map((r) => `<div class="li hist"><span class="t"><b>${esc(name(r.customerId))} · ${esc(r.item)}</b><small>Reminded ${nice(r.remindedOn)}, paid ${nice(r.paidOn)} (${r.days} day${r.days === 1 ? "" : "s"} later)</small></span><span class="a num">${ghs(r.amount)}</span></div>`).join("")}</div>` : ""}
     <p class="hint">A payment counts when it comes in within ${RECOVER_DAYS} days after you send a reminder for that sale from Akonta.</p>
@@ -670,8 +717,10 @@ async function historyView() {
     ${out || `<div class="empty" style="margin-top:18px">Nothing recorded yet.</div>`}`;
 }
 
+const NOT_YET = "That date hasn't come yet. Use today, or the day they paid.";
 async function paySheet(customerId) {
   const data = await load(), c = data.customers.find((x) => x.id === customerId);
+  if (!c) return;
   const cs = customerState(c, data.sales, data.payments, data.today), open = cs.open;
   if (!open.length) return;
   const st = cs.worst, suggested = st.lateAmount || (st.next ? roundMoney(st.next.amount - st.next.paid) : st.balance);
@@ -684,16 +733,17 @@ async function paySheet(customerId) {
       <p class="err" id="perr"></p>
       <button class="btn gr" type="submit">Record payment</button>
     </form>`, (el) => {
-    $("#pf", el).addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const f = new FormData(e.target), amount = roundMoney(parseFloat(String(f.get("amount")).replace(/,/g, "")));
+    $("#pf", el).addEventListener("submit", once(async (e) => {
+      const f = new FormData(e.target), amount = roundMoney(num(f.get("amount")));
       const target = open.find((x) => x.sale.id === f.get("sale"));
       if (!(amount > 0)) { $("#perr", el).textContent = "Enter an amount more than 0."; return; }
       if (amount > target.balance + 0.004) { $("#perr", el).textContent = `That's more than the ${ghs(target.balance)} left.`; return; }
+      if (f.get("date") > todayISO()) { $("#perr", el).textContent = NOT_YET; return; }
       await db.put("payments", { id: db.uid(), saleId: target.sale.id, customerId, amount, paidOn: f.get("date") || data.today, method: f.get("method"), createdAt: Date.now() });
       db.logChange("Payment recorded", `${ghs(amount)} from ${c.name} for ${target.sale.item}`);
       sheet.close(); coinFlip(); toast(`${ghs(amount)} recorded`); render();
-    });
+      return true;
+    }));
   });
 }
 
@@ -737,10 +787,16 @@ async function priceCheckSheet() {
 }
 
 // ---------- new sale ----------
+// The sale being typed. It is also kept for this visit, so the phone closing the app half way (to answer a call, say) doesn't lose it.
 let draft = null;
+try { draft = JSON.parse(sessionStorage.getItem("akonta-draft")); } catch {}
+const keepDraft = () => { try { draft ? sessionStorage.setItem("akonta-draft", JSON.stringify(draft)) : sessionStorage.removeItem("akonta-draft"); } catch {} };
+const typed = () => !!draft && [draft.customerName, draft.item, draft.price, draft.cost].some((v) => String(v || "").trim());
 async function newSale(params) {
   const data = await load(), s = data.settings;
-  if (!draft || params.get("fresh") !== null || params.get("c") || params.get("name")) {
+  // start again only when the page is opened, not when it redraws or comes back after the phone closed it
+  const opened = lastRoute !== "" && lastRoute !== location.hash;
+  if (!typed() || (opened && (params.get("fresh") !== null || params.get("c") || params.get("name")))) {
     const pre = data.customers.find((c) => c.id === params.get("c"));
     draft = { customerId: pre?.id || "", customerName: pre?.name || params.get("name") || "", item: "", cost: "", price: "", how: "plan", deposit: "", count: s.defaultCount || 4, every: s.planEvery || "month", laterDue: addDays(data.today, s.laterDays || 14), firstDue: addDays(data.today, (s.planEvery === "week" ? 7 : s.firstDueDays) || 30) };
   }
@@ -773,11 +829,11 @@ async function newSale(params) {
       <div class="two stepnav"><button type="button" class="btn" id="back" hidden>Back</button><button type="button" class="btn pri" id="next">Next</button><button class="btn pri" type="submit" id="save" hidden>Save sale</button></div>
     </form>`;
 }
-const num = (v) => { const n = parseFloat(String(v ?? "").replace(/,/g, "")); return Number.isFinite(n) ? n : NaN; };
 function mountNewSale(settings) {
   const form = $("#sf");
   const howBox = () => {
     const counts = draft.every === "week" ? [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 26] : [1, 2, 3, 4, 5, 6, 8, 10, 12];
+    if (!counts.includes(+draft.count)) draft.count = Math.max(...counts.filter((n) => n <= draft.count)); // 26 weeks has no monthly match: use the nearest below
     $("#howBox").innerHTML = draft.how === "plan" ? `<div class="seg sm" role="group" aria-label="How often" style="margin-bottom:9px">${[["week", "Weekly"], ["month", "Monthly"]].map(([k, v]) => `<button type="button" data-every="${k}" aria-pressed="${draft.every === k}">${v}</button>`).join("")}</div>
       <div class="two"><label class="field"><span>Deposit</span><input name="deposit" inputmode="decimal" value="${esc(draft.deposit)}" placeholder="0"></label>
       <label class="field"><span>${draft.every === "week" ? "Weekly" : "Monthly"} payments</span><select name="count">${counts.map((n) => `<option ${n == draft.count ? "selected" : ""}>${n}</option>`).join("")}</select></label></div>
@@ -792,7 +848,7 @@ function mountNewSale(settings) {
       howBox(); update();
     }));
   };
-  const sync = () => { const f = new FormData(form); for (const [k, v] of f) draft[k] = v; draft.count = Number(draft.count) || 4; };
+  const sync = () => { const f = new FormData(form); for (const [k, v] of f) draft[k] = v; draft.count = Number(draft.count) || 4; keepDraft(); };
   const update = () => {
     sync();
     const cost = num(draft.cost), price = num(draft.price), deposit = draft.how === "full" ? price : num(draft.deposit) || 0;
@@ -844,6 +900,7 @@ function mountNewSale(settings) {
     form.querySelectorAll(".field").forEach((f) => f.classList.remove("bad"));
     if (step === 1 && !draft.customerName.trim()) return err("customerName", "Who is buying?");
     if (step === 1 && !draft.item.trim()) return err("item", "What are they buying?");
+    if (step === 2 && draft.cost.trim() && !(num(draft.cost) >= 0)) return err("cost", "Enter what you paid as a number, or leave it empty.");
     if (step === 2 && !(num(draft.price) > 0)) return err("price", "Enter the selling price.");
     go(step + 1);
   });
@@ -855,49 +912,59 @@ function mountNewSale(settings) {
   // picking an item from stock fills in what you pay and the usual price
   form.item?.addEventListener("change", async () => {
     const it = findItem(await db.all("items"), form.item.value);
-    if (!it || !form.isConnected) return;
-    if (form.cost && !form.cost.value) form.cost.value = it.cost;
-    if (form.price && !form.price.value) form.price.value = it.price;
-    sync(); draft.cost = draft.cost || String(it.cost); draft.price = draft.price || String(it.price); update();
+    if (!form.isConnected || !draft) return;
+    // fill in what's empty or was filled in for another item; never touch what was typed by hand
+    const was = draft.filled || {}, now = { cost: it ? String(it.cost) : "", price: it ? String(it.price) : "" };
+    for (const k of ["cost", "price"]) if (!form[k].value || form[k].value === was[k]) form[k].value = now[k];
+    draft.filled = now; update();
   });
   form.querySelectorAll("[data-how]").forEach((b) => b.addEventListener("click", () => {
     sync(); draft.how = b.dataset.how;
     form.querySelectorAll("[data-how]").forEach((x) => x.setAttribute("aria-pressed", x === b));
     howBox(); update();
   }));
-  $("#close").addEventListener("click", () => { draft = null; });
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault(); sync();
-    const err = $("#serr"), name = draft.customerName.trim(), item = draft.item.trim();
+  $("#close").addEventListener("click", () => { draft = null; keepDraft(); });
+  form.addEventListener("submit", once(async () => {
+    sync();
+    const err = $("#serr"), name = tidy(draft.customerName), item = tidy(draft.item);
     const price = roundMoney(num(draft.price)), cost = num(draft.cost);
     form.querySelectorAll(".field").forEach((f) => f.classList.remove("bad"));
     const bad = (n, msg) => { if (STEP_OF[n] && STEP_OF[n] !== step) go(STEP_OF[n]); form[n]?.closest(".field")?.classList.add("bad"); err.textContent = msg; form[n]?.focus(); };
     if (!name) return bad("customerName", "Who is buying?");
     if (!item) return bad("item", "What are they buying?");
     if (!(price > 0)) return bad("price", "Enter the selling price.");
-    const deposit = draft.how === "full" ? price : roundMoney(num(draft.deposit) || 0);
+    if (draft.cost.trim() && !(cost >= 0)) return bad("cost", "Enter what you paid as a number, or leave it empty.");
+    const deposit = draft.how === "full" ? price : roundMoney(String(draft.deposit).trim() ? num(draft.deposit) : 0);
+    if (Number.isNaN(deposit)) return bad("deposit", "Enter the amount paid now as a number, or leave it empty.");
     if (deposit < 0 || deposit > price) return bad("deposit", "The amount paid now can't be more than the price.");
-    if (draft.how === "later" && deposit >= price) return bad("deposit", "If it's all paid now, choose “Full now”.");
-    let cust = (await db.all("customers")).find((c) => c.name.toLowerCase() === name.toLowerCase());
-    if (!cust) { cust = { id: db.uid(), name, phone: "", area: "", createdAt: Date.now() }; await db.put("customers", cust); }
+    if (draft.how !== "full" && deposit >= price) return bad("deposit", "If it's all paid now, choose “Full now”.");
+    // everything this sale changes is saved in one go, so it can't end up half recorded
+    const changes = [], called = (await db.all("customers")).filter((c) => sameName(c.name, name));
+    let cust = called.find((c) => c.id === draft.customerId) || called[0];
+    if (!cust) { cust = { id: db.uid(), name, phone: "", area: "", createdAt: Date.now() }; changes.push(["customers", "put", cust]); }
     const today = todayISO();
     let plan = [];
     if (draft.how === "plan") plan = instalmentPlan({ price, deposit, count: draft.count, firstDue: draft.firstDue || addDays(today, 30), every: draft.every }).table;
     if (draft.how === "later") plan = [{ n: 1, due: draft.laterDue || addDays(today, 14), amount: roundMoney(price - deposit) }];
     const stocked = findItem(await db.all("items"), item);
-    if (stocked) { await db.put("items", { ...stocked, qty: Math.max(0, stocked.qty - 1) }); if (stocked.qty - 1 <= (stocked.reorderAt ?? 0)) setTimeout(() => toast(`${stocked.name}: ${Math.max(0, stocked.qty - 1)} left, time to reorder`), 2700); }
-    const sale = { id: db.uid(), customerId: cust.id, itemId: stocked?.id || null, item, cost: cost > 0 ? cost : null, price, deposit: draft.how === "full" ? 0 : deposit, soldOn: today, how: draft.how, every: draft.how === "plan" ? draft.every : null, plan, createdAt: Date.now() };
+    const took = stocked ? Math.min(1, Math.max(0, stocked.qty)) : 0;
+    if (took) changes.push(["items", "put", { ...stocked, qty: stocked.qty - 1 }]);
+    const lowNote = () => { if (stocked && stocked.qty - 1 <= (stocked.reorderAt ?? 0)) setTimeout(() => toast(`${stocked.name}: ${Math.max(0, stocked.qty - 1)} left, time to reorder`), 2700); }
+    const sale = { id: db.uid(), customerId: cust.id, itemId: stocked?.id || null, took, item, cost: cost > 0 ? cost : null, price, deposit: draft.how === "full" ? 0 : deposit, soldOn: today, how: draft.how, every: draft.how === "plan" ? draft.every : null, plan, createdAt: Date.now() };
     if (draft.how === "full") sale.plan = [];
-    await db.put("sales", sale);
-    db.logChange("Sale recorded", `${item} to ${cust.name} for ${ghs(price)}${draft.how === "plan" ? `, ${draft.count} ${draft.every}ly payments` : draft.how === "later" ? ", pay later" : ", paid in full"}`);
+    changes.push(["sales", "put", sale]);
     const paidNow = draft.how === "full" ? price : deposit;
-    if (paidNow > 0) await db.put("payments", { id: db.uid(), saleId: sale.id, customerId: cust.id, amount: paidNow, paidOn: today, method: "At sale", kind: draft.how === "full" ? "full-at-sale" : "deposit-at-sale", createdAt: Date.now() });
+    if (paidNow > 0) changes.push(["payments", "put", { id: db.uid(), saleId: sale.id, customerId: cust.id, amount: paidNow, paidOn: today, method: "At sale", kind: draft.how === "full" ? "full-at-sale" : "deposit-at-sale", createdAt: Date.now() }]);
+    await db.batch(changes);
+    lowNote();
+    db.logChange("Sale recorded", `${item} to ${cust.name} for ${ghs(price)}${draft.how === "plan" ? `, ${draft.count} ${draft.every}ly payments` : draft.how === "later" ? ", pay later" : ", paid in full"}`);
     const askPhone = !cust.phone && draft.how !== "full";
-    draft = null;
+    draft = null; keepDraft();
     toast("Sale saved");
     location.hash = `#/customer/${cust.id}`;
-    if (askPhone) setTimeout(() => customerSheet(cust, () => render()), 350);
-  });
+    if (askPhone) setTimeout(() => { if (location.hash === `#/customer/${cust.id}` && !sheet.open) customerSheet(cust, () => render()); }, 350);
+    return true;
+  }));
 }
 
 function whySheet(pc, safe) {
@@ -945,12 +1012,12 @@ async function logReminder(saleId, key) {
 let tone = null;
 async function remind(saleId) {
   const data = await load(), sale = data.sales.find((s) => s.id === saleId);
-  if (!sale) return `<div class="empty">That sale doesn't exist any more.</div>`;
+  if (!sale || !data.customers.some((x) => x.id === sale.customerId)) return `<div class="top"><a class="iconbtn" href="#/customers" aria-label="Back">${ico("back")}</a><h1>Not found</h1></div><div class="empty">That sale doesn't exist any more.</div>`;
   const c = data.customers.find((x) => x.id === sale.customerId), st = saleState(sale, data.payments, data.today), s = data.settings;
   const suggested = suggestTone(st.daysLate, st.timesLate, st.timesOnTime);
   tone = tone && TONES[tone] ? tone : startKey(c, s, suggested);
   const row = st.rows.find((r) => r.paid < r.amount - 0.004) || st.rows.at(-1);
-  const why = suggested === "friendly" ? (st.timesOnTime ? `${esc(c.name.split(" ")[0])} usually pays on time` : "it's early, so start gently") : suggested === "firm" ? `it's ${st.daysLate} days late` : st.daysLate >= 30 ? "it's a month or more late" : "payments have been late before";
+  const why = suggested === "friendly" ? (st.timesOnTime ? `${esc(c.name.split(" ")[0])} usually pays on time` : "it's early, so start gently") : suggested === "firm" ? `it's ${daysLate(st.daysLate)}` : st.daysLate >= 30 ? "it's a month or more late" : "payments have been late before";
   return `<div class="top"><a class="iconbtn" href="#/customer/${esc(c.id)}" aria-label="Back">${ico("back")}</a><h1>Remind ${esc(c.name.split(" ")[0])}</h1></div>
     <span class="label" style="margin-top:0">How should it sound?</span>
     <div class="tones" role="group" aria-label="Tone">${[["friendly", "Friendly"], ["firm", "Firm"], ["final", "Final"], ["twi", "Twi"], ["ga", "Ga"], ["ee", "Ewe"], ["ha", "Hausa"]].map(([k, v]) => `<button type="button" data-tone="${k}" aria-pressed="${tone === k}">${v}</button>`).join("")}</div>
@@ -989,7 +1056,7 @@ async function reminders() {
   const rows = list.map((c) => {
     const w = c.worst, key = startKey(c.customer, s, suggestTone(w.daysLate, w.timesLate, w.timesOnTime)), lang = LANGS.find((l) => l[0] === (c.customer.lang || s.reminderLang || "en"))[1];
     return `<div class="track"><a href="#/customer/${esc(c.customer.id)}" tabindex="-1" aria-hidden="true">${artTile(c.customer.name, "sm")}</a>
-      <a class="t" href="#/remind/${esc(w.sale.id)}"><b>${esc(c.customer.name)}</b><small class="${c.status === "late" ? "late" : "soon"}">${c.status === "late" ? c.daysLate + " days late" : "Due " + nice(w.next.due)} · ${ghs(w.lateAmount || w.next?.amount || w.balance)} · ${lang}${sentToday(w) ? " · sent today ✓" : ""}</small></a>
+      <a class="t" href="#/remind/${esc(w.sale.id)}"><b>${esc(c.customer.name)}</b><small class="${c.status === "late" ? "late" : "soon"}">${c.status === "late" ? daysLate(c.daysLate) : "Due " + nice(w.next.due)} · ${ghs(w.lateAmount || w.next?.amount || w.balance)} · ${lang}${sentToday(w) ? " · sent today ✓" : ""}</small></a>
       ${c.customer.phone ? `<button class="pillbtn sm ${sentToday(w) ? "" : "pri"}" data-send="${esc(w.sale.id)}" data-key="${key}">${ico("wa")}${sentToday(w) ? "Again" : "Send"}</button>` : `<a class="pillbtn sm" href="#/remind/${esc(w.sale.id)}">Add phone</a>`}</div>`;
   });
   const left = list.filter((c) => !sentToday(c.worst) && c.customer.phone).length;
@@ -1220,14 +1287,14 @@ async function stock() {
 }
 function mountStock() {
   $("#addItem")?.addEventListener("click", () => itemSheet());
-  $("#useTargets")?.addEventListener("click", async () => {
+  $("#useTargets")?.addEventListener("click", once(async () => {
     const s = await db.settings(); let n = 0;
     for (const it of await db.all("items")) {
       const t = lowestSafePrice({ cost: it.cost, targetMargin: s.targetMargin, deposit: 0, count: 0, yearlyRate: s.yearlyRate }).answer;
       if (it.price < t) { await db.put("items", { ...it, price: t }); db.logChange("Price raised to target", `${it.name}: ${ghs(it.price)} → ${ghs(t)}`); n++; }
     }
     toast(`${n} price${n === 1 ? "" : "s"} raised to your target`); render();
-  });
+  }));
   view.querySelectorAll("[data-item]").forEach((b) => b.addEventListener("click", async () => itemSheet(await db.get("items", b.dataset.item))));
 }
 // ---------- product photos ----------
@@ -1312,19 +1379,21 @@ async function itemSheet(it) {
         catch { b.classList.remove("busy"); toast("Couldn't save that picture. Try another one."); }
       }));
     });
-    f.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const name = f.name.value.trim(), cost = num(f.cost.value), price = num(f.price.value), qty = Math.round(num(f.qty.value) || 0) + Math.round(num(f.add?.value) || 0), reorderAt = Math.round(num(f.reorderAt.value) || 0);
-      const err = (m) => ($("#iterr", el).textContent = m);
+    f.addEventListener("submit", once(async () => {
+      const count = (x) => (x?.value.trim() ? Math.round(num(x.value)) : 0); // empty is 0; words are not a number
+      const name = tidy(f.name.value), cost = num(f.cost.value), price = num(f.price.value), qty = count(f.qty) + count(f.add), reorderAt = count(f.reorderAt);
+      const err = (m) => { $("#iterr", el).textContent = m; };
       if (!name) return err("What is the item called?");
       if (!(cost > 0) || !(price > 0)) return err("Enter what you pay and what you sell it for.");
+      if (Number.isNaN(qty) || Number.isNaN(reorderAt)) return err("Stock and reorder must be numbers, such as 20.");
       if (qty < 0) return err("Stock can't be below 0.");
       const clash = (await db.all("items")).find((x) => sameItem(x.name, name) && x.id !== it?.id);
       if (clash) return err(`${clash.name} is already in your stock.`);
       await db.put("items", { ...(it || { id: db.uid(), createdAt: Date.now() }), name, cost, price, qty, reorderAt, photo, photoCredit: photo ? credit : null });
       db.logChange(it ? "Stock item edited" : "Stock item added", `${name}: ${qty} in stock, sells for ${ghs(price)}${it && it.price !== price ? ` (was ${ghs(it.price)})` : ""}`);
       sheet.close(); toast(it ? "Item saved" : "Item added"); render();
-    });
+      return true;
+    }));
     $("#itReorder", el)?.addEventListener("click", () => {
       const s = data.settings;
       calcSheet({ title: `Reorder ${it.name}`, kind: "reorderPlan", intro: "Order too often and transport eats your profit; order too much and your money sits on the shelf.",
@@ -1372,7 +1441,7 @@ async function settingsView(open) {
         <p class="hint">Forgot the PIN? It can't be reset from here. Clear Akonta's data in your phone's settings, then restore your last backup.</p>`
       : `<button class="btn pri" type="button" id="pinOn">Set a PIN</button>`)}
     ${group("backup", `${lb}. Your records live only on this phone. Save a backup file every week and keep it somewhere safe, such as your own WhatsApp chat.`,
-      `<div class="two"><button class="btn" type="button" id="exp">Save backup</button><label class="btn" for="imp">Restore</label></div><input type="file" id="imp" accept="application/json,.json" hidden>
+      `<div class="two"><button class="btn" type="button" id="exp">Save backup</button><label class="btn" for="imp">Restore</label></div><input type="file" id="imp" hidden>
       <p class="hint">${safe ? "This phone has agreed not to clear Akonta's records when it runs low on space." : "This phone may clear website data when it runs low on space. Adding Akonta to your home screen helps it keep your records."} Home reminds you when your last backup is ${BACKUP_EVERY} days old.</p>`)}
     ${group("data", `${keep ? "Saved on this phone." : "This browser can't save data here, so nothing will be kept after you close it."} Akonta never sends your records anywhere.`,
       `<button class="btn ghost" type="button" id="sample2">Load a sample shop</button><button class="btn ghost danger" type="button" id="wipe">Delete everything</button>`)}`;
@@ -1398,12 +1467,12 @@ function mountSettings() {
   $("#pinChange")?.addEventListener("click", async () => { if (!(await askCurrent("Change PIN"))) return; if (await setPinFlow()) { db.logChange("PIN changed", "A new PIN was set"); toast("PIN changed"); render(); } });
   $("#pinOff")?.addEventListener("click", async () => {
     if (!(await askCurrent("Turn off the PIN"))) return;
-    const s = await db.settings(); await db.saveSettings({ ...s, pin: null }); db.logChange("PIN lock turned off", "The app no longer asks for a PIN"); toast("PIN turned off"); render();
+    await db.patchSettings({ pin: null }); db.logChange("PIN lock turned off", "The app no longer asks for a PIN"); toast("PIN turned off"); render();
   });
   $("#darkToggle")?.addEventListener("change", async (e) => {
     const theme = e.target.checked ? "dark" : "light";
     applyTheme(theme); $("#lookSub").textContent = theme === "light" ? "Light mode" : "Dark mode";
-    const s = await db.settings(); await db.saveSettings({ ...s, theme });
+    await db.patchSettings({ theme });
   });
   const form = $("#setf");
   if (!form) return;
@@ -1418,7 +1487,9 @@ function mountSettings() {
   };
   if (form.targetMargin) { live(); form.targetMargin.addEventListener("input", live); form.yearlyRate.addEventListener("input", live); }
   const save = async (name, value, label) => {
-    const s = await db.settings(), was = s[name]; await db.saveSettings({ ...s, [name]: value }); toast("Saved");
+    const s = await db.settings(), was = s[name];
+    try { await db.patchSettings({ [name]: value }); } catch (e) { return failed(e); }
+    toast("Saved");
     if (String(was) !== String(value)) db.logChange("Setting changed", `${label || name}: ${was ?? "none"} → ${value}`);
   };
   const labelOf = (el) => el.closest(".field")?.querySelector("span")?.textContent || el.name;
@@ -1437,61 +1508,73 @@ function mountSettings() {
     if (name === "theme") applyTheme(b.dataset.v);
     save(name, b.dataset.v);
   }));
-  $("#exp")?.addEventListener("click", async () => { if (await saveBackup()) { toast("Backup saved"); render(); } });
+  $("#exp")?.addEventListener("click", once(async () => { if (await saveBackup()) { toast("Backup saved"); render(); } }));
   $("#imp")?.addEventListener("change", async (e) => {
     const file = e.target.files[0]; e.target.value = ""; if (file) restoreSheet(file);
   });
-  $("#sample2")?.addEventListener("click", async () => { await loadSample(); toast("Sample shop loaded"); location.hash = "#/"; });
-  $("#wipe")?.addEventListener("click", async () => {
+  $("#sample2")?.addEventListener("click", once(async () => { await sampleShop("Sample shop loaded"); location.hash = "#/"; return true; }));
+  $("#wipe")?.addEventListener("click", once(async () => {
     if (!(await ask("Delete everything?", "Every customer, sale, payment and stock item on this phone will go. This can't be undone, so save a backup first.", "Delete everything"))) return;
-    for (const st of ["customers", "sales", "payments", "items", "history"]) await db.clear(st);
+    await db.batch(["customers", "sales", "payments", "items", "history"].map((st) => [st, "clear"]));
+    draft = null; keepDraft();
     await db.logChange("Everything deleted", "All customers, sales, payments and stock on this phone");
     toast("Everything deleted"); location.hash = "#/";
-  });
+    return true;
+  }));
 }
 
 // A clearly-labelled sample shop, so people can try Akonta before typing their own records
+async function sampleShop(msg) {
+  const before = await db.exportAll();
+  await loadSample(); db.logChange("Sample shop loaded", "Made-up customers and stock to try the app");
+  toast(msg, "Undo", async () => { await db.importAll(before); toast("Sample shop removed"); render(); });
+}
 async function loadSample() {
   // loading it again replaces the old sample (and its payments) instead of adding a second copy
-  const old = new Set((await db.all("sales")).filter((x) => x.sample).map((x) => x.id));
-  for (const p of await db.all("payments")) if (p.sample || old.has(p.saleId)) await db.del("payments", p.id);
-  for (const st of ["customers", "sales", "items"]) for (const r of await db.all(st)) if (r.sample) await db.del(st, r.id);
+  const changes = [], add = (st, v) => changes.push([st, "put", v]), sales = await db.all("sales"), real = sales.filter((x) => !x.sample);
+  const old = new Set(sales.filter((x) => x.sample).map((x) => x.id)), kept = { customers: [], items: [] };
+  for (const id of old) changes.push(["sales", "del", id]);
+  for (const p of await db.all("payments")) if (p.sample || old.has(p.saleId)) changes.push(["payments", "del", p.id]);
+  // sample customers and items that real sales have used stay: they belong to the shop now
+  for (const r of await db.all("customers")) r.sample && !real.some((s) => s.customerId === r.id) ? changes.push(["customers", "del", r.id]) : kept.customers.push(r);
+  for (const r of await db.all("items")) r.sample && !real.some((s) => s.itemId === r.id) ? changes.push(["items", "del", r.id]) : kept.items.push(r);
   const t = todayISO(), d = (n) => addDays(t, n);
   const people = [["Kwame Mensah", "0241234567", "Madina"], ["Efua Asante", "0209876543", "Adenta"], ["Yaw Boateng", "0551112222", "Madina"], ["Abena Owusu", "0273334444", "Legon"],
     ["Ama Serwaa", "0245556666", "Dome"], ["Kofi Asare", "0207778888", "Adenta"]];
   const ids = [];
-  for (const [name, phone, area] of people) { const id = db.uid(); ids.push(id); await db.put("customers", { id, name, phone, area, createdAt: Date.now(), sample: true }); }
-  const mk = async (ci, item, cost, price, deposit, soldOffset, count, paidRows, lateBy = 0) => {
+  for (const [name, phone, area] of people) { const have = kept.customers.find((c) => sameName(c.name, name)); if (have) { ids.push(have.id); continue; } const id = db.uid(); ids.push(id); add("customers", { id, name, phone, area, createdAt: Date.now(), sample: true }); }
+  const mk = (ci, item, cost, price, deposit, soldOffset, count, paidRows, lateBy = 0) => {
     const soldOn = d(soldOffset), plan = instalmentPlan({ price, deposit, count, firstDue: addDays(soldOn, 30) }).table;
     const sale = { id: db.uid(), customerId: ids[ci], item, cost, price, deposit, soldOn, how: "plan", plan, createdAt: Date.now(), sample: true };
-    await db.put("sales", sale);
-    if (deposit) await db.put("payments", { id: db.uid(), saleId: sale.id, customerId: ids[ci], amount: deposit, paidOn: soldOn, method: "At sale", kind: "deposit-at-sale", createdAt: Date.now(), sample: true });
-    for (let k = 0; k < paidRows; k++) await db.put("payments", { id: db.uid(), saleId: sale.id, customerId: ids[ci], amount: plan[k].amount, paidOn: addDays(plan[k].due, k === paidRows - 1 ? lateBy : 0), method: "MoMo", createdAt: Date.now() + k, sample: true });
+    add("sales", sale);
+    if (deposit) add("payments", { id: db.uid(), saleId: sale.id, customerId: ids[ci], amount: deposit, paidOn: soldOn, method: "At sale", kind: "deposit-at-sale", createdAt: Date.now(), sample: true });
+    for (let k = 0; k < paidRows; k++) add("payments", { id: db.uid(), saleId: sale.id, customerId: ids[ci], amount: plan[k].amount, paidOn: addDays(plan[k].due, k === paidRows - 1 ? lateBy : 0), method: "MoMo", createdAt: Date.now() + k, sample: true });
   };
-  await mk(0, "Tecno Spark 20", 1300, 1500, 300, -69, 4, 1, 0);
-  await mk(1, "Fridge", 2100, 2500, 500, -58, 8, 1, 0);
-  await mk(2, "Earbuds", 180, 240, 0, -27, 2, 0);
-  await mk(3, "Samsung A15", 1450, 1700, 400, -12, 4, 0);
+  mk(0, "Tecno Spark 20", 1300, 1500, 300, -69, 4, 1, 0);
+  mk(1, "Fridge", 2100, 2500, 500, -58, 8, 1, 0);
+  mk(2, "Earbuds", 180, 240, 0, -27, 2, 0);
+  mk(3, "Samsung A15", 1450, 1700, 400, -12, 4, 0);
   // Ama paid two blender instalments, each smaller and later than the last; Kofi pays on time
   const soldA = d(-95), planA = instalmentPlan({ price: 600, deposit: 100, count: 4, firstDue: addDays(soldA, 15) }).table;
   const blender = { id: db.uid(), customerId: ids[4], item: "Blender", cost: 430, price: 600, deposit: 100, soldOn: soldA, how: "plan", plan: planA, createdAt: Date.now(), sample: true };
   blender.reminders = [[0, 9], [1, 17], [2, 4]].map(([k, late]) => ({ on: addDays(planA[k].due, late), key: "firm" }));
-  await db.put("sales", blender);
-  await db.put("payments", { id: db.uid(), saleId: blender.id, customerId: ids[4], amount: 100, paidOn: soldA, method: "At sale", kind: "deposit-at-sale", createdAt: Date.now(), sample: true });
-  for (const [k, amt, late] of [[0, 125, 12], [1, 90, 20], [2, 60, 8]]) await db.put("payments", { id: db.uid(), saleId: blender.id, customerId: ids[4], amount: amt, paidOn: addDays(planA[k].due, late), method: "MoMo", createdAt: Date.now() + k, sample: true });
-  await mk(5, "Speaker", 260, 340, 40, -75, 3, 2, 0);
+  add("sales", blender);
+  add("payments", { id: db.uid(), saleId: blender.id, customerId: ids[4], amount: 100, paidOn: soldA, method: "At sale", kind: "deposit-at-sale", createdAt: Date.now(), sample: true });
+  for (const [k, amt, late] of [[0, 125, 12], [1, 90, 20], [2, 60, 8]]) add("payments", { id: db.uid(), saleId: blender.id, customerId: ids[4], amount: amt, paidOn: addDays(planA[k].due, late), method: "MoMo", createdAt: Date.now() + k, sample: true });
+  mk(5, "Speaker", 260, 340, 40, -75, 3, 2, 0);
   for (const [name, cost, price, qty, reorderAt] of [["Tecno Spark 20", 1300, 1500, 2, 1], ["Samsung A15", 1450, 1700, 3, 1], ["Fridge", 2100, 2500, 1, 0], ["Earbuds", 180, 240, 6, 2],
     ["Phone case", 15, 35, 25, 8], ["Charger", 45, 70, 4, 5], ["Blender", 430, 600, 2, 1], ["Speaker", 260, 340, 1, 1]])
-    await db.put("items", { id: db.uid(), name, cost, price, qty, reorderAt, createdAt: Date.now(), sample: true });
+    if (!findItem(kept.items, name)) add("items", { id: db.uid(), name, cost, price, qty, reorderAt, createdAt: Date.now(), sample: true });
   // everyday cash sales over the last eight weeks
   const cash = [[0, "Phone case", 15, 35, -60], [0, "Charger", 45, 70, -55], [3, "Phone case", 15, 35, -10], [3, "Charger", 45, 70, -9], [1, "Charger", 45, 70, -40],
     [5, "Earbuds", 180, 240, -50], [4, "Phone case", 15, 35, -45], [5, "Charger", 45, 70, -30], [4, "Earbuds", 180, 240, -20], [5, "Phone case", 15, 35, -16],
     [2, "Charger", 45, 70, -5], [1, "Phone case", 15, 35, -2], [4, "Charger", 45, 70, -33], [0, "Earbuds", 180, 240, -24]];
   for (const [ci, item, cost, price, off] of cash) {
     const sale = { id: db.uid(), customerId: ids[ci], item, cost, price, deposit: 0, soldOn: d(off), how: "full", plan: [], createdAt: Date.now(), sample: true };
-    await db.put("sales", sale);
-    await db.put("payments", { id: db.uid(), saleId: sale.id, customerId: ids[ci], amount: price, paidOn: sale.soldOn, method: "Cash", kind: "full-at-sale", createdAt: Date.now(), sample: true });
+    add("sales", sale);
+    add("payments", { id: db.uid(), saleId: sale.id, customerId: ids[ci], amount: price, paidOn: sale.soldOn, method: "Cash", kind: "full-at-sale", createdAt: Date.now(), sample: true });
   }
+  await db.batch(changes);
 }
 
 // "Up next": the most urgent customer, always one tap away (like a mini player)
@@ -1502,7 +1585,7 @@ async function upNext(hash) {
   const data = await load(), c = overview(data, data.today).chase[0];
   if (!c) { hide(); return; }
   const late = c.status === "late";
-  bar.innerHTML = `<a class="un-main" href="#/customer/${esc(c.customer.id)}">${artTile(c.customer.name, "sm")}<span class="t"><small>Up next</small><b>${esc(c.customer.name)}</b><small class="${late ? "late" : "soon"}">${late ? ghs(c.lateAmount) + " · " + c.daysLate + " days late" : ghs(c.worst.next.amount - c.worst.next.paid) + " · due " + nice(c.worst.next.due)}</small></span></a>
+  bar.innerHTML = `<a class="un-main" href="#/customer/${esc(c.customer.id)}">${artTile(c.customer.name, "sm")}<span class="t"><small>Up next</small><b>${esc(c.customer.name)}</b><small class="${late ? "late" : "soon"}">${late ? ghs(c.lateAmount) + " · " + daysLate(c.daysLate) : ghs(c.worst.next.amount - c.worst.next.paid) + " · due " + nice(c.worst.next.due)}</small></span></a>
     ${late ? `<a class="un-btn" href="#/remind/${esc(c.worst.sale.id)}" aria-label="Remind ${esc(c.customer.name)}">${ico("wa")}</a>` : `<button class="un-btn" id="unPay" aria-label="Record payment">${ico("cash")}</button>`}`;
   bar.hidden = false; document.body.classList.add("has-upnext");
   $("#unPay")?.addEventListener("click", () => paySheet(c.customer.id));
@@ -1537,14 +1620,25 @@ const routes = [
   [/^#\/report$/, "insights", () => reportView(), mountReport],
   [/^#\/privacy$/, "settings", () => privacyView(), null],
 ];
-let lastRoute = "";
+let lastRoute = "", shownDay = "", turn = 0, newVersion = false;
+// nothing half typed and no box open: a good moment to redraw or reload
+const quiet = () => !sheet.open && !document.querySelector(".askbox,.pinpad,.tour,.toast") && !(location.hash.startsWith("#/sale/new") && typed())
+  && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && !document.activeElement?.isContentEditable;
 async function render() {
+  const mine = ++turn; // if another page is asked for while this one loads, this one stops
   const hash = location.hash || "#/";
   let match = null, route = routes[0];
   for (const r of routes) { const m = hash.match(r[0]); if (m) { match = m; route = r; break; } }
   if (!match) { location.hash = "#/"; return; }
   if (!hash.startsWith("#/remind")) tone = null;
-  const html = await route[2](match);
+  let html, broken = false;
+  try { html = await route[2](match); }
+  catch (e) { // one page failing must not leave a blank app
+    console.error(e); broken = true;
+    html = `<div class="top"><a class="iconbtn" href="#/" aria-label="Back">${ico("back")}</a><h1>This page didn't open</h1></div><div class="empty">Your records are still on this phone. Close Akonta and open it again. If it keeps happening, use “Report a problem” in Settings.</div>`;
+  }
+  if (mine !== turn) return;
+  shownDay = todayISO();
   const changed = hash !== lastRoute; lastRoute = hash;
   const swap = () => { view.innerHTML = `<div class="${changed ? "view" : ""}">${html}</div>`; view.dataset.screen = hash.startsWith("#/customer/") ? "album" : route[1]; };
   // smooth page change where the browser supports it (cheap: the browser does the animation)
@@ -1553,27 +1647,39 @@ async function render() {
     const vt = document.startViewTransition(swap);
     vt.ready.catch(() => {}); vt.finished.catch(() => {});
     await vt.updateCallbackDone.catch(() => {});
+    if (mine !== turn) return;
   } else swap();
   upNext(hash);
   tilt();
   document.querySelectorAll(".tabbar a").forEach((a) => (a.dataset.tab === route[1] ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
-  if (route[3]) await route[3](match);
+  if (route[3] && !broken) await route[3](match);
   if (changed) { scrollTo(0, 0); view.focus({ preventScroll: true }); }
 }
-addEventListener("hashchange", render);
+addEventListener("hashchange", () => {
+  // the phone's Back button can change the page under an open box: close the box with it
+  if (sheet.open) sheet.close();
+  document.querySelectorAll("dialog.askbox").forEach((d) => { d.dispatchEvent(new Event("cancel", { cancelable: true })); d.remove(); });
+  document.activeElement?.blur?.(); // whatever was being typed belonged to the last page
+  if (newVersion && quiet()) { location.reload(); return; }
+  render();
+});
+// anything that failed without its own message (nearly always storage) is still said out loud
+addEventListener("unhandledrejection", (e) => { if (e.reason instanceof DOMException && e.reason.name !== "AbortError") failed(e.reason); });
 addEventListener("keydown", (e) => { if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !document.activeElement.isContentEditable) { const q = $("#q"); if (q) { e.preventDefault(); q.focus(); } } });
 
 (async () => {
   applyTheme((await db.settings()).theme);
   if ((await db.settings()).pin) lockNow();
-  if (!(await db.persistent())) $("#banner").innerHTML = `<div class="banner">Preview mode: this browser can't save data here, so nothing is kept after you close it.</div>`;
+  if (!(await db.persistent())) $("#banner").innerHTML = `<div class="banner">${inPreview ? "Preview mode: this browser can't save data here, so nothing is kept after you close it." : "Akonta can't save on this phone right now, so nothing you record will be kept. Close it, free some space, then open it again."}</div>`;
+  await db.repair().catch(() => {});
   await render();
   if ((await db.all("customers")).length || (await db.all("items")).length) protectStorage();
   if (!(await db.settings()).toured && !/[?&]notour/.test(location.search) && (location.hash === "" || location.hash === "#/")) startTour();
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
     // when a new version takes over, reload once so the phone shows it now, not on the next visit
-    const hadOne = !!navigator.serviceWorker.controller; let reloaded = false;
-    navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadOne && !reloaded && !sheet.open && !document.querySelector(".pinpad")) { reloaded = true; location.reload(); } });
+    const hadOne = !!navigator.serviceWorker.controller; 
+    // (never in the middle of typing: then it waits for the next change of page)
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (!hadOne || newVersion) return; newVersion = true; if (quiet()) location.reload(); });
     navigator.serviceWorker.register("sw.js").then((r) => r.update()).catch(() => {});
   }
 })();

@@ -4,6 +4,18 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Fixed (24 Dec): getting the app solid
+- **Nothing recorded twice.** A double tap on Save sale, Record payment or Add item saves once.
+- **Nothing half saved.** A sale with its customer, stock and payment is saved in one step, and so is restoring a backup. If the phone runs out of space, the old records stay and the app says it couldn't save.
+- **Amounts are read properly.** "1 500", "GH₵1,500" and "12,50" work; before, "1 500" was saved as GH₵1. Text such as "12abc" is refused instead of guessed.
+- **Stock counts.** Deleting a sale only returns what the sale took, and correcting a sale's item moves the stock too. Changing the item in a new sale also changes the cost and price that were filled in for it.
+- **Who owes what.** A full payment that is later deleted or reduced shows as owed and is chased. Payments can't be dated in the future. Big amounts show their pesewas. Two customers can't share a name, and a sale from a customer's page always goes to that customer.
+- **Backup and PIN.** Backup files no longer hold the PIN, and an old backup can't lock the owner out. Damaged records in a file are left out, with a warning. Any file can be picked, as some phones greyed out backups received on WhatsApp.
+- **Sample shop.** Loading it can be undone, and loading it again no longer removes customers that real sales belong to. Sales that had lost their customer come back under "Unknown customer".
+- **Opening.** Akonta opens from the phone straight away, with or without data, instead of waiting for a slow network. New versions download whole, then switch, never in the middle of typing.
+- **Coming back.** A half-typed sale survives the phone closing the app, the day changes when the app is left open overnight, the Back button closes an open box, and one damaged record or page no longer blanks the app.
+- Editing a phone number no longer changes that customer's reminder language.
+
 ### Added (24 Dec)
 - Total and change: a till on Insights. Tap items from Stock (or type a price) to add them up, enter what the customer gave, and see the change. It replaces the change calculator, and doesn't record a sale.
 

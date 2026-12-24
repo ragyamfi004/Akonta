@@ -33,7 +33,7 @@ flowchart TB
 | Phone maths | `app/js/maths.js`, `app/js/rules.js`, `app/js/engines.js` | Fast copies of the Python functions the screens need | Screens |
 | Insights glue | `app/js/insights.js` | Turns records into engine inputs: weekly sales, payer records, baskets, areas to visit, money recovered | Screens, storage |
 | Maths engines | `py/akonta/**` | The tested source of truth: pure Python functions that return a `Result` | HTML, the browser, storage |
-| Offline | `app/sw.js`, `app/manifest.webmanifest` | Caches the app so it opens with no data; makes it installable | Everything else |
+| Offline | `app/sw.js`, `app/manifest.webmanifest` | Opens the app from the phone, with or without data; downloads each new version whole, then switches (the version is filled in at deploy) | Everything else |
 
 The most important rule: **the maths never imports anything web-related or storage-related.**
 

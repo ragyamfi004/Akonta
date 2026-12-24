@@ -10,7 +10,9 @@ export const addDays = (iso, n) => todayISO(new Date(Date.parse(iso + "T12:00:00
 export function schedule(sale) {
   const rows = [];
   if (sale.deposit > 0) rows.push({ due: sale.soldOn, amount: sale.deposit, kind: "deposit" });
-  for (const r of sale.plan || []) rows.push({ due: r.due, amount: r.amount, kind: "payment", n: r.n });
+  for (const r of sale.plan || []) if (r.amount > 0) rows.push({ due: r.due, amount: r.amount, kind: "payment", n: r.n });
+  // paid in full on the day: if that payment is later removed or made smaller, the rest is owed from that day
+  if (!rows.length && sale.price > 0) rows.push({ due: sale.soldOn, amount: sale.price, kind: "full" });
   return rows;
 }
 
@@ -85,9 +87,18 @@ export function overview({ customers, sales, payments }, today = todayISO()) {
 
 // 024 123 4567 → 233241234567, for WhatsApp links
 export function waNumber(phone) {
-  const d = String(phone || "").replace(/\D/g, "");
+  const d = String(phone || "").replace(/\D/g, "").replace(/^00/, "");
   if (!d) return "";
-  if (d.startsWith("233")) return d;
+  if (d.startsWith("233")) return d.replace(/^2330/, "233"); // +233 024… written with the extra 0
   if (d.startsWith("0")) return "233" + d.slice(1);
   return d.length === 9 ? "233" + d : d;
+}
+
+// What someone typed as an amount: "1,500", "1 500", "GH₵1,500.50" and "12,50" all work.
+// Anything else ("12abc", "1,5000") is not a number: the app asks again instead of guessing.
+export function parseAmount(v) {
+  let s = String(v ?? "").replace(/GH₵|GHS|GHC|₵/gi, "").replace(/[\s\u00a0\u202f]/g, "").replace(/%$/, "");
+  if (/^-?\d+,\d{1,2}$/.test(s)) s = s.replace(",", ".");
+  else if (/^-?\d{1,3}(,\d{3})+(\.\d*)?$/.test(s)) s = s.replace(/,/g, "");
+  return /^-?(\d+\.?\d*|\.\d+)$/.test(s) ? parseFloat(s) : NaN;
 }
