@@ -175,6 +175,13 @@ check("weekly and monthly each remember their own choices", async (page) => {
   await page.click('[data-every="month"]'); await page.selectOption("[name=count]", "5"); await page.click('[data-every="week"]'); eq([await page.inputValue("[name=count]"), await page.inputValue("[name=firstDue]")], ["16", DAY(3)], "weekly");
   await page.click('[data-every="month"]'); eq(await page.inputValue("[name=count]"), "5", "monthly");
 });
+check("a tiny amount can't be split into payments of nothing", async (page) => {
+  await toStep3(page, "Ama", "Sweet", "", "0.05"); await page.selectOption("[name=count]", "6"); await page.click("#save"); await page.waitForTimeout(300); eq((await all(page, "sales")).length, 0, "sales"); eq((await all(page, "customers")).length, 0, "customers");
+  await page.selectOption("[name=count]", "1"); await page.click("#save"); await page.waitForTimeout(400); eq((await all(page, "sales"))[0].plan.map((r) => r.amount), [0.05], "plan");
+});
+check("tapping again while a page closes does no harm", async (page) => {
+  await go(page, "#/sale/new?fresh"); await page.fill("[name=customerName]", "Ama"); await page.evaluate(() => { document.querySelector("#close").click(); document.querySelector("#next").click(); document.querySelector("[name=item]").dispatchEvent(new Event("input", { bubbles: true })); }); await page.waitForTimeout(300);
+});
 check("Your shop saves everything with one button, and offers it if you leave", async (page) => {
   await go(page, "#/settings/shop"); for (const [k, v] of [["ownerName", "Ama"], ["shopName", "Ama's Phones"], ["momo", "024 000 0000"]]) await page.fill(`[name=${k}]`, v);
   const saved = async () => { const s = (await all(page, "settings"))[0] || {}; return [s.ownerName || "", s.shopName || "", s.momo || ""]; };

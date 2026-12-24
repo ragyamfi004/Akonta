@@ -5,7 +5,9 @@ All notable changes to Akonta. Newest first.
 ## [Unreleased]
 
 ### Fixed (24 Dec): getting the app solid
-- After the PIN, you're back on the screen you left, with anything half typed still there. If the phone closed Akonta in the background, opening it within 30 minutes returns to the same screen, and a half-typed sale is kept for the day, at the same step.
+- After the PIN, you're back on the screen you left, with anything half typed still there, even if Back was pressed on the lock screen. If the phone closed Akonta in the background, opening it within 30 minutes returns to the same screen, and a half-typed sale is kept for the day, at the same step.
+- A very small amount can't be split into more payments than it has pesewas, which made a payment below 0.
+- Tapping again while a page is closing no longer causes an error, and a phone unlocked the next morning shows the new day.
 - Weekly and monthly payments each remember the number of payments and first date you chose when you switch between them.
 - **Nothing recorded twice.** A double tap on Save sale, Record payment or Add item saves once.
 - **Nothing half saved.** A sale with its customer, stock and payment is saved in one step, and so is restoring a backup. If the phone runs out of space, the old records stay and the app says it couldn't save.
