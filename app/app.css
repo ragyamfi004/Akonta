@@ -44,7 +44,6 @@ a{color:inherit;text-decoration:none}
 /* large titles */
 .lt{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:10px 0 14px}
 .lt h1{font-size:34px;line-height:1.05;margin:2px 0 0;font-weight:800;letter-spacing:-.03em}
-.me{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 13px Inter;flex:none;box-shadow:0 0 0 1px var(--line)}
 .top{display:flex;align-items:center;gap:10px;margin:6px 0 16px}
 .top h1{font-size:20px;margin:0;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .iconbtn{width:38px;height:38px;border-radius:50%;background:var(--s3);border:0;display:grid;place-items:center;cursor:pointer;flex:none;color:var(--ink);transition:background .2s,transform .15s var(--ease)}

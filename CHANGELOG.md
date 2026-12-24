@@ -26,6 +26,7 @@ All notable changes to Akonta. Newest first.
 - Insights is shorter: the most used calculators have their own rows, and the budget split, supplier discount and cost of credit share "More calculators".
 
 ### Removed (24 Dec)
+- The round Settings button at the top of Home. Settings is in the tab bar.
 - Collection route, from the app and the website. The formula stays in `py/akonta/routes`, tested but unused.
 
 ### Added (23 Dec)
