@@ -49,6 +49,19 @@ assert.equal(waNumber("00233 24 123 4567"), "233241234567");
 // Amounts as people type them; anything unclear is refused rather than guessed
 for (const [typed, want] of [["1500", 1500], ["1,500", 1500], ["1 500", 1500], ["GH₵ 1,500.50", 1500.5], ["12,50", 12.5], ["1,234,567", 1234567], [".5", 0.5], ["15%", 15], ["-3", -3], [20, 20]]) assert.equal(parseAmount(typed), want, typed);
 for (const typed of ["", " ", null, "abc", "12abc", "1,5000", "1.2.3", "10-12", "1e9"]) assert.ok(Number.isNaN(parseAmount(typed)), String(typed));
+// Finding an item: best sellers first, then what's typed, then near spellings
+{
+  const { findItems, soldLately } = await import("../../app/js/insights.js");
+  const items = [["Earphones", 3], ["Phone case", 9], ["Rice", 0], ["Samsung A15", 2]].map(([name, qty]) => ({ name, qty }));
+  const names = (q, sold) => findItems(items, q, sold).items.map((i) => i.name);
+  const sold = soldLately([{ item: "samsung a15 ", soldOn: "2026-12-20" }, { item: "Rice", soldOn: "2026-12-20" }, { item: "Phone case", soldOn: "2026-06-01" }], "2026-12-24");
+  assert.deepEqual(sold, { "samsung a15": 1, rice: 1 });
+  assert.deepEqual(names("", sold), ["Samsung A15", "Earphones", "Phone case", "Rice"]);
+  assert.deepEqual(names("pho"), ["Phone case", "Earphones"]);
+  assert.deepEqual(names("samsnug"), ["Samsung A15"]); // two letters swapped
+  assert.deepEqual(names("fone"), []); assert.deepEqual(names("rcie"), ["Rice"]); assert.deepEqual(names("ric x"), []);
+  assert.equal(findItems(items, "samsung").close, false); assert.equal(findItems(items, "samsug").close, true);
+}
 console.log("ledger: all checks passed");
 
 // Money recovered, hand-worked: reminded on 1 Dec and 20 Dec.

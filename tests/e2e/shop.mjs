@@ -120,11 +120,66 @@ check("pesewas are shown in the big amounts", async (page) => {
   ok((await page.innerText(".ledger .big")).includes("800.50"), "home: " + await page.innerText(".ledger .big")); await go(page, "#/customer/c1"); ok((await page.innerText(".albumhead .big")).includes("800.50"), "customer page");
 });
 check("weekly count is kept close when switching to monthly", async (page) => {
-  await toStep3(page, "Ama", "Kettle", "100", "2600"); await page.click('[data-every="week"]'); await page.selectOption("[name=count]", "26"); await page.click('[data-every="month"]'); eq(await page.inputValue("[name=count]"), "12", "payments");
+  await put(page, "settings", { id: "shop", toured: true, planEvery: "week" }); await toStep3(page, "Ama", "Kettle", "100", "2600"); await page.selectOption("[name=count]", "26"); await page.click('[data-every="month"]'); eq(await page.inputValue("[name=count]"), "12", "payments");
 });
 check("editing a phone number doesn't change the reminder language", async (page) => {
   await seed(page); await put(page, "settings", { id: "shop", toured: true, reminderLang: "twi" }); await go(page, "#/customer/c1"); await page.click("#editC"); await page.click("#cf [type=submit]"); await page.waitForTimeout(200);
   eq((await all(page, "customers"))[0].lang, "twi", "language");
+});
+
+check("the item box lists the shop's stock when empty and narrows while typing", async (page) => {
+  for (const [id, name, cost, price] of [["i1", "Samsung A15", 1450, 1700], ["i2", "Phone case", 15, 35], ["i3", "Earphones", 40, 60], ["i4", "Rice", 50, 60]]) await put(page, "items", { id, name, cost, price, qty: 5, reorderAt: 1 });
+  await go(page, "#/sale/new?fresh"); await page.fill("[name=customerName]", "Ama"); await page.click("[name=item]"); await page.waitForSelector("#picks button");
+  const names = () => page.locator("#picks b").allInnerTexts(); eq(await names(), ["Earphones", "Phone case", "Rice", "Samsung A15"], "empty box");
+  await page.locator("[name=item]").pressSequentially("pho"); eq(await names(), ["Phone case", "Earphones"], "typed pho");
+  await page.click("#picks button"); await page.waitForTimeout(150); eq([await page.inputValue("[name=item]"), await page.inputValue("[name=cost]"), await page.inputValue("[name=price]"), await page.isHidden("#picks")], ["Phone case", "15", "35", true], "picked");
+  await page.fill("[name=item]", "Kettle"); eq(await names(), ["Add “Kettle” to Stock"], "not in stock"); await page.click("#next"); ok(await page.isVisible("[name=price]"), "a new item can't be sold");
+});
+check("the item list: best sellers first, spelling slips, and adding to stock from a sale", async (page) => {
+  await put(page, "customers", kwame); for (const [id, name, qty] of [["i1", "Blender", 5], ["i2", "Charger", 0], ["i3", "Samsung A15", 5], ["i4", "Tecno Spark", 5]]) await put(page, "items", { id, name, cost: 10, price: 20, qty, reorderAt: 1 });
+  for (let i = 0; i < 3; i++) await put(page, "sales", fridge({ id: "t" + i, item: "Tecno Spark", itemId: "i4", soldOn: DAY(-2) }));
+  await go(page, "#/sale/new?fresh"); await page.fill("[name=customerName]", "Ama"); await page.click("[name=item]"); await page.waitForSelector("#picks button");
+  const names = () => page.locator("#picks b").allInnerTexts(); eq(await names(), ["Tecno Spark", "Blender", "Samsung A15", "Charger"], "best sellers first, sold out last");
+  await page.fill("[name=item]", "samsnug"); eq((await names())[0], "Samsung A15", "spelling slip"); await page.fill("[name=item]", "a15 sam"); eq(await names(), ["Samsung A15"], "words in any order");
+  await page.fill("[name=item]", "Kettle"); await page.click("#pickAdd"); eq(await page.inputValue("#itf [name=name]"), "Kettle", "name in the box"); await page.fill("#itf [name=cost]", "100"); await page.fill("#itf [name=price]", "150"); await page.fill("#itf [name=qty]", "4"); await page.click("#itf [type=submit]"); await page.waitForTimeout(300);
+  await page.click("#next"); eq([await page.inputValue("[name=cost]"), await page.inputValue("[name=price]")], ["100", "150"], "filled in"); await page.click("#next"); await page.click('[data-how="full"]'); await page.click("#save"); await page.waitForTimeout(400);
+  eq((await all(page, "items")).find((i) => i.name === "Kettle").qty, 3, "stock after the sale");
+});
+check("the customer list: last buyer first, what they owe, and on to the item", async (page) => {
+  await seed(page); await put(page, "customers", { ...kwame, id: "c2", name: "Ama Serwaa" }); await put(page, "sales", fridge({ id: "s2", customerId: "c2", soldOn: DAY(-1) }));
+  await go(page, "#/sale/new?fresh"); await page.click("[name=customerName]"); await page.waitForSelector("#whoPicks button");
+  const names = () => page.locator("#whoPicks b").allInnerTexts(); eq(await names(), ["Ama Serwaa", "Kwame Mensah"], "last buyer first"); eq(await page.locator("datalist").count(), 0, "browser lists");
+  await page.fill("[name=customerName]", "kwmae"); eq(await names(), ["Kwame Mensah"], "spelling slip"); ok(/800/.test(await page.innerText("#whoPicks")), "what they owe");
+  await page.click("#whoPicks button"); await page.waitForTimeout(200); eq([await page.inputValue("[name=customerName]"), await page.isHidden("#whoPicks"), await page.evaluate(() => document.activeElement.name)], ["Kwame Mensah", true, "item"], "picked");
+  await page.fill("[name=customerName]", "Zed"); ok(/new customer/.test(await page.innerText("#whoPicks")), "new customer note");
+});
+const lock = async (page) => { // out of sight for longer than the lock time
+  await page.evaluate(async () => { const now = Date.now; const set = (v) => Object.defineProperty(document, "hidden", { configurable: true, get: () => v });
+    set(true); document.dispatchEvent(new Event("visibilitychange")); Date.now = () => now() + 120000; set(false); document.dispatchEvent(new Event("visibilitychange")); await new Promise((r) => setTimeout(r, 200)); Date.now = now; delete document.hidden; });
+  await page.waitForSelector(".pinpad");
+};
+const setPin = async (page) => { await go(page, "#/settings/lock"); await page.click("#pinOn"); for (const d of "27182718") { await page.click(`.pinpad >> nth=-1 >> [data-k="${d}"]`); await page.waitForTimeout(70); } await page.waitForTimeout(500); };
+const unlock = async (page) => { for (const d of "2718") await page.click(`[data-k="${d}"]`); await page.waitForSelector(".pinpad", { state: "detached" }); };
+check("PIN: unlocking brings back the screen and what was half typed", async (page) => {
+  await seed(page); await setPin(page); await go(page, "#/customer/c1"); await page.click("#pay"); await page.fill("#pf [name=amount]", "123");
+  await lock(page); await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await page.waitForTimeout(100); ok(await page.locator(".pinpad").isVisible(), "Back got past the lock");
+  await unlock(page); eq(await page.inputValue("#pf [name=amount]"), "123", "amount"); await page.click("#pf [type=submit]"); await page.waitForTimeout(300); eq((await all(page, "payments")).length, 2, "payments");
+});
+check("PIN: a phone that closed the app comes back to the same step of the sale", async (page, ctx) => {
+  await setPin(page); await toStep3(page, "Ama", "Kettle", "100", "150"); await page.fill("[name=deposit]", "40"); await page.close();
+  const p2 = await ctx.newPage(); await p2.goto(page.url().split("#")[0]); await p2.waitForSelector(".pinpad"); await unlock(p2); await p2.waitForSelector("[name=deposit]");
+  eq([await p2.inputValue("[name=deposit]"), await p2.isVisible("#save")], ["40", true], "deposit and step"); await p2.click("#save"); await p2.waitForTimeout(400); eq((await all(p2, "sales"))[0].item, "Kettle", "sale"); await p2.close();
+});
+check("weekly and monthly each remember their own choices", async (page) => {
+  await toStep3(page, "Ama", "Kettle", "100", "600"); await page.click('[data-every="week"]'); await page.selectOption("[name=count]", "16"); await page.fill("[name=firstDue]", DAY(3));
+  await page.click('[data-every="month"]'); await page.selectOption("[name=count]", "5"); await page.click('[data-every="week"]'); eq([await page.inputValue("[name=count]"), await page.inputValue("[name=firstDue]")], ["16", DAY(3)], "weekly");
+  await page.click('[data-every="month"]'); eq(await page.inputValue("[name=count]"), "5", "monthly");
+});
+check("Your shop saves everything with one button, and offers it if you leave", async (page) => {
+  await go(page, "#/settings/shop"); for (const [k, v] of [["ownerName", "Ama"], ["shopName", "Ama's Phones"], ["momo", "024 000 0000"]]) await page.fill(`[name=${k}]`, v);
+  const saved = async () => { const s = (await all(page, "settings"))[0] || {}; return [s.ownerName || "", s.shopName || "", s.momo || ""]; };
+  await page.locator("[name=momo]").blur(); eq(await saved(), ["", "", ""], "before Save"); await page.click("#shopSave"); await page.waitForTimeout(200); eq(await saved(), ["Ama", "Ama's Phones", "024 000 0000"], "after Save");
+  await page.fill("[name=shopName]", "New name"); await go(page, "#/settings"); await page.click(".toast button"); await page.waitForTimeout(200); eq((await saved())[1], "New name", "saved from the message");
 });
 
 // ---------- saving fails, storage closes ----------
@@ -147,8 +202,8 @@ check("the app carries on after the phone closes its storage", async (page) => {
   await go(page, "#/customer/c1"); ok(/Kwame/.test(await page.innerText("#view h1")), "customer page didn't open");
 });
 check("changing two settings quickly keeps both", async (page) => {
-  await go(page, "#/settings/shop"); await page.evaluate(() => { const f = document.querySelector("#setf"); f.ownerName.value = "Ama"; f.shopName.value = "Ama's Phones"; for (const n of ["ownerName", "shopName"]) f[n].dispatchEvent(new Event("change", { bubbles: true })); });
-  await page.waitForTimeout(300); const s = (await all(page, "settings"))[0]; eq([s.ownerName, s.shopName], ["Ama", "Ama's Phones"], "settings");
+  await go(page, "#/settings/credit"); await page.evaluate(() => { const f = document.querySelector("#setf"); f.creditLimit.value = "500"; f.lateDays.value = "7"; for (const n of ["creditLimit", "lateDays"]) f[n].dispatchEvent(new Event("change", { bubbles: true })); });
+  await page.waitForTimeout(300); const s = (await all(page, "settings"))[0]; eq([s.creditLimit, s.lateDays], [500, 7], "settings");
 });
 check("a damaged record doesn't blank the app", async (page) => {
   await seed(page); await put(page, "sales", { id: "bad", customerId: "gone", item: null, price: 5 }); await put(page, "payments", { id: "badp", saleId: "nope", amount: 5 }); await again(page);

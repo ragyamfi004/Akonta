@@ -41,6 +41,12 @@ a{color:inherit;text-decoration:none}
 .shell{max-width:620px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) 18px 150px;min-height:100svh;position:relative}
 .banner{font-size:12.5px;background:var(--accSoft);border:1px solid color-mix(in srgb,var(--acc) 30%,transparent);border-radius:var(--r2);padding:8px 12px;margin-bottom:10px}
 
+/* the customers and items listed under their boxes in New sale: about five show, the rest scroll */
+.picks{margin-top:8px;max-height:306px;overflow-y:auto;overscroll-behavior:contain}
+.picks .art.sm{width:40px;height:40px;flex:none}
+.picknote.new{padding:10px 0}
+.picks mark{background:none;color:var(--gold)}
+.picknote{margin:0;padding:10px 0 2px;font-size:12.5px;color:var(--ink2)}
 /* large titles */
 .lt{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:10px 0 14px}
 .lt h1{font-size:34px;line-height:1.05;margin:2px 0 0;font-weight:800;letter-spacing:-.03em}
@@ -423,7 +429,7 @@ h1,h2,.lt h1{font-family:Geist,Inter,system-ui,sans-serif;letter-spacing:-.04em}
 .li.hist small{white-space:normal}
 .li.hist b.warn{color:var(--red)}
 /* PIN pad */
-.pinpad{position:fixed;inset:0;z-index:95;background:var(--bg);display:grid;place-items:center;padding:20px}
+.pinpad[open]{position:fixed;inset:0;background:var(--bg);display:grid;place-items:center;padding:20px}
 .pinin{width:min(320px,100%);text-align:center}
 .pinin h2{margin:12px 0 4px;font-size:22px}
 .pinsub{color:var(--ink2);font-size:14px;min-height:20px}
@@ -507,18 +513,3 @@ a.recov{border-left-color:var(--gold);text-decoration:none;margin-bottom:4px}a.r
 .tchange{margin-top:12px;padding:14px 16px;border-radius:var(--r3);background:var(--s2);box-shadow:inset 0 0 0 1px var(--line)}
 .tchange small{display:block;color:var(--ink2);font-size:12.5px}.tchange b{font-size:30px;font-weight:800;color:var(--green)}.tchange p{margin:4px 0 0;font-size:14px;color:var(--ink2)}
 .tchange.short b{color:var(--red)}.tpay .btn{margin-top:12px}
-
-/* suggestion list under a field: solid sheet, covers, gold match */
-.field.hasSugg{position:relative}
-.sugg{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:30;background:var(--s2);border:1px solid var(--line);border-radius:var(--r3);box-shadow:0 18px 40px rgba(0,0,0,.45);padding:6px;max-height:340px;overflow:auto}
-.sugg[hidden]{display:none}
-.sugg .so{display:flex;align-items:center;gap:12px;width:100%;border:0;background:transparent;color:var(--ink);text-align:left;padding:8px;border-radius:calc(var(--r3) - 4px);cursor:pointer;font:inherit}
-.sugg .so .av,.sugg .so .art.sm{width:40px;height:40px}.sugg .so .art.sm i{font-size:13px;left:6px;bottom:4px}
-.sugg .so .t{display:flex;flex-direction:column;min-width:0;gap:2px}
-.sugg .so .n{color:var(--ink);font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sugg .so .n b{color:var(--acc);font-weight:700}
-.sugg .so small{color:var(--mut);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sugg .so:hover,.sugg .so.on{background:var(--s3)}
-.sugg .snew{display:flex;align-items:center;gap:10px;padding:10px 8px 6px;margin-top:4px;border-top:1px solid var(--line2);color:var(--ink2);font-size:13.5px}
-.sugg .snew .ico{width:16px;height:16px;color:var(--acc)}
-.sugg .snew b{color:var(--ink)}

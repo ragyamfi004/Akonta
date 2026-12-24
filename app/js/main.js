@@ -4,7 +4,7 @@ import { instalmentPlan, lowestSafePrice, profitCheck, roundMoney } from "./math
 import { overview, customerState, saleState, todayISO, addDays, daysBetween, waNumber, parseAmount as num } from "./ledger.js";
 import { suggestTone } from "./rules.js";
 import * as E from "./engines.js";
-import { weeklySales, payerRecords, baskets, planPayments, moneyRecovered, RECOVER_DAYS } from "./insights.js";
+import { weeklySales, payerRecords, baskets, planPayments, moneyRecovered, RECOVER_DAYS, findItems, soldLately } from "./insights.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const view = $("#view");
@@ -142,15 +142,18 @@ const pinMatches = async (pin, saved) => saved && (await hashPin(pin, saved.salt
 // a number pad over the whole screen; resolves with the 4 digits, or null if cancelled
 function pinPad({ title, sub = "", cancel = true, check = null }) {
   return new Promise((resolve) => {
-    const box = document.createElement("div"); box.className = "pinpad"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", title);
+    const box = document.createElement("dialog"); box.className = "pinpad"; box.setAttribute("aria-label", title);
     box.innerHTML = `<div class="pinin"><img src="coin.svg" alt="" width="54" height="54"><h2>${esc(title)}</h2><p class="pinsub">${esc(sub)}</p>
       <div class="dots" aria-live="polite">${"<i></i>".repeat(4)}</div><p class="pinerr" role="alert"></p>
       <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" data-k="${n}">${n}</button>`).join("")}
         <button type="button" class="ghostk" data-k="x">${cancel ? "Cancel" : ""}</button><button type="button" data-k="0">0</button><button type="button" class="ghostk" data-k="b" aria-label="Delete">⌫</button></div></div>`;
-    document.body.append(box);
-    let pin = "", busy = false;
+    // a dialog of its own, on top of whatever is open, so a half-typed payment is still there after the PIN
+    document.body.append(box); box.showModal();
+    let pin = "", busy = false, over = false;
+    box.addEventListener("cancel", (e) => { e.preventDefault(); if (cancel) done(null); });
+    box.addEventListener("close", () => { if (!over) box.showModal(); }); // the phone's Back button must not get past the lock
     const dots = () => box.querySelectorAll(".dots i").forEach((d, i) => d.classList.toggle("on", i < pin.length));
-    const done = (v) => { box.remove(); removeEventListener("keydown", onKey); resolve(v); };
+    const done = (v) => { if (over) return; over = true; box.close(); box.remove(); removeEventListener("keydown", onKey); resolve(v); };
     const press = async (k) => {
       if (busy) return;
       if (k === "x") { if (cancel) done(null); return; }
@@ -164,7 +167,7 @@ function pinPad({ title, sub = "", cancel = true, check = null }) {
       box.querySelector(".pinerr").textContent = msg; box.querySelector(".dots").classList.add("shake");
       setTimeout(() => { box.querySelector(".dots")?.classList.remove("shake"); pin = ""; dots(); }, 450);
     };
-    const onKey = (e) => { if (/^\d$/.test(e.key)) press(e.key); else if (e.key === "Backspace") press("b"); else if (e.key === "Escape") press("x"); };
+    const onKey = (e) => { if (/^\d$/.test(e.key)) press(e.key); else if (e.key === "Backspace") press("b"); };
     addEventListener("keydown", onKey);
     box.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => press(b.dataset.k)));
   });
@@ -174,7 +177,6 @@ async function lockNow() {
   if (locked) return;
   locked = true;
   const s = await db.settings(); if (!s.pin) { locked = false; return; }
-  sheet.open && sheet.close();
   await pinPad({ title: s.shopName || "Akonta", sub: "Enter your PIN", cancel: false, check: async (pin) => {
     if (Date.now() < waitUntil) return `Too many tries. Wait ${Math.ceil((waitUntil - Date.now()) / 1000)} seconds.`;
     if (await pinMatches(pin, (await db.settings()).pin)) { fails = 0; return true; }
@@ -192,7 +194,7 @@ async function setPinFlow() {
 }
 const askCurrent = async (title) => { const s = await db.settings(); return pinPad({ title, sub: "Enter your current PIN", check: async (p) => ((await pinMatches(p, s.pin)) ? true : "Wrong PIN.") }); };
 document.addEventListener("visibilitychange", async () => {
-  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (document.hidden) { hiddenAt = Date.now(); if (shownDay) keepPlace(); return; }
   const s = await db.settings();
   if (s.pin && hiddenAt && Date.now() - hiddenAt >= (s.lockAfter ?? 60) * 1000) lockNow();
   if (shownDay && shownDay !== todayISO() && quiet()) render(); // left open overnight: who is late has changed
@@ -787,43 +789,10 @@ async function priceCheckSheet() {
 }
 
 // ---------- new sale ----------
-// The sale being typed. It is also kept for this visit, so the phone closing the app half way (to answer a call, say) doesn't lose it.
+// The sale being typed. It is also kept on the phone for the rest of the day, so the phone closing the app half way (to answer a call, say) doesn't lose it.
 let draft = null;
-try { draft = JSON.parse(sessionStorage.getItem("akonta-draft")); } catch {}
-const keepDraft = () => { try { draft ? sessionStorage.setItem("akonta-draft", JSON.stringify(draft)) : sessionStorage.removeItem("akonta-draft"); } catch {} };
-let saleSuggest = {};
-// a suggestion list under a text field: covers, names and a detail line, keyboard and touch friendly
-function suggest(input, list, newLabel) {
-  if (!input || !list.length) return;
-  const box = document.createElement("div"); box.className = "sugg"; box.setAttribute("role", "listbox"); box.hidden = true;
-  input.closest(".field").classList.add("hasSugg"); input.closest(".field").append(box);
-  input.setAttribute("role", "combobox"); input.setAttribute("aria-autocomplete", "list"); input.setAttribute("aria-expanded", "false");
-  let shown = [], at = -1;
-  const close = () => { box.hidden = true; input.setAttribute("aria-expanded", "false"); at = -1; };
-  const pick = (v) => { input.value = v; close(); input.dispatchEvent(new Event("input", { bubbles: true })); input.dispatchEvent(new Event("change", { bubbles: true })); };
-  const draw = () => {
-    const q = input.value.trim().toLowerCase();
-    shown = list.filter((o) => !q || o.value.toLowerCase().split(/\s+/).some((w) => w.startsWith(q)) || o.value.toLowerCase().includes(q)).slice(0, 6);
-    const exact = shown.some((o) => o.value.toLowerCase() === q);
-    if (!shown.length) return close(); // nothing matches: a new name, so get out of the way
-    if (exact && shown.length === 1) return close();
-    const mark = (v) => { const i = q ? v.toLowerCase().indexOf(q) : -1; return i < 0 ? esc(v) : `${esc(v.slice(0, i))}<b>${esc(v.slice(i, i + q.length))}</b>${esc(v.slice(i + q.length))}`; };
-    box.innerHTML = shown.map((o, i) => `<button type="button" role="option" class="so${i === at ? " on" : ""}" data-i="${i}">${o.av}<span class="t"><span class="n">${mark(o.value)}</span><small>${esc(o.sub)}</small></span></button>`).join("")
-      + (q && !exact ? `<div class="snew">${ico("plus")}<span>${esc(newLabel)}: <b>${esc(input.value.trim())}</b></span></div>` : "");
-    box.hidden = false; input.setAttribute("aria-expanded", "true");
-  };
-  input.addEventListener("input", () => { at = -1; draw(); });
-  input.addEventListener("focus", draw);
-  input.addEventListener("blur", () => setTimeout(close, 150));
-  input.addEventListener("keydown", (e) => {
-    if (box.hidden || !shown.length) return;
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); at = (at + (e.key === "ArrowDown" ? 1 : shown.length - 1)) % shown.length; draw(); }
-    else if (e.key === "Enter" && at >= 0) { e.preventDefault(); e.stopPropagation(); pick(shown[at].value); }
-    else if (e.key === "Escape") close();
-  });
-  box.addEventListener("pointerdown", (e) => e.preventDefault()); // keep the field focused while choosing
-  box.addEventListener("click", (e) => { const b = e.target.closest(".so"); if (b) pick(shown[+b.dataset.i].value); });
-}
+try { draft = JSON.parse(localStorage.getItem("akonta-draft")); if (draft?.day !== todayISO()) draft = null; } catch {}
+const keepDraft = () => { try { draft ? localStorage.setItem("akonta-draft", JSON.stringify({ ...draft, day: todayISO() })) : localStorage.removeItem("akonta-draft"); } catch {} };
 const typed = () => !!draft && [draft.customerName, draft.item, draft.price, draft.cost].some((v) => String(v || "").trim());
 async function newSale(params) {
   const data = await load(), s = data.settings;
@@ -833,11 +802,6 @@ async function newSale(params) {
     const pre = data.customers.find((c) => c.id === params.get("c"));
     draft = { customerId: pre?.id || "", customerName: pre?.name || params.get("name") || "", item: "", cost: "", price: "", how: "plan", deposit: "", count: s.defaultCount || 4, every: s.planEvery || "month", laterDue: addDays(data.today, s.laterDays || 14), firstDue: addDays(data.today, (s.planEvery === "week" ? 7 : s.firstDueDays) || 30) };
   }
-  // our own suggestion lists (the phone's built-in list looks see-through and plain)
-  saleSuggest = {
-    customerName: data.customers.slice().sort((a, b) => a.name.localeCompare(b.name)).map((c) => ({ value: c.name, av: artTile(c.name, "sm"), sub: [c.area, c.phone].filter(Boolean).join(" · ") || "Customer" })),
-    item: data.items.slice().sort((a, b) => a.name.localeCompare(b.name)).map((it) => ({ value: it.name, av: it.photo ? itemAv(it) : artTile(it.name, "sm"), sub: `${it.qty} in stock · ${ghs(it.price)}` })),
-  };
   // layout A: three short steps. 1 who and what, 2 the price (with the price check), 3 how they pay
   return `<div class="top"><a class="iconbtn" href="#/" aria-label="Close" id="close">${ico("x")}</a><h1>New sale</h1><span class="stepno" id="stepNo">1 / 3</span></div>
     <div class="stepbar" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
@@ -845,7 +809,9 @@ async function newSale(params) {
       <div class="stp" data-step="1">
         <h2 class="ask">Who is buying, and what?</h2>
         <label class="field"><span>Customer</span><input name="customerName" value="${esc(draft.customerName)}" autocomplete="off" required placeholder="Kwame Mensah"></label>
+        <div class="list picks" id="whoPicks" aria-label="Your customers" hidden></div>
         <label class="field" style="margin-top:9px"><span>Item</span><input name="item" value="${esc(draft.item)}" autocomplete="off" placeholder="Samsung A15" required></label>
+        <div class="list picks" id="picks" aria-label="Items in your stock" hidden></div>
       </div>
       <div class="stp" data-step="2" hidden>
         <small class="ctx" id="ctx2"></small><h2 class="ask">Set your price</h2>
@@ -864,9 +830,10 @@ async function newSale(params) {
       <div class="two stepnav"><button type="button" class="btn" id="back" hidden>Back</button><button type="button" class="btn pri" id="next">Next</button><button class="btn pri" type="submit" id="save" hidden>Save sale</button></div>
     </form>`;
 }
+// the letters that were typed, picked out in a name
+const lit = (name, q) => { const at = q ? name.toLowerCase().indexOf(q) : -1; return at < 0 ? esc(name) : `${esc(name.slice(0, at))}<mark>${esc(name.slice(at, at + q.length))}</mark>${esc(name.slice(at + q.length))}`; };
 function mountNewSale(settings) {
   const form = $("#sf");
-  for (const k of ["customerName", "item"]) suggest(form.querySelector(`input[name="${k}"]`), saleSuggest[k] || [], k === "customerName" ? "New customer" : "New item");
   const howBox = () => {
     const counts = draft.every === "week" ? [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 26] : [1, 2, 3, 4, 5, 6, 8, 10, 12];
     if (!counts.includes(+draft.count)) draft.count = Math.max(...counts.filter((n) => n <= draft.count)); // 26 weeks has no monthly match: use the nearest below
@@ -878,9 +845,12 @@ function mountNewSale(settings) {
       <label class="field"><span>Rest due on</span><input name="laterDue" type="date" value="${esc(draft.laterDue)}"></label></div>` : "";
     $("#howBox").querySelectorAll("[data-every]").forEach((b) => b.addEventListener("click", () => {
       sync(); const was = draft.every; draft.every = b.dataset.every; if (was === draft.every) return;
-      // move the first due date with the choice, unless it was changed by hand
-      const def = (e) => addDays(todayISO(), e === "week" ? 7 : settings.firstDueDays || 30);
-      if (!draft.firstDue || draft.firstDue === def(was)) draft.firstDue = def(draft.every);
+      // weekly and monthly each remember what was chosen for them
+      const kept = (draft.kept ||= {}); kept[was] = { count: draft.count, firstDue: draft.firstDue };
+      // the first time, move the first due date with the choice, unless it was changed by hand
+      const def = (e) => addDays(todayISO(), e === "week" ? 7 : settings.firstDueDays || 30), back = kept[draft.every];
+      if (back) Object.assign(draft, back);
+      else if (!draft.firstDue || draft.firstDue === def(was)) draft.firstDue = def(draft.every);
       howBox(); update();
     }));
   };
@@ -918,8 +888,8 @@ function mountNewSale(settings) {
   };
   let step = 1;
   const STEP_OF = { customerName: 1, item: 1, cost: 2, price: 2, deposit: 3, count: 3, firstDue: 3, laterDue: 3 };
-  const go = (n) => {
-    step = n;
+  const go = (n, focus = true) => {
+    step = draft.step = n; keepDraft();
     form.querySelectorAll(".stp").forEach((el) => (el.hidden = +el.dataset.step !== n));
     view.querySelectorAll(".stepbar i").forEach((el, i) => el.classList.toggle("on", i < n));
     $("#stepNo").textContent = n + " / 3";
@@ -928,7 +898,7 @@ function mountNewSale(settings) {
     const what = `${esc(draft.item || "Item")} for ${esc(draft.customerName || "customer")}`;
     $("#ctx2").innerHTML = what; $("#ctx3").innerHTML = what + (num(draft.price) > 0 ? " · " + ghs(num(draft.price)) : "");
     $("#serr").textContent = "";
-    form.querySelector(`.stp[data-step="${n}"] input`)?.focus({ preventScroll: true });
+    if (focus) form.querySelector(`.stp[data-step="${n}"] input`)?.focus({ preventScroll: true });
   };
   $("#next").addEventListener("click", () => {
     sync();
@@ -943,8 +913,54 @@ function mountNewSale(settings) {
   $("#back").addEventListener("click", () => { sync(); go(step - 1); });
   form.addEventListener("keydown", (e) => { if (e.key === "Enter" && step < 3 && e.target.tagName === "INPUT") { e.preventDefault(); $("#next").click(); } });
   howBox(); update();
+  if (draft.step > 1) go(draft.step, false); // back to the step they were on
   form.addEventListener("input", update);
   form.addEventListener("change", update);
+  // your customers under the Customer box: whoever bought last first, with what they owe
+  const whoPicks = $("#whoPicks");
+  let people = [], lastBought = {};
+  const showWho = () => {
+    const name = tidy(form.customerName.value), q = name.toLowerCase(), r = findItems(people, q, lastBought);
+    const same = r.items.filter((p) => sameName(p.name, name)).length, done = same === 1 && r.items.length === 1;
+    const rows = done ? [] : r.items.map((p) => `<button class="li" type="button" data-who="${esc(p.id)}">${artTile(p.name, "sm")}<span class="t"><b>${lit(p.name, q)}</b><small>${p.cs.states.length ? statusWord(p.cs) : "No sales yet"}${p.area ? " · " + esc(p.area) : p.phone ? " · " + esc(p.phone) : ""}</small></span>${p.cs.balance > 0 ? `<span class="a num">${ghs(p.cs.balance)}</span>` : ""}</button>`);
+    if (r.close && rows.length) rows.unshift(`<p class="picknote">Did you mean</p>`);
+    if (q && r.close) rows.push(`<p class="picknote new">“${esc(name)}” will be added as a new customer.</p>`);
+    whoPicks.hidden = !rows.length; whoPicks.innerHTML = rows.join(""); whoPicks.scrollTop = 0;
+  };
+  form.customerName.addEventListener("focus", async () => {
+    const d = await load(); lastBought = {};
+    for (const s of d.sales) { const c = d.customers.find((x) => x.id === s.customerId), k = c?.name.trim().toLowerCase(); if (c) lastBought[k] = Math.max(lastBought[k] || 0, Date.parse(s.soldOn)); }
+    people = d.customers.map((c) => ({ ...c, qty: 1, cs: customerState(c, d.sales, d.payments, d.today) }));
+    if (form.isConnected && document.activeElement === form.customerName) showWho();
+  });
+  form.customerName.addEventListener("input", showWho);
+  form.customerName.addEventListener("keydown", (e) => { if (e.key === "Escape") whoPicks.hidden = true; });
+  form.item.addEventListener("focus", () => { whoPicks.hidden = true; });
+  whoPicks.addEventListener("click", (e) => {
+    const p = people.find((x) => x.id === e.target.closest("[data-who]")?.dataset.who); if (!p) return;
+    form.customerName.value = p.name; draft.customerId = p.id; whoPicks.hidden = true; update();
+    if (!form.item.value) form.item.focus(); // straight on to what they're buying
+  });
+  // the shop's own items under the Item box: all of them while it's empty, then only the ones that match what's typed
+  const picks = $("#picks");
+  let shelf = [], sold = {};
+  const showPicks = () => {
+    const name = tidy(form.item.value), q = name.toLowerCase(), r = findItems(shelf, q, sold), done = !!findItem(shelf, name) && r.items.length === 1;
+    const rows = done ? [] : r.items.map((it) => { const n = sold[q ? "" : it.name.trim().toLowerCase()] || 0;
+      return `<button class="li" type="button" data-pick="${esc(it.id)}">${itemAv(it)}<span class="t"><b>${lit(it.name, q)}</b><small class="${it.qty > 0 ? "" : "late"}">${it.qty > 0 ? it.qty + " in stock" : "None left"}${n ? ` · ${n} sold lately` : ""}</small></span><span class="a num">${ghs(it.price)}</span></button>`; });
+    if (r.close && rows.length) rows.unshift(`<p class="picknote">Did you mean</p>`);
+    if (q.length > 1 && r.close) rows.push(`<button class="li" type="button" id="pickAdd"><span class="av" style="background:var(--s3)">${ico("plus")}</span><span class="t"><b>Add “${esc(name)}” to Stock</b><small>Or tap Next to sell it without adding it</small></span></button>`);
+    picks.hidden = !rows.length; picks.innerHTML = rows.join(""); picks.scrollTop = 0;
+  };
+  form.item.addEventListener("focus", async () => { const d = await load(); shelf = d.items; sold = soldLately(d.sales, d.today); if (form.isConnected && document.activeElement === form.item) showPicks(); });
+  form.item.addEventListener("input", showPicks);
+  form.item.addEventListener("keydown", (e) => { if (e.key === "Escape") picks.hidden = true; });
+  form.customerName.addEventListener("focus", () => { picks.hidden = true; });
+  const useItem = (it) => { form.item.value = it.name; picks.hidden = true; form.item.dispatchEvent(new Event("change", { bubbles: true })); };
+  picks.addEventListener("click", (e) => {
+    if (e.target.closest("#pickAdd")) { itemSheet(null, { name: tidy(form.item.value), after: useItem }); return; }
+    const it = shelf.find((x) => x.id === e.target.closest("[data-pick]")?.dataset.pick); if (it) useItem(it);
+  });
   // picking an item from stock fills in what you pay and the usual price
   form.item?.addEventListener("change", async () => {
     const it = findItem(await db.all("items"), form.item.value);
@@ -998,7 +1014,7 @@ function mountNewSale(settings) {
     draft = null; keepDraft();
     toast("Sale saved");
     location.hash = `#/customer/${cust.id}`;
-    if (askPhone) setTimeout(() => { if (location.hash === `#/customer/${cust.id}` && !sheet.open) customerSheet(cust, () => render()); }, 350);
+    if (askPhone) setTimeout(() => { if (location.hash === `#/customer/${cust.id}` && !sheet.open && !locked) customerSheet(cust, () => render()); }, 350);
     return true;
   }));
 }
@@ -1364,7 +1380,8 @@ async function keepPicture(url) {
 }
 const itemAv = (it) => it.photo ? `<span class="av pic"><img src="${esc(it.photo)}" alt=""></span>` : `<span class="av" style="background:${grad(it.name)}">${esc(initials(it.name))}</span>`;
 
-async function itemSheet(it) {
+// `start`: a name to begin with, and what to do with the new item (New sale uses both)
+async function itemSheet(it, start = {}) {
   const data = await load(), per = it ? weeklyUnits(data.sales, it.name, data.today) : 0;
   openSheet(`<h2 id="sheetTitle">${it ? esc(it.name) : "Add an item"}</h2>
     <form id="itf" class="stack" novalidate>
@@ -1375,7 +1392,7 @@ async function itemSheet(it) {
         <button class="pillbtn sm" type="button" id="itFind">Find online</button>
       </div>
       <div id="itPics"></div>
-      <label class="field"><span>Name</span><input name="name" value="${esc(it?.name || "")}" placeholder="Phone case" required></label>
+      <label class="field"><span>Name</span><input name="name" value="${esc(it?.name || start.name || "")}" placeholder="Phone case" required></label>
       <div class="two"><label class="field"><span>You pay (GH₵)</span><input name="cost" inputmode="decimal" value="${it?.cost ?? ""}" placeholder="15"></label>
       <label class="field"><span>You sell for (GH₵)</span><input name="price" inputmode="decimal" value="${it?.price ?? ""}" placeholder="35"></label></div>
       <div class="two"><label class="field"><span>In stock</span><input name="qty" inputmode="numeric" value="${it?.qty ?? ""}" placeholder="20"></label>
@@ -1425,9 +1442,10 @@ async function itemSheet(it) {
       if (qty < 0) return err("Stock can't be below 0.");
       const clash = (await db.all("items")).find((x) => sameItem(x.name, name) && x.id !== it?.id);
       if (clash) return err(`${clash.name} is already in your stock.`);
-      await db.put("items", { ...(it || { id: db.uid(), createdAt: Date.now() }), name, cost, price, qty, reorderAt, photo, photoCredit: photo ? credit : null });
+      const rec = { ...(it || { id: db.uid(), createdAt: Date.now() }), name, cost, price, qty, reorderAt, photo, photoCredit: photo ? credit : null };
+      await db.put("items", rec);
       db.logChange(it ? "Stock item edited" : "Stock item added", `${name}: ${qty} in stock, sells for ${ghs(price)}${it && it.price !== price ? ` (was ${ghs(it.price)})` : ""}`);
-      sheet.close(); toast(it ? "Item saved" : "Item added"); render();
+      sheet.close(); toast(it ? "Item saved" : "Item added"); start.after ? start.after(rec) : render();
       return true;
     }));
     $("#itReorder", el)?.addEventListener("click", () => {
@@ -1456,7 +1474,8 @@ async function settingsView(open) {
   void ` // build every group's page once (each group() call stores its HTML in G)
       ${group("shop", "Your name, shop name and MoMo number appear in reminders.",
         `<div class="two">${f("ownerName", "Your name", s.ownerName, "Ama", "text")}${f("shopName", "Shop name", s.shopName, "Ama's Phones", "text")}</div>
-         ${f("momo", "MoMo number (for reminders)", s.momo, "024 123 4567", "tel")}`)}
+         ${f("momo", "MoMo number (for reminders)", s.momo, "024 123 4567", "tel")}
+         <button class="btn pri" type="submit" id="shopSave">Save</button>`)}
       ${group("prices", "Every price check uses these. Changing them doesn't change prices you've already set.",
         `<div class="two">${f("targetMargin", "Profit target (%)", pc("targetMargin"))}${f("yearlyRate", "Value of money (% a year)", pc("yearlyRate"))}</div><div id="setLive" aria-live="polite"></div>`)}
       ${group("sales", "What a new sale starts with. You can still change it on each sale.",
@@ -1496,6 +1515,16 @@ async function settingsView(open) {
   return `<div class="top"><a class="iconbtn" href="#/settings" aria-label="Back to settings">${ico("back")}</a><h1>${g[2]}</h1></div>
     <form id="setf" novalidate>${G[open]}</form>`;
 }
+// the boxes on Your shop, and what was in them when they were last saved
+const SHOP = ["ownerName", "shopName", "momo"];
+let shopBefore = "";
+const shopTyped = () => { const f = $("#setf"); return f?.shopName ? Object.fromEntries(SHOP.map((k) => [k, tidy(f[k].value)])) : null; };
+const shopChanged = () => { const v = shopTyped(); return !!v && JSON.stringify(v) !== shopBefore; };
+async function saveShop(v) {
+  const s = await db.settings(); await db.patchSettings(v); shopBefore = JSON.stringify(v);
+  const names = { ownerName: "Your name", shopName: "Shop name", momo: "MoMo number" };
+  for (const k of SHOP) if ((s[k] || "") !== v[k]) db.logChange("Setting changed", `${names[k]}: ${s[k] || "none"} → ${v[k] || "none"}`);
+}
 function mountSettings() {
   $("#tourRow")?.addEventListener("click", startTour);
   $("#reportBtn")?.addEventListener("click", reportProblemSheet);
@@ -1512,7 +1541,12 @@ function mountSettings() {
   });
   const form = $("#setf");
   if (!form) return;
-  form.addEventListener("submit", (e) => e.preventDefault()); // every field saves itself; Enter must not reload the page
+  // Your shop has one Save button for all its boxes; on the other pages every field saves itself
+  form.addEventListener("submit", once(async () => {
+    const v = shopTyped(); if (!v) return;
+    await saveShop(v); toast("Shop details saved");
+  }));
+  if (form.shopName) shopBefore = JSON.stringify(shopTyped());
   // the two percentages change every price check: show what they mean as you type
   const live = () => {
     const tm = num(form.targetMargin.value) / 100, yr = num(form.yearlyRate.value) / 100, box = $("#setLive");
@@ -1530,7 +1564,7 @@ function mountSettings() {
   };
   const labelOf = (el) => el.closest(".field")?.querySelector("span")?.textContent || el.name;
   form.addEventListener("change", (e) => {
-    const el = e.target, name = el.name; if (!name) return;
+    const el = e.target, name = el.name; if (!name || SHOP.includes(name)) return;
     const field = el.closest(".field"); field?.classList.remove("bad");
     if (SET_NUM[name]) {
       const [lo, hi, div] = SET_NUM[name], v = num(el.value);
@@ -1656,9 +1690,19 @@ const routes = [
   [/^#\/report$/, "insights", () => reportView(), mountReport],
   [/^#\/privacy$/, "settings", () => privacyView(), null],
 ];
+// The screen someone is on, kept so that a phone that closes Akonta in the background can bring them back to it
+const BACK_WITHIN = 30 * 60000;
+const keepPlace = () => { try { localStorage.setItem("akonta-place", JSON.stringify({ hash: location.hash, at: Date.now() })); } catch {} };
+function backToPlace() {
+  if (location.hash) return;
+  try {
+    const p = JSON.parse(localStorage.getItem("akonta-place"));
+    if (p?.hash && (Date.now() - p.at < BACK_WITHIN || (p.hash.startsWith("#/sale/new") && typed()))) history.replaceState(null, "", p.hash);
+  } catch {}
+}
 let lastRoute = "", shownDay = "", turn = 0, newVersion = false;
 // nothing half typed and no box open: a good moment to redraw or reload
-const quiet = () => !sheet.open && !document.querySelector(".askbox,.pinpad,.tour,.toast") && !(location.hash.startsWith("#/sale/new") && typed())
+const quiet = () => !sheet.open && !document.querySelector(".askbox,.pinpad,.tour,.toast") && !(location.hash.startsWith("#/sale/new") && typed()) && !shopChanged()
   && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && !document.activeElement?.isContentEditable;
 async function render() {
   const mine = ++turn; // if another page is asked for while this one loads, this one stops
@@ -1674,7 +1718,7 @@ async function render() {
     html = `<div class="top"><a class="iconbtn" href="#/" aria-label="Back">${ico("back")}</a><h1>This page didn't open</h1></div><div class="empty">Your records are still on this phone. Close Akonta and open it again. If it keeps happening, use “Report a problem” in Settings.</div>`;
   }
   if (mine !== turn) return;
-  shownDay = todayISO();
+  shownDay = todayISO(); keepPlace();
   const changed = hash !== lastRoute; lastRoute = hash;
   const swap = () => { view.innerHTML = `<div class="${changed ? "view" : ""}">${html}</div>`; view.dataset.screen = hash.startsWith("#/customer/") ? "album" : route[1]; };
   // smooth page change where the browser supports it (cheap: the browser does the animation)
@@ -1695,6 +1739,8 @@ addEventListener("hashchange", () => {
   // the phone's Back button can change the page under an open box: close the box with it
   if (sheet.open) sheet.close();
   document.querySelectorAll("dialog.askbox").forEach((d) => { d.dispatchEvent(new Event("cancel", { cancelable: true })); d.remove(); });
+  // left Your shop without tapping Save: offer it, so nothing typed is lost by accident
+  if (shopChanged()) { const v = shopTyped(); toast("Shop details not saved.", "Save", async () => { await saveShop(v); toast("Shop details saved"); render(); }); }
   document.activeElement?.blur?.(); // whatever was being typed belonged to the last page
   if (newVersion && quiet()) { location.reload(); return; }
   render();
@@ -1704,6 +1750,7 @@ addEventListener("unhandledrejection", (e) => { if (e.reason instanceof DOMExcep
 addEventListener("keydown", (e) => { if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !document.activeElement.isContentEditable) { const q = $("#q"); if (q) { e.preventDefault(); q.focus(); } } });
 
 (async () => {
+  backToPlace();
   applyTheme((await db.settings()).theme);
   if ((await db.settings()).pin) lockNow();
   if (!(await db.persistent())) $("#banner").innerHTML = `<div class="banner">${inPreview ? "Preview mode: this browser can't save data here, so nothing is kept after you close it." : "Akonta can't save on this phone right now, so nothing you record will be kept. Close it, free some space, then open it again."}</div>`;
