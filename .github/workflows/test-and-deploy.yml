@@ -8,8 +8,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 jobs:
   test:
@@ -25,6 +23,10 @@ jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
     needs: test
+    permissions: # only the deploy step may change the live site
+      contents: read
+      pages: write
+      id-token: write
     runs-on: ubuntu-latest
     environment:
       name: github-pages

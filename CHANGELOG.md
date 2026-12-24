@@ -4,6 +4,11 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Security (24 Dec)
+- A backup file made by someone else can no longer run code inside the app.
+- Closing and opening Akonta no longer resets the wait after 5 wrong PINs, and the wait grows: 30 seconds, 2 minutes, 15 minutes. It also covers changing the PIN and turning it off.
+- The app only runs its own code and only connects to its own site, the fonts and the picture search.
+
 ### Fixed (24 Dec): getting the app solid
 - After the PIN, you're back on the screen you left, with anything half typed still there, even if Back was pressed on the lock screen. If the phone closed Akonta in the background, opening it within 30 minutes returns to the same screen, and a half-typed sale is kept for the day, at the same step.
 - A very small amount can't be split into more payments than it has pesewas, which made a payment below 0.

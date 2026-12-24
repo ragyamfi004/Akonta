@@ -223,6 +223,21 @@ check("restore: a PIN in an old backup can't lock the owner out", async (page) =
   await go(page, "#/settings/backup"); await page.setInputFiles("#imp", { name: "b.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(b)) }); await page.click("#doRestore"); await page.waitForTimeout(400); await page.reload(); await page.waitForTimeout(500);
   eq(await page.locator(".pinpad").count(), 0, "PIN pads"); eq((await all(page, "customers")).length, 1, "customers");
 });
+check("PIN: closing the app doesn't reset the wait after wrong tries", async (page) => {
+  const type = async (pin) => { for (const d of pin) await page.click(`.pinpad [data-k="${d}"]`); await page.waitForTimeout(700); };
+  await go(page, "#/settings"); await page.evaluate(async () => { const db = await import("./js/db.js"), hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join(""), salt = crypto.getRandomValues(new Uint8Array(16));
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode("7391"), "PBKDF2", false, ["deriveBits"]); await db.patchSettings({ pin: { salt: hex(salt), hash: hex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 150000 }, key, 256)) } }); });
+  await page.reload(); await page.waitForSelector(".pinpad"); for (let i = 0; i < 5; i++) await type("0000");
+  await page.reload(); await page.waitForSelector(".pinpad"); await type("7391"); ok(/Wait \d+ second/.test(await page.textContent(".pinerr")), "the wait should still be on");
+  await page.evaluate(() => { const g = JSON.parse(localStorage.getItem("akonta-guesses")); localStorage.setItem("akonta-guesses", JSON.stringify({ ...g, until: 0 })); });
+  await type("7391"); eq(await page.locator(".pinpad").count(), 0, "PIN pads"); eq(await page.evaluate(() => localStorage.getItem("akonta-guesses")), null, "count after the right PIN");
+});
+check("a backup file can't run code in the app", async (page) => {
+  await page.evaluate(() => { window.bad = 0; }); const x = '<img src=x onerror="window.bad=1">';
+  await seed(page, { plan: [{ n: x, due: DAY(-10), amount: 400 }, { n: 2, due: DAY(20), amount: 400 }] }); await page.evaluate(() => { window.bad = 0; });
+  await go(page, "#/customer/c1"); eq(await page.locator('#view img[src="x"]').count(), 0, "planted pictures");
+  await page.evaluate((h) => { const d = document.createElement("div"); d.innerHTML = h; document.body.append(d); }, x); await page.waitForTimeout(200); eq(await page.evaluate(() => window.bad), 0, "outside code that ran");
+});
 check("a backup file never holds the PIN", async (page) => {
   await put(page, "settings", { id: "shop", toured: true, pin: { salt: "00", hash: "11" } }); eq(await page.evaluate(async () => (await (await import("./js/db.js")).exportAll()).settings[0].pin ?? null), null, "pin");
 });
