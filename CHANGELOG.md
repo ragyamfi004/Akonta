@@ -5,6 +5,8 @@ All notable changes to Akonta. Newest first.
 ## [Unreleased]
 
 ### Fixed (24 Dec): getting the app solid
+- After the PIN, you're back on the screen you left, with anything half typed still there. If the phone closed Akonta in the background, opening it within 30 minutes returns to the same screen, and a half-typed sale is kept for the day, at the same step.
+- Weekly and monthly payments each remember the number of payments and first date you chose when you switch between them.
 - **Nothing recorded twice.** A double tap on Save sale, Record payment or Add item saves once.
 - **Nothing half saved.** A sale with its customer, stock and payment is saved in one step, and so is restoring a backup. If the phone runs out of space, the old records stay and the app says it couldn't save.
 - **Amounts are read properly.** "1 500", "GH₵1,500" and "12,50" work; before, "1 500" was saved as GH₵1. Text such as "12abc" is refused instead of guessed.

@@ -429,7 +429,7 @@ h1,h2,.lt h1{font-family:Geist,Inter,system-ui,sans-serif;letter-spacing:-.04em}
 .li.hist small{white-space:normal}
 .li.hist b.warn{color:var(--red)}
 /* PIN pad */
-.pinpad{position:fixed;inset:0;z-index:95;background:var(--bg);display:grid;place-items:center;padding:20px}
+.pinpad[open]{position:fixed;inset:0;background:var(--bg);display:grid;place-items:center;padding:20px}
 .pinin{width:min(320px,100%);text-align:center}
 .pinin h2{margin:12px 0 4px;font-size:22px}
 .pinsub{color:var(--ink2);font-size:14px;min-height:20px}

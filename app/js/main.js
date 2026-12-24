@@ -142,15 +142,18 @@ const pinMatches = async (pin, saved) => saved && (await hashPin(pin, saved.salt
 // a number pad over the whole screen; resolves with the 4 digits, or null if cancelled
 function pinPad({ title, sub = "", cancel = true, check = null }) {
   return new Promise((resolve) => {
-    const box = document.createElement("div"); box.className = "pinpad"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", title);
+    const box = document.createElement("dialog"); box.className = "pinpad"; box.setAttribute("aria-label", title);
     box.innerHTML = `<div class="pinin"><img src="coin.svg" alt="" width="54" height="54"><h2>${esc(title)}</h2><p class="pinsub">${esc(sub)}</p>
       <div class="dots" aria-live="polite">${"<i></i>".repeat(4)}</div><p class="pinerr" role="alert"></p>
       <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" data-k="${n}">${n}</button>`).join("")}
         <button type="button" class="ghostk" data-k="x">${cancel ? "Cancel" : ""}</button><button type="button" data-k="0">0</button><button type="button" class="ghostk" data-k="b" aria-label="Delete">⌫</button></div></div>`;
-    document.body.append(box);
-    let pin = "", busy = false;
+    // a dialog of its own, on top of whatever is open, so a half-typed payment is still there after the PIN
+    document.body.append(box); box.showModal();
+    let pin = "", busy = false, over = false;
+    box.addEventListener("cancel", (e) => { e.preventDefault(); if (cancel) done(null); });
+    box.addEventListener("close", () => { if (!over) box.showModal(); }); // the phone's Back button must not get past the lock
     const dots = () => box.querySelectorAll(".dots i").forEach((d, i) => d.classList.toggle("on", i < pin.length));
-    const done = (v) => { box.remove(); removeEventListener("keydown", onKey); resolve(v); };
+    const done = (v) => { if (over) return; over = true; box.close(); box.remove(); removeEventListener("keydown", onKey); resolve(v); };
     const press = async (k) => {
       if (busy) return;
       if (k === "x") { if (cancel) done(null); return; }
@@ -164,7 +167,7 @@ function pinPad({ title, sub = "", cancel = true, check = null }) {
       box.querySelector(".pinerr").textContent = msg; box.querySelector(".dots").classList.add("shake");
       setTimeout(() => { box.querySelector(".dots")?.classList.remove("shake"); pin = ""; dots(); }, 450);
     };
-    const onKey = (e) => { if (/^\d$/.test(e.key)) press(e.key); else if (e.key === "Backspace") press("b"); else if (e.key === "Escape") press("x"); };
+    const onKey = (e) => { if (/^\d$/.test(e.key)) press(e.key); else if (e.key === "Backspace") press("b"); };
     addEventListener("keydown", onKey);
     box.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => press(b.dataset.k)));
   });
@@ -174,7 +177,6 @@ async function lockNow() {
   if (locked) return;
   locked = true;
   const s = await db.settings(); if (!s.pin) { locked = false; return; }
-  sheet.open && sheet.close();
   await pinPad({ title: s.shopName || "Akonta", sub: "Enter your PIN", cancel: false, check: async (pin) => {
     if (Date.now() < waitUntil) return `Too many tries. Wait ${Math.ceil((waitUntil - Date.now()) / 1000)} seconds.`;
     if (await pinMatches(pin, (await db.settings()).pin)) { fails = 0; return true; }
@@ -192,7 +194,7 @@ async function setPinFlow() {
 }
 const askCurrent = async (title) => { const s = await db.settings(); return pinPad({ title, sub: "Enter your current PIN", check: async (p) => ((await pinMatches(p, s.pin)) ? true : "Wrong PIN.") }); };
 document.addEventListener("visibilitychange", async () => {
-  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (document.hidden) { hiddenAt = Date.now(); if (shownDay) keepPlace(); return; }
   const s = await db.settings();
   if (s.pin && hiddenAt && Date.now() - hiddenAt >= (s.lockAfter ?? 60) * 1000) lockNow();
   if (shownDay && shownDay !== todayISO() && quiet()) render(); // left open overnight: who is late has changed
@@ -787,10 +789,10 @@ async function priceCheckSheet() {
 }
 
 // ---------- new sale ----------
-// The sale being typed. It is also kept for this visit, so the phone closing the app half way (to answer a call, say) doesn't lose it.
+// The sale being typed. It is also kept on the phone for the rest of the day, so the phone closing the app half way (to answer a call, say) doesn't lose it.
 let draft = null;
-try { draft = JSON.parse(sessionStorage.getItem("akonta-draft")); } catch {}
-const keepDraft = () => { try { draft ? sessionStorage.setItem("akonta-draft", JSON.stringify(draft)) : sessionStorage.removeItem("akonta-draft"); } catch {} };
+try { draft = JSON.parse(localStorage.getItem("akonta-draft")); if (draft?.day !== todayISO()) draft = null; } catch {}
+const keepDraft = () => { try { draft ? localStorage.setItem("akonta-draft", JSON.stringify({ ...draft, day: todayISO() })) : localStorage.removeItem("akonta-draft"); } catch {} };
 const typed = () => !!draft && [draft.customerName, draft.item, draft.price, draft.cost].some((v) => String(v || "").trim());
 async function newSale(params) {
   const data = await load(), s = data.settings;
@@ -843,9 +845,12 @@ function mountNewSale(settings) {
       <label class="field"><span>Rest due on</span><input name="laterDue" type="date" value="${esc(draft.laterDue)}"></label></div>` : "";
     $("#howBox").querySelectorAll("[data-every]").forEach((b) => b.addEventListener("click", () => {
       sync(); const was = draft.every; draft.every = b.dataset.every; if (was === draft.every) return;
-      // move the first due date with the choice, unless it was changed by hand
-      const def = (e) => addDays(todayISO(), e === "week" ? 7 : settings.firstDueDays || 30);
-      if (!draft.firstDue || draft.firstDue === def(was)) draft.firstDue = def(draft.every);
+      // weekly and monthly each remember what was chosen for them
+      const kept = (draft.kept ||= {}); kept[was] = { count: draft.count, firstDue: draft.firstDue };
+      // the first time, move the first due date with the choice, unless it was changed by hand
+      const def = (e) => addDays(todayISO(), e === "week" ? 7 : settings.firstDueDays || 30), back = kept[draft.every];
+      if (back) Object.assign(draft, back);
+      else if (!draft.firstDue || draft.firstDue === def(was)) draft.firstDue = def(draft.every);
       howBox(); update();
     }));
   };
@@ -883,8 +888,8 @@ function mountNewSale(settings) {
   };
   let step = 1;
   const STEP_OF = { customerName: 1, item: 1, cost: 2, price: 2, deposit: 3, count: 3, firstDue: 3, laterDue: 3 };
-  const go = (n) => {
-    step = n;
+  const go = (n, focus = true) => {
+    step = draft.step = n; keepDraft();
     form.querySelectorAll(".stp").forEach((el) => (el.hidden = +el.dataset.step !== n));
     view.querySelectorAll(".stepbar i").forEach((el, i) => el.classList.toggle("on", i < n));
     $("#stepNo").textContent = n + " / 3";
@@ -893,7 +898,7 @@ function mountNewSale(settings) {
     const what = `${esc(draft.item || "Item")} for ${esc(draft.customerName || "customer")}`;
     $("#ctx2").innerHTML = what; $("#ctx3").innerHTML = what + (num(draft.price) > 0 ? " · " + ghs(num(draft.price)) : "");
     $("#serr").textContent = "";
-    form.querySelector(`.stp[data-step="${n}"] input`)?.focus({ preventScroll: true });
+    if (focus) form.querySelector(`.stp[data-step="${n}"] input`)?.focus({ preventScroll: true });
   };
   $("#next").addEventListener("click", () => {
     sync();
@@ -908,6 +913,7 @@ function mountNewSale(settings) {
   $("#back").addEventListener("click", () => { sync(); go(step - 1); });
   form.addEventListener("keydown", (e) => { if (e.key === "Enter" && step < 3 && e.target.tagName === "INPUT") { e.preventDefault(); $("#next").click(); } });
   howBox(); update();
+  if (draft.step > 1) go(draft.step, false); // back to the step they were on
   form.addEventListener("input", update);
   form.addEventListener("change", update);
   // your customers under the Customer box: whoever bought last first, with what they owe
@@ -1008,7 +1014,7 @@ function mountNewSale(settings) {
     draft = null; keepDraft();
     toast("Sale saved");
     location.hash = `#/customer/${cust.id}`;
-    if (askPhone) setTimeout(() => { if (location.hash === `#/customer/${cust.id}` && !sheet.open) customerSheet(cust, () => render()); }, 350);
+    if (askPhone) setTimeout(() => { if (location.hash === `#/customer/${cust.id}` && !sheet.open && !locked) customerSheet(cust, () => render()); }, 350);
     return true;
   }));
 }
@@ -1684,6 +1690,16 @@ const routes = [
   [/^#\/report$/, "insights", () => reportView(), mountReport],
   [/^#\/privacy$/, "settings", () => privacyView(), null],
 ];
+// The screen someone is on, kept so that a phone that closes Akonta in the background can bring them back to it
+const BACK_WITHIN = 30 * 60000;
+const keepPlace = () => { try { localStorage.setItem("akonta-place", JSON.stringify({ hash: location.hash, at: Date.now() })); } catch {} };
+function backToPlace() {
+  if (location.hash) return;
+  try {
+    const p = JSON.parse(localStorage.getItem("akonta-place"));
+    if (p?.hash && (Date.now() - p.at < BACK_WITHIN || (p.hash.startsWith("#/sale/new") && typed()))) history.replaceState(null, "", p.hash);
+  } catch {}
+}
 let lastRoute = "", shownDay = "", turn = 0, newVersion = false;
 // nothing half typed and no box open: a good moment to redraw or reload
 const quiet = () => !sheet.open && !document.querySelector(".askbox,.pinpad,.tour,.toast") && !(location.hash.startsWith("#/sale/new") && typed()) && !shopChanged()
@@ -1702,7 +1718,7 @@ async function render() {
     html = `<div class="top"><a class="iconbtn" href="#/" aria-label="Back">${ico("back")}</a><h1>This page didn't open</h1></div><div class="empty">Your records are still on this phone. Close Akonta and open it again. If it keeps happening, use “Report a problem” in Settings.</div>`;
   }
   if (mine !== turn) return;
-  shownDay = todayISO();
+  shownDay = todayISO(); keepPlace();
   const changed = hash !== lastRoute; lastRoute = hash;
   const swap = () => { view.innerHTML = `<div class="${changed ? "view" : ""}">${html}</div>`; view.dataset.screen = hash.startsWith("#/customer/") ? "album" : route[1]; };
   // smooth page change where the browser supports it (cheap: the browser does the animation)
@@ -1734,6 +1750,7 @@ addEventListener("unhandledrejection", (e) => { if (e.reason instanceof DOMExcep
 addEventListener("keydown", (e) => { if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !document.activeElement.isContentEditable) { const q = $("#q"); if (q) { e.preventDefault(); q.focus(); } } });
 
 (async () => {
+  backToPlace();
   applyTheme((await db.settings()).theme);
   if ((await db.settings()).pin) lockNow();
   if (!(await db.persistent())) $("#banner").innerHTML = `<div class="banner">${inPreview ? "Preview mode: this browser can't save data here, so nothing is kept after you close it." : "Akonta can't save on this phone right now, so nothing you record will be kept. Close it, free some space, then open it again."}</div>`;

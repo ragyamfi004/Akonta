@@ -120,7 +120,7 @@ check("pesewas are shown in the big amounts", async (page) => {
   ok((await page.innerText(".ledger .big")).includes("800.50"), "home: " + await page.innerText(".ledger .big")); await go(page, "#/customer/c1"); ok((await page.innerText(".albumhead .big")).includes("800.50"), "customer page");
 });
 check("weekly count is kept close when switching to monthly", async (page) => {
-  await toStep3(page, "Ama", "Kettle", "100", "2600"); await page.click('[data-every="week"]'); await page.selectOption("[name=count]", "26"); await page.click('[data-every="month"]'); eq(await page.inputValue("[name=count]"), "12", "payments");
+  await put(page, "settings", { id: "shop", toured: true, planEvery: "week" }); await toStep3(page, "Ama", "Kettle", "100", "2600"); await page.selectOption("[name=count]", "26"); await page.click('[data-every="month"]'); eq(await page.inputValue("[name=count]"), "12", "payments");
 });
 check("editing a phone number doesn't change the reminder language", async (page) => {
   await seed(page); await put(page, "settings", { id: "shop", toured: true, reminderLang: "twi" }); await go(page, "#/customer/c1"); await page.click("#editC"); await page.click("#cf [type=submit]"); await page.waitForTimeout(200);
@@ -152,6 +152,28 @@ check("the customer list: last buyer first, what they owe, and on to the item", 
   await page.fill("[name=customerName]", "kwmae"); eq(await names(), ["Kwame Mensah"], "spelling slip"); ok(/800/.test(await page.innerText("#whoPicks")), "what they owe");
   await page.click("#whoPicks button"); await page.waitForTimeout(200); eq([await page.inputValue("[name=customerName]"), await page.isHidden("#whoPicks"), await page.evaluate(() => document.activeElement.name)], ["Kwame Mensah", true, "item"], "picked");
   await page.fill("[name=customerName]", "Zed"); ok(/new customer/.test(await page.innerText("#whoPicks")), "new customer note");
+});
+const lock = async (page) => { // out of sight for longer than the lock time
+  await page.evaluate(async () => { const now = Date.now; const set = (v) => Object.defineProperty(document, "hidden", { configurable: true, get: () => v });
+    set(true); document.dispatchEvent(new Event("visibilitychange")); Date.now = () => now() + 120000; set(false); document.dispatchEvent(new Event("visibilitychange")); await new Promise((r) => setTimeout(r, 200)); Date.now = now; delete document.hidden; });
+  await page.waitForSelector(".pinpad");
+};
+const setPin = async (page) => { await go(page, "#/settings/lock"); await page.click("#pinOn"); for (const d of "27182718") { await page.click(`.pinpad >> nth=-1 >> [data-k="${d}"]`); await page.waitForTimeout(70); } await page.waitForTimeout(500); };
+const unlock = async (page) => { for (const d of "2718") await page.click(`[data-k="${d}"]`); await page.waitForSelector(".pinpad", { state: "detached" }); };
+check("PIN: unlocking brings back the screen and what was half typed", async (page) => {
+  await seed(page); await setPin(page); await go(page, "#/customer/c1"); await page.click("#pay"); await page.fill("#pf [name=amount]", "123");
+  await lock(page); await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await page.waitForTimeout(100); ok(await page.locator(".pinpad").isVisible(), "Back got past the lock");
+  await unlock(page); eq(await page.inputValue("#pf [name=amount]"), "123", "amount"); await page.click("#pf [type=submit]"); await page.waitForTimeout(300); eq((await all(page, "payments")).length, 2, "payments");
+});
+check("PIN: a phone that closed the app comes back to the same step of the sale", async (page, ctx) => {
+  await setPin(page); await toStep3(page, "Ama", "Kettle", "100", "150"); await page.fill("[name=deposit]", "40"); await page.close();
+  const p2 = await ctx.newPage(); await p2.goto(page.url().split("#")[0]); await p2.waitForSelector(".pinpad"); await unlock(p2); await p2.waitForSelector("[name=deposit]");
+  eq([await p2.inputValue("[name=deposit]"), await p2.isVisible("#save")], ["40", true], "deposit and step"); await p2.click("#save"); await p2.waitForTimeout(400); eq((await all(p2, "sales"))[0].item, "Kettle", "sale"); await p2.close();
+});
+check("weekly and monthly each remember their own choices", async (page) => {
+  await toStep3(page, "Ama", "Kettle", "100", "600"); await page.click('[data-every="week"]'); await page.selectOption("[name=count]", "16"); await page.fill("[name=firstDue]", DAY(3));
+  await page.click('[data-every="month"]'); await page.selectOption("[name=count]", "5"); await page.click('[data-every="week"]'); eq([await page.inputValue("[name=count]"), await page.inputValue("[name=firstDue]")], ["16", DAY(3)], "weekly");
+  await page.click('[data-every="month"]'); eq(await page.inputValue("[name=count]"), "5", "monthly");
 });
 check("Your shop saves everything with one button, and offers it if you leave", async (page) => {
   await go(page, "#/settings/shop"); for (const [k, v] of [["ownerName", "Ama"], ["shopName", "Ama's Phones"], ["momo", "024 000 0000"]]) await page.fill(`[name=${k}]`, v);
