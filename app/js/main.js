@@ -977,22 +977,44 @@ function mountRemind(saleId) {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       rec = new MediaRecorder(stream); chunks = [];
       rec.ondataavailable = (e) => chunks.push(e.data);
-      rec.onstop = () => {
+      rec.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
-        const type = rec.mimeType || "audio/webm", blob = new Blob(chunks, { type });
-        file = new File([blob], `reminder.${type.includes("ogg") ? "ogg" : type.includes("mp4") ? "m4a" : "webm"}`, { type });
-        const a = $("#voice"); a.src = URL.createObjectURL(blob); a.hidden = false;
-        $("#shareVoice").disabled = false; btn.textContent = "Record again";
+        // phones record as "audio/webm;codecs=opus", which Android's share sheet refuses, so turn it into a plain WAV file
+        const raw = new Blob(chunks, { type: (rec.mimeType || "audio/webm").split(";")[0] });
+        btn.textContent = "Getting it ready…"; btn.disabled = true;
+        file = await toWav(raw).catch(() => null)
+          || new File([raw], `reminder.${raw.type.includes("ogg") ? "ogg" : raw.type.includes("mp4") ? "m4a" : "webm"}`, { type: raw.type });
+        const a = $("#voice"); a.src = URL.createObjectURL(file); a.hidden = false;
+        $("#shareVoice").disabled = false; btn.disabled = false; btn.textContent = "Record again";
       };
       rec.start(); btn.textContent = "Stop recording";
     } catch { toast("Allow the microphone to record a voice note"); }
   });
   $("#shareVoice")?.addEventListener("click", async () => {
     if (!file) return;
-    if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); logReminder(saleId, "voice"); } catch { /* cancelled */ } }
-    else { const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: file.name }); document.body.append(a); a.click(); a.remove(); toast("Saved. Attach it in WhatsApp"); }
+    const save = () => { const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: file.name }); document.body.append(a); a.click(); a.remove(); toast("Voice note saved to Downloads. Attach it in WhatsApp"); logReminder(saleId, "voice"); };
+    let ok = false; try { ok = !!navigator.canShare?.({ files: [file] }); } catch { ok = false; }
+    if (!ok || !navigator.share) { save(); return; }
+    try { await navigator.share({ files: [file], title: "Reminder" }); logReminder(saleId, "voice"); }
+    catch (e) { if (e?.name !== "AbortError") save(); }
   });
   $("#addPhone")?.addEventListener("click", async () => { const sale = await db.get("sales", saleId); customerSheet(await db.get("customers", sale.customerId), () => render()); });
+}
+
+// a recording as a small WAV (mono, 16 kHz): every phone's share sheet and WhatsApp take it
+async function toWav(blob) {
+  const AC = window.AudioContext || window.webkitAudioContext, ctx = new AC();
+  let buf; try { buf = await ctx.decodeAudioData(await blob.arrayBuffer()); } finally { ctx.close?.(); }
+  const rate = 16000, len = Math.max(1, Math.ceil(buf.duration * rate));
+  const off = new OfflineAudioContext(1, len, rate), src = off.createBufferSource();
+  src.buffer = buf; src.connect(off.destination); src.start();
+  const pcm = (await off.startRendering()).getChannelData(0), out = new DataView(new ArrayBuffer(44 + len * 2));
+  const str = (o, t) => [...t].forEach((ch, i) => out.setUint8(o + i, ch.charCodeAt(0)));
+  str(0, "RIFF"); out.setUint32(4, 36 + len * 2, true); str(8, "WAVEfmt "); out.setUint32(16, 16, true); out.setUint16(20, 1, true);
+  out.setUint16(22, 1, true); out.setUint32(24, rate, true); out.setUint32(28, rate * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true);
+  str(36, "data"); out.setUint32(40, len * 2, true);
+  for (let i = 0; i < len; i++) out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 0x7fff, true);
+  return new File([out], "reminder.wav", { type: "audio/wav" });
 }
 
 // ---------- insights & settings ----------
