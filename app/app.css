@@ -41,6 +41,8 @@ a{color:inherit;text-decoration:none}
 .shell{max-width:620px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) 18px 150px;min-height:100svh;position:relative}
 .banner{font-size:12.5px;background:var(--accSoft);border:1px solid color-mix(in srgb,var(--acc) 30%,transparent);border-radius:var(--r2);padding:8px 12px;margin-bottom:10px}
 
+/* the shop's items under the Item box in New sale: about five show, the rest scroll */
+.picks{margin-top:8px;max-height:306px;overflow-y:auto;overscroll-behavior:contain}
 /* large titles */
 .lt{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:10px 0 14px}
 .lt h1{font-size:34px;line-height:1.05;margin:2px 0 0;font-weight:800;letter-spacing:-.03em}

@@ -127,6 +127,21 @@ check("editing a phone number doesn't change the reminder language", async (page
   eq((await all(page, "customers"))[0].lang, "twi", "language");
 });
 
+check("the item box lists the shop's stock when empty and narrows while typing", async (page) => {
+  for (const [id, name, cost, price] of [["i1", "Samsung A15", 1450, 1700], ["i2", "Phone case", 15, 35], ["i3", "Earphones", 40, 60], ["i4", "Rice", 50, 60]]) await put(page, "items", { id, name, cost, price, qty: 5, reorderAt: 1 });
+  await go(page, "#/sale/new?fresh"); await page.fill("[name=customerName]", "Ama"); await page.click("[name=item]"); await page.waitForSelector("#picks button");
+  const names = () => page.locator("#picks b").allInnerTexts(); eq(await names(), ["Earphones", "Phone case", "Rice", "Samsung A15"], "empty box");
+  await page.locator("[name=item]").pressSequentially("pho"); eq(await names(), ["Phone case", "Earphones"], "typed pho");
+  await page.click("#picks button"); await page.waitForTimeout(150); eq([await page.inputValue("[name=item]"), await page.inputValue("[name=cost]"), await page.inputValue("[name=price]"), await page.isHidden("#picks")], ["Phone case", "15", "35", true], "picked");
+  await page.fill("[name=item]", "Kettle"); ok(await page.isHidden("#picks"), "list shows for an item not in stock"); await page.click("#next"); ok(await page.isVisible("[name=price]"), "a new item can't be sold");
+});
+check("Your shop saves everything with one button, and offers it if you leave", async (page) => {
+  await go(page, "#/settings/shop"); for (const [k, v] of [["ownerName", "Ama"], ["shopName", "Ama's Phones"], ["momo", "024 000 0000"]]) await page.fill(`[name=${k}]`, v);
+  const saved = async () => { const s = (await all(page, "settings"))[0] || {}; return [s.ownerName || "", s.shopName || "", s.momo || ""]; };
+  await page.locator("[name=momo]").blur(); eq(await saved(), ["", "", ""], "before Save"); await page.click("#shopSave"); await page.waitForTimeout(200); eq(await saved(), ["Ama", "Ama's Phones", "024 000 0000"], "after Save");
+  await page.fill("[name=shopName]", "New name"); await go(page, "#/settings"); await page.click(".toast button"); await page.waitForTimeout(200); eq((await saved())[1], "New name", "saved from the message");
+});
+
 // ---------- saving fails, storage closes ----------
 const failPut = (page, nth) => page.evaluate((n) => { let k = 0; const real = IDBObjectStore.prototype.put; window.__fix = () => { IDBObjectStore.prototype.put = real; }; IDBObjectStore.prototype.put = function (...a) { if (++k >= n) throw new DOMException("full", "QuotaExceededError"); return real.apply(this, a); }; }, nth);
 check("restore that fails half way keeps the old records", async (page) => {
@@ -147,8 +162,8 @@ check("the app carries on after the phone closes its storage", async (page) => {
   await go(page, "#/customer/c1"); ok(/Kwame/.test(await page.innerText("#view h1")), "customer page didn't open");
 });
 check("changing two settings quickly keeps both", async (page) => {
-  await go(page, "#/settings/shop"); await page.evaluate(() => { const f = document.querySelector("#setf"); f.ownerName.value = "Ama"; f.shopName.value = "Ama's Phones"; for (const n of ["ownerName", "shopName"]) f[n].dispatchEvent(new Event("change", { bubbles: true })); });
-  await page.waitForTimeout(300); const s = (await all(page, "settings"))[0]; eq([s.ownerName, s.shopName], ["Ama", "Ama's Phones"], "settings");
+  await go(page, "#/settings/credit"); await page.evaluate(() => { const f = document.querySelector("#setf"); f.creditLimit.value = "500"; f.lateDays.value = "7"; for (const n of ["creditLimit", "lateDays"]) f[n].dispatchEvent(new Event("change", { bubbles: true })); });
+  await page.waitForTimeout(300); const s = (await all(page, "settings"))[0]; eq([s.creditLimit, s.lateDays], [500, 7], "settings");
 });
 check("a damaged record doesn't blank the app", async (page) => {
   await seed(page); await put(page, "sales", { id: "bad", customerId: "gone", item: null, price: 5 }); await put(page, "payments", { id: "badp", saleId: "nope", amount: 5 }); await again(page);

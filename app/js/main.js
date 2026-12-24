@@ -808,8 +808,8 @@ async function newSale(params) {
       <div class="stp" data-step="1">
         <h2 class="ask">Who is buying, and what?</h2>
         <label class="field"><span>Customer</span><input name="customerName" list="clist" value="${esc(draft.customerName)}" autocomplete="off" required placeholder="Kwame Mensah"></label>
-        <label class="field" style="margin-top:9px"><span>Item</span><input name="item" list="stockList" value="${esc(draft.item)}" placeholder="Samsung A15" required></label>
-        <datalist id="stockList">${data.items.map((it) => `<option value="${esc(it.name)}">${it.qty} in stock · ${ghs(it.price)}</option>`).join("")}</datalist>
+        <label class="field" style="margin-top:9px"><span>Item</span><input name="item" value="${esc(draft.item)}" autocomplete="off" placeholder="Samsung A15" required></label>
+        <div class="list picks" id="picks" aria-label="Items in your stock" hidden></div>
         <datalist id="clist">${opts}</datalist>
       </div>
       <div class="stp" data-step="2" hidden>
@@ -909,6 +909,25 @@ function mountNewSale(settings) {
   howBox(); update();
   form.addEventListener("input", update);
   form.addEventListener("change", update);
+  // the shop's own items under the Item box: all of them while it's empty, then only the ones that match what's typed
+  const picks = $("#picks");
+  let shelf = [];
+  const showPicks = () => {
+    const q = tidy(form.item.value).toLowerCase(), at = (it) => it.name.toLowerCase().indexOf(q);
+    const found = shelf.filter((it) => at(it) >= 0).sort((a, b) => (at(a) > 0) - (at(b) > 0) || a.name.localeCompare(b.name));
+    picks.hidden = !found.length || (found.length === 1 && sameItem(found[0].name, q));
+    picks.innerHTML = picks.hidden ? "" : found.map((it) => `<button class="li" type="button" data-pick="${esc(it.id)}">${itemAv(it)}<span class="t"><b>${esc(it.name)}</b><small class="${it.qty > 0 ? "" : "late"}">${it.qty > 0 ? it.qty + " in stock" : "None left"}</small></span><span class="a num">${ghs(it.price)}</span></button>`).join("");
+    picks.scrollTop = 0;
+  };
+  form.item.addEventListener("focus", async () => { shelf = (await load()).items; if (form.isConnected) showPicks(); });
+  form.item.addEventListener("input", showPicks);
+  form.item.addEventListener("keydown", (e) => { if (e.key === "Escape") picks.hidden = true; });
+  form.customerName.addEventListener("focus", () => { picks.hidden = true; });
+  picks.addEventListener("click", (e) => {
+    const it = shelf.find((x) => x.id === e.target.closest("[data-pick]")?.dataset.pick); if (!it) return;
+    form.item.value = it.name; picks.hidden = true;
+    form.item.dispatchEvent(new Event("change", { bubbles: true }));
+  });
   // picking an item from stock fills in what you pay and the usual price
   form.item?.addEventListener("change", async () => {
     const it = findItem(await db.all("items"), form.item.value);
@@ -1420,7 +1439,8 @@ async function settingsView(open) {
   void ` // build every group's page once (each group() call stores its HTML in G)
       ${group("shop", "Your name, shop name and MoMo number appear in reminders.",
         `<div class="two">${f("ownerName", "Your name", s.ownerName, "Ama", "text")}${f("shopName", "Shop name", s.shopName, "Ama's Phones", "text")}</div>
-         ${f("momo", "MoMo number (for reminders)", s.momo, "024 123 4567", "tel")}`)}
+         ${f("momo", "MoMo number (for reminders)", s.momo, "024 123 4567", "tel")}
+         <button class="btn pri" type="submit" id="shopSave">Save</button>`)}
       ${group("prices", "Every price check uses these. Changing them doesn't change prices you've already set.",
         `<div class="two">${f("targetMargin", "Profit target (%)", pc("targetMargin"))}${f("yearlyRate", "Value of money (% a year)", pc("yearlyRate"))}</div><div id="setLive" aria-live="polite"></div>`)}
       ${group("sales", "What a new sale starts with. You can still change it on each sale.",
@@ -1460,6 +1480,16 @@ async function settingsView(open) {
   return `<div class="top"><a class="iconbtn" href="#/settings" aria-label="Back to settings">${ico("back")}</a><h1>${g[2]}</h1></div>
     <form id="setf" novalidate>${G[open]}</form>`;
 }
+// the boxes on Your shop, and what was in them when they were last saved
+const SHOP = ["ownerName", "shopName", "momo"];
+let shopBefore = "";
+const shopTyped = () => { const f = $("#setf"); return f?.shopName ? Object.fromEntries(SHOP.map((k) => [k, tidy(f[k].value)])) : null; };
+const shopChanged = () => { const v = shopTyped(); return !!v && JSON.stringify(v) !== shopBefore; };
+async function saveShop(v) {
+  const s = await db.settings(); await db.patchSettings(v); shopBefore = JSON.stringify(v);
+  const names = { ownerName: "Your name", shopName: "Shop name", momo: "MoMo number" };
+  for (const k of SHOP) if ((s[k] || "") !== v[k]) db.logChange("Setting changed", `${names[k]}: ${s[k] || "none"} → ${v[k] || "none"}`);
+}
 function mountSettings() {
   $("#tourRow")?.addEventListener("click", startTour);
   $("#reportBtn")?.addEventListener("click", reportProblemSheet);
@@ -1476,7 +1506,12 @@ function mountSettings() {
   });
   const form = $("#setf");
   if (!form) return;
-  form.addEventListener("submit", (e) => e.preventDefault()); // every field saves itself; Enter must not reload the page
+  // Your shop has one Save button for all its boxes; on the other pages every field saves itself
+  form.addEventListener("submit", once(async () => {
+    const v = shopTyped(); if (!v) return;
+    await saveShop(v); toast("Shop details saved");
+  }));
+  if (form.shopName) shopBefore = JSON.stringify(shopTyped());
   // the two percentages change every price check: show what they mean as you type
   const live = () => {
     const tm = num(form.targetMargin.value) / 100, yr = num(form.yearlyRate.value) / 100, box = $("#setLive");
@@ -1494,7 +1529,7 @@ function mountSettings() {
   };
   const labelOf = (el) => el.closest(".field")?.querySelector("span")?.textContent || el.name;
   form.addEventListener("change", (e) => {
-    const el = e.target, name = el.name; if (!name) return;
+    const el = e.target, name = el.name; if (!name || SHOP.includes(name)) return;
     const field = el.closest(".field"); field?.classList.remove("bad");
     if (SET_NUM[name]) {
       const [lo, hi, div] = SET_NUM[name], v = num(el.value);
@@ -1622,7 +1657,7 @@ const routes = [
 ];
 let lastRoute = "", shownDay = "", turn = 0, newVersion = false;
 // nothing half typed and no box open: a good moment to redraw or reload
-const quiet = () => !sheet.open && !document.querySelector(".askbox,.pinpad,.tour,.toast") && !(location.hash.startsWith("#/sale/new") && typed())
+const quiet = () => !sheet.open && !document.querySelector(".askbox,.pinpad,.tour,.toast") && !(location.hash.startsWith("#/sale/new") && typed()) && !shopChanged()
   && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && !document.activeElement?.isContentEditable;
 async function render() {
   const mine = ++turn; // if another page is asked for while this one loads, this one stops
@@ -1659,6 +1694,8 @@ addEventListener("hashchange", () => {
   // the phone's Back button can change the page under an open box: close the box with it
   if (sheet.open) sheet.close();
   document.querySelectorAll("dialog.askbox").forEach((d) => { d.dispatchEvent(new Event("cancel", { cancelable: true })); d.remove(); });
+  // left Your shop without tapping Save: offer it, so nothing typed is lost by accident
+  if (shopChanged()) { const v = shopTyped(); toast("Shop details not saved.", "Save", async () => { await saveShop(v); toast("Shop details saved"); render(); }); }
   document.activeElement?.blur?.(); // whatever was being typed belonged to the last page
   if (newVersion && quiet()) { location.reload(); return; }
   render();
