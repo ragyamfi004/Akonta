@@ -133,7 +133,17 @@ check("the item box lists the shop's stock when empty and narrows while typing",
   const names = () => page.locator("#picks b").allInnerTexts(); eq(await names(), ["Earphones", "Phone case", "Rice", "Samsung A15"], "empty box");
   await page.locator("[name=item]").pressSequentially("pho"); eq(await names(), ["Phone case", "Earphones"], "typed pho");
   await page.click("#picks button"); await page.waitForTimeout(150); eq([await page.inputValue("[name=item]"), await page.inputValue("[name=cost]"), await page.inputValue("[name=price]"), await page.isHidden("#picks")], ["Phone case", "15", "35", true], "picked");
-  await page.fill("[name=item]", "Kettle"); ok(await page.isHidden("#picks"), "list shows for an item not in stock"); await page.click("#next"); ok(await page.isVisible("[name=price]"), "a new item can't be sold");
+  await page.fill("[name=item]", "Kettle"); eq(await names(), ["Add “Kettle” to Stock"], "not in stock"); await page.click("#next"); ok(await page.isVisible("[name=price]"), "a new item can't be sold");
+});
+check("the item list: best sellers first, spelling slips, and adding to stock from a sale", async (page) => {
+  await put(page, "customers", kwame); for (const [id, name, qty] of [["i1", "Blender", 5], ["i2", "Charger", 0], ["i3", "Samsung A15", 5], ["i4", "Tecno Spark", 5]]) await put(page, "items", { id, name, cost: 10, price: 20, qty, reorderAt: 1 });
+  for (let i = 0; i < 3; i++) await put(page, "sales", fridge({ id: "t" + i, item: "Tecno Spark", itemId: "i4", soldOn: DAY(-2) }));
+  await go(page, "#/sale/new?fresh"); await page.fill("[name=customerName]", "Ama"); await page.click("[name=item]"); await page.waitForSelector("#picks button");
+  const names = () => page.locator("#picks b").allInnerTexts(); eq(await names(), ["Tecno Spark", "Blender", "Samsung A15", "Charger"], "best sellers first, sold out last");
+  await page.fill("[name=item]", "samsnug"); eq((await names())[0], "Samsung A15", "spelling slip"); await page.fill("[name=item]", "a15 sam"); eq(await names(), ["Samsung A15"], "words in any order");
+  await page.fill("[name=item]", "Kettle"); await page.click("#pickAdd"); eq(await page.inputValue("#itf [name=name]"), "Kettle", "name in the box"); await page.fill("#itf [name=cost]", "100"); await page.fill("#itf [name=price]", "150"); await page.fill("#itf [name=qty]", "4"); await page.click("#itf [type=submit]"); await page.waitForTimeout(300);
+  await page.click("#next"); eq([await page.inputValue("[name=cost]"), await page.inputValue("[name=price]")], ["100", "150"], "filled in"); await page.click("#next"); await page.click('[data-how="full"]'); await page.click("#save"); await page.waitForTimeout(400);
+  eq((await all(page, "items")).find((i) => i.name === "Kettle").qty, 3, "stock after the sale");
 });
 check("Your shop saves everything with one button, and offers it if you leave", async (page) => {
   await go(page, "#/settings/shop"); for (const [k, v] of [["ownerName", "Ama"], ["shopName", "Ama's Phones"], ["momo", "024 000 0000"]]) await page.fill(`[name=${k}]`, v);

@@ -4,7 +4,7 @@ import { instalmentPlan, lowestSafePrice, profitCheck, roundMoney } from "./math
 import { overview, customerState, saleState, todayISO, addDays, daysBetween, waNumber, parseAmount as num } from "./ledger.js";
 import { suggestTone } from "./rules.js";
 import * as E from "./engines.js";
-import { weeklySales, payerRecords, baskets, planPayments, moneyRecovered, RECOVER_DAYS } from "./insights.js";
+import { weeklySales, payerRecords, baskets, planPayments, moneyRecovered, RECOVER_DAYS, findItems, soldLately } from "./insights.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const view = $("#view");
@@ -911,22 +911,25 @@ function mountNewSale(settings) {
   form.addEventListener("change", update);
   // the shop's own items under the Item box: all of them while it's empty, then only the ones that match what's typed
   const picks = $("#picks");
-  let shelf = [];
+  let shelf = [], sold = {};
+  // the letters that were typed, picked out in the name
+  const lit = (name, q) => { const at = q ? name.toLowerCase().indexOf(q) : -1; return at < 0 ? esc(name) : `${esc(name.slice(0, at))}<mark>${esc(name.slice(at, at + q.length))}</mark>${esc(name.slice(at + q.length))}`; };
   const showPicks = () => {
-    const q = tidy(form.item.value).toLowerCase(), at = (it) => it.name.toLowerCase().indexOf(q);
-    const found = shelf.filter((it) => at(it) >= 0).sort((a, b) => (at(a) > 0) - (at(b) > 0) || a.name.localeCompare(b.name));
-    picks.hidden = !found.length || (found.length === 1 && sameItem(found[0].name, q));
-    picks.innerHTML = picks.hidden ? "" : found.map((it) => `<button class="li" type="button" data-pick="${esc(it.id)}">${itemAv(it)}<span class="t"><b>${esc(it.name)}</b><small class="${it.qty > 0 ? "" : "late"}">${it.qty > 0 ? it.qty + " in stock" : "None left"}</small></span><span class="a num">${ghs(it.price)}</span></button>`).join("");
-    picks.scrollTop = 0;
+    const name = tidy(form.item.value), q = name.toLowerCase(), r = findItems(shelf, q, sold), done = !!findItem(shelf, name) && r.items.length === 1;
+    const rows = done ? [] : r.items.map((it) => { const n = sold[q ? "" : it.name.trim().toLowerCase()] || 0;
+      return `<button class="li" type="button" data-pick="${esc(it.id)}">${itemAv(it)}<span class="t"><b>${lit(it.name, q)}</b><small class="${it.qty > 0 ? "" : "late"}">${it.qty > 0 ? it.qty + " in stock" : "None left"}${n ? ` · ${n} sold lately` : ""}</small></span><span class="a num">${ghs(it.price)}</span></button>`; });
+    if (r.close && rows.length) rows.unshift(`<p class="picknote">Did you mean</p>`);
+    if (q.length > 1 && r.close) rows.push(`<button class="li" type="button" id="pickAdd"><span class="av" style="background:var(--s3)">${ico("plus")}</span><span class="t"><b>Add “${esc(name)}” to Stock</b><small>Or tap Next to sell it without adding it</small></span></button>`);
+    picks.hidden = !rows.length; picks.innerHTML = rows.join(""); picks.scrollTop = 0;
   };
-  form.item.addEventListener("focus", async () => { shelf = (await load()).items; if (form.isConnected) showPicks(); });
+  form.item.addEventListener("focus", async () => { const d = await load(); shelf = d.items; sold = soldLately(d.sales, d.today); if (form.isConnected) showPicks(); });
   form.item.addEventListener("input", showPicks);
   form.item.addEventListener("keydown", (e) => { if (e.key === "Escape") picks.hidden = true; });
   form.customerName.addEventListener("focus", () => { picks.hidden = true; });
+  const useItem = (it) => { form.item.value = it.name; picks.hidden = true; form.item.dispatchEvent(new Event("change", { bubbles: true })); };
   picks.addEventListener("click", (e) => {
-    const it = shelf.find((x) => x.id === e.target.closest("[data-pick]")?.dataset.pick); if (!it) return;
-    form.item.value = it.name; picks.hidden = true;
-    form.item.dispatchEvent(new Event("change", { bubbles: true }));
+    if (e.target.closest("#pickAdd")) { itemSheet(null, { name: tidy(form.item.value), after: useItem }); return; }
+    const it = shelf.find((x) => x.id === e.target.closest("[data-pick]")?.dataset.pick); if (it) useItem(it);
   });
   // picking an item from stock fills in what you pay and the usual price
   form.item?.addEventListener("change", async () => {
@@ -1347,7 +1350,8 @@ async function keepPicture(url) {
 }
 const itemAv = (it) => it.photo ? `<span class="av pic"><img src="${esc(it.photo)}" alt=""></span>` : `<span class="av" style="background:${grad(it.name)}">${esc(initials(it.name))}</span>`;
 
-async function itemSheet(it) {
+// `start`: a name to begin with, and what to do with the new item (New sale uses both)
+async function itemSheet(it, start = {}) {
   const data = await load(), per = it ? weeklyUnits(data.sales, it.name, data.today) : 0;
   openSheet(`<h2 id="sheetTitle">${it ? esc(it.name) : "Add an item"}</h2>
     <form id="itf" class="stack" novalidate>
@@ -1358,7 +1362,7 @@ async function itemSheet(it) {
         <button class="pillbtn sm" type="button" id="itFind">Find online</button>
       </div>
       <div id="itPics"></div>
-      <label class="field"><span>Name</span><input name="name" value="${esc(it?.name || "")}" placeholder="Phone case" required></label>
+      <label class="field"><span>Name</span><input name="name" value="${esc(it?.name || start.name || "")}" placeholder="Phone case" required></label>
       <div class="two"><label class="field"><span>You pay (GH₵)</span><input name="cost" inputmode="decimal" value="${it?.cost ?? ""}" placeholder="15"></label>
       <label class="field"><span>You sell for (GH₵)</span><input name="price" inputmode="decimal" value="${it?.price ?? ""}" placeholder="35"></label></div>
       <div class="two"><label class="field"><span>In stock</span><input name="qty" inputmode="numeric" value="${it?.qty ?? ""}" placeholder="20"></label>
@@ -1408,9 +1412,10 @@ async function itemSheet(it) {
       if (qty < 0) return err("Stock can't be below 0.");
       const clash = (await db.all("items")).find((x) => sameItem(x.name, name) && x.id !== it?.id);
       if (clash) return err(`${clash.name} is already in your stock.`);
-      await db.put("items", { ...(it || { id: db.uid(), createdAt: Date.now() }), name, cost, price, qty, reorderAt, photo, photoCredit: photo ? credit : null });
+      const rec = { ...(it || { id: db.uid(), createdAt: Date.now() }), name, cost, price, qty, reorderAt, photo, photoCredit: photo ? credit : null };
+      await db.put("items", rec);
       db.logChange(it ? "Stock item edited" : "Stock item added", `${name}: ${qty} in stock, sells for ${ghs(price)}${it && it.price !== price ? ` (was ${ghs(it.price)})` : ""}`);
-      sheet.close(); toast(it ? "Item saved" : "Item added"); render();
+      sheet.close(); toast(it ? "Item saved" : "Item added"); start.after ? start.after(rec) : render();
       return true;
     }));
     $("#itReorder", el)?.addEventListener("click", () => {

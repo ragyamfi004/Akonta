@@ -20,7 +20,7 @@ All notable changes to Akonta. Newest first.
 - Total and change: a till on Insights. Tap items from Stock (or type a price) to add them up, enter what the customer gave, and see the change. It replaces the change calculator, and doesn't record a sale.
 
 ### Changed (24 Dec)
-- New sale: tapping the empty Item box lists everything in Stock, and typing narrows the list. Items not in Stock can still be typed.
+- New sale: tapping the empty Item box lists everything in Stock, and typing narrows the list. Best sellers come first and sold-out items last, small spelling mistakes still match, and an item that isn't in Stock can be added from there or just sold.
 - Settings → Your shop has one Save button for your name, shop name and MoMo number.
 - Voice note opens the customer's own WhatsApp chat, where the owner holds WhatsApp's microphone to record and send. It replaces recording inside the app.
 - English reminders say "is due on" for a date still to come, and "was due on" only once it has passed.

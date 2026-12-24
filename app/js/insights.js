@@ -75,3 +75,39 @@ export function moneyRecovered(sales, payments, from = "0000-01-01", to = "9999-
   rows.sort((a, b) => b.paidOn.localeCompare(a.paidOn));
   return { total: roundMoney(total), count, customers: who.size, sent, rows };
 }
+
+// ---------- finding an item while typing ----------
+// How many letters are wrong, missing, extra or swapped between two words
+function slips(a, b) {
+  let two = [], one = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) {
+      row[j] = Math.min(one[j] + 1, row[j - 1] + 1, one[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) row[j] = Math.min(row[j], two[j - 2] + 1);
+    }
+    two = one; one = row;
+  }
+  return one[b.length];
+}
+// short words must be right; longer ones may have one slip, long ones two
+const allowed = (n) => (n < 4 ? 0 : n < 7 ? 1 : 2);
+const near = (typed, word) => [-1, 0, 1].some((d) => typed.length + d > 0 && slips(typed, word.slice(0, typed.length + d)) <= allowed(typed.length));
+
+// How many of each item were sold in the last `days`, by item name in small letters
+export function soldLately(sales, today, days = 56) {
+  const out = {}, from = addDays(today, -days);
+  for (const s of sales) if (s.soldOn > from) { const k = s.item.trim().toLowerCase(); out[k] = (out[k] || 0) + 1; }
+  return out;
+}
+// The shop's items for what has been typed so far. Nothing typed: everything, best sellers first and sold-out items last.
+// Otherwise the items with every typed word in their name; only if there are none, the ones spelt nearly the same (close: true).
+export function findItems(items, typed, sold = {}) {
+  const words = String(typed || "").toLowerCase().split(/\s+/).filter(Boolean), low = (it) => it.name.toLowerCase();
+  const best = (a, b) => (b.qty > 0) - (a.qty > 0) || (sold[low(b).trim()] || 0) - (sold[low(a).trim()] || 0) || a.name.localeCompare(b.name);
+  if (!words.length) return { items: items.slice().sort(best), close: false };
+  const starts = (it) => (low(it).startsWith(words[0]) ? 0 : low(it).split(/\s+/).some((w) => w.startsWith(words[0])) ? 1 : 2);
+  const exact = items.filter((it) => words.every((w) => low(it).includes(w))).sort((a, b) => starts(a) - starts(b) || best(a, b));
+  if (exact.length) return { items: exact, close: false };
+  return { items: items.filter((it) => words.every((w) => low(it).split(/\s+/).some((x) => x.includes(w) || near(w, x)))).sort(best), close: true };
+}
