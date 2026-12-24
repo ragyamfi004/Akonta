@@ -631,22 +631,25 @@ function privacyView() {
     </article>`;
 }
 // Who receives problem reports on WhatsApp (international format, e.g. "233241234567"). Empty: WhatsApp asks which chat.
-const SUPPORT_WA = "";
+const SUPPORT_WA = "";     // the owner's WhatsApp number, country code first with no + (e.g. 233241234567)
+const SUPPORT_EMAIL = "";  // or a support email address; when set, reports go there
 function reportProblemSheet() {
   openSheet(`<h2 id="sheetTitle">Report a problem</h2>
     <form id="rpf" class="stack" novalidate>
       <label class="field"><span>What went wrong?</span><textarea name="what" rows="4" placeholder="I recorded a payment but the balance didn't change…"></textarea></label>
       <label class="field"><span>What were you doing?</span><input name="doing" placeholder="Recording a payment for Kwame"></label>
-      <p class="hint">This opens WhatsApp with your message and your phone's app details. No customer records are included.</p>
+      <p class="hint">This opens ${SUPPORT_EMAIL ? "your email app" : "WhatsApp"} with your message and your phone's app details, addressed to the Akonta team. No customer records are included.</p>
       <p class="err" id="rperr"></p>
-      <button class="btn pri" type="submit">${ico("wa")} Send on WhatsApp</button>
+      <button class="btn pri" type="submit">${SUPPORT_EMAIL ? "Send by email" : `${ico("wa")} Send on WhatsApp`}</button>
     </form>`, (el) => {
     $("#rpf", el).addEventListener("submit", (e) => {
       e.preventDefault();
       const f = e.target, what = f.what.value.trim();
       if (!what) { $("#rperr", el).textContent = "Tell us what went wrong."; return; }
       const info = `Akonta problem report\n\nWhat went wrong: ${what}\nDoing: ${f.doing.value.trim() || "-"}\n\nScreen: ${lastRoute || "#/"}\nPhone: ${navigator.userAgent}\nDate: ${new Date().toISOString()}`;
-      sheet.close(); if (openOut(`https://wa.me/${SUPPORT_WA}?text=${encodeURIComponent(info)}`, info)) toast("Thank you. WhatsApp is opening.");
+      sheet.close();
+      if (SUPPORT_EMAIL) { location.href = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Akonta problem report")}&body=${encodeURIComponent(info)}`; toast("Thank you. Your email app is opening."); }
+      else if (openOut(`https://wa.me/${SUPPORT_WA}?text=${encodeURIComponent(info)}`, info)) toast("Thank you. WhatsApp is opening.");
     });
   });
 }
