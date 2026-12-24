@@ -65,7 +65,7 @@ const TOUR = [
   { sel: '.tabbar [data-tab="home"]', t: "Home", b: "Start here every day. It shows how much customers owe, who to chase first, and quick buttons for a payment, a reminder or a price check." },
   { sel: '.tabbar [data-tab="sale"]', t: "New sale", b: "When a customer takes something on credit, record it here: the customer, the item, the price, then how many payments. If the price is too low, Akonta warns you before you save. Don't go below it without asking the owner." },
   { sel: "#qaPay", alt: '.tabbar [data-tab="home"]', t: "Taking a payment", b: "When a customer pays, tap Payment (or Paid next to their name), enter the amount and save. Do it straight away, while the money is still in your hand." },
-  { sel: "#qaRemind", alt: '.tabbar [data-tab="home"]', t: "Reminders", b: "Remind opens today's list of who is late. Tap Send and WhatsApp opens with the message already written in the customer's language. You can also record a voice note." },
+  { sel: "#qaRemind", alt: '.tabbar [data-tab="home"]', t: "Reminders", b: "Remind opens today's list of who is late. Tap Send and WhatsApp opens with the message already written in the customer's language. Or tap Send a voice note to open their chat and speak." },
   { sel: '.tabbar [data-tab="customers"]', t: "Customers", b: "Everyone who owes, most urgent first. Open a customer to see every payment, change their phone number under Details, or check whether to give them more credit." },
   { sel: '.tabbar [data-tab="stock"]', t: "Stock", b: "Every item in the shop, with its photo, cost and price. Each sale takes one off. When new goods arrive, open the item and fill in “Just received”." },
   { sel: '.tabbar [data-tab="insights"]', t: "Insights", b: "Helpers for the owner: likely sales, the best price, when to reorder. You don't need these for daily work." },
@@ -957,9 +957,8 @@ async function remind(saleId) {
     <div class="chat"><div class="bub" id="msg" contenteditable="true" aria-label="Message, you can edit it">${esc(reminderText(c, sale, st, s, data.today, tone))}</div></div>
     <p class="hint">Suggested: ${suggested}, because ${why}. You can edit the message before sending.${DRAFT_LANGS.includes(tone) ? ` <b>The ${LANGS.find((l) => l[0] === tone)[1]} wording is a draft: please check it with a speaker before sending.</b>` : ""}</p>
     <div class="h"><h2>Voice note</h2></div>
-    <p class="hint" style="margin-top:0">Record the reminder in your own voice, in any language, and share it to WhatsApp.</p>
-    <div class="two"><button class="btn" id="rec" type="button">Record</button><button class="btn" id="shareVoice" type="button" disabled>Share voice note</button></div>
-    <audio id="voice" controls hidden style="width:100%;margin-top:10px"></audio>
+    <p class="hint" style="margin-top:0">${c.phone ? `Opens your chat with ${esc(c.name.split(" ")[0])} in WhatsApp. Hold WhatsApp's microphone, speak in any language, and let go to send.` : `Add ${esc(c.name.split(" ")[0])}'s phone number to open their chat straight away.`}</p>
+    <button class="btn" id="voiceNote" type="button">${ico("wa")} Send a voice note</button>
     ${c.phone ? `<button class="btn wa" id="send">${ico("wa")} Open in WhatsApp</button>` : `<button class="btn" id="addPhone">Add ${esc(c.name.split(" ")[0])}'s phone number first</button><button class="btn wa" id="send" style="margin-top:9px">${ico("wa")} Choose a chat in WhatsApp</button>`}`;
 }
 function mountRemind(saleId) {
@@ -970,54 +969,13 @@ function mountRemind(saleId) {
     openOut(`https://wa.me/${n}?text=${encodeURIComponent(text)}`, text);
     logReminder(saleId, tone);
   });
-  // voice note: record with the phone's microphone, then share the file to WhatsApp
-  let rec = null, chunks = [], file = null;
-  $("#rec")?.addEventListener("click", async () => {
-    const btn = $("#rec");
-    if (rec && rec.state === "recording") { rec.stop(); return; }
-    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { toast("This browser can't record sound"); return; }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      rec = new MediaRecorder(stream); chunks = [];
-      rec.ondataavailable = (e) => chunks.push(e.data);
-      rec.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        // phones record as "audio/webm;codecs=opus", which Android's share sheet refuses, so turn it into a plain WAV file
-        const raw = new Blob(chunks, { type: (rec.mimeType || "audio/webm").split(";")[0] });
-        btn.textContent = "Getting it ready…"; btn.disabled = true;
-        file = await toWav(raw).catch(() => null)
-          || new File([raw], `reminder.${raw.type.includes("ogg") ? "ogg" : raw.type.includes("mp4") ? "m4a" : "webm"}`, { type: raw.type });
-        const a = $("#voice"); a.src = URL.createObjectURL(file); a.hidden = false;
-        $("#shareVoice").disabled = false; btn.disabled = false; btn.textContent = "Record again";
-      };
-      rec.start(); btn.textContent = "Stop recording";
-    } catch { toast("Allow the microphone to record a voice note"); }
-  });
-  $("#shareVoice")?.addEventListener("click", async () => {
-    if (!file) return;
-    const save = () => { const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: file.name }); document.body.append(a); a.click(); a.remove(); toast("Voice note saved to Downloads. Attach it in WhatsApp"); logReminder(saleId, "voice"); };
-    let ok = false; try { ok = !!navigator.canShare?.({ files: [file] }); } catch { ok = false; }
-    if (!ok || !navigator.share) { save(); return; }
-    try { await navigator.share({ files: [file], title: "Reminder" }); logReminder(saleId, "voice"); }
-    catch (e) { if (e?.name !== "AbortError") save(); }
+  // voice note: open the customer's own WhatsApp chat; the owner records with WhatsApp's microphone there
+  $("#voiceNote")?.addEventListener("click", async () => {
+    const sale = await db.get("sales", saleId), c = await db.get("customers", sale.customerId);
+    openOut(`https://wa.me/${waNumber(c.phone)}`, "");
+    logReminder(saleId, "voice");
   });
   $("#addPhone")?.addEventListener("click", async () => { const sale = await db.get("sales", saleId); customerSheet(await db.get("customers", sale.customerId), () => render()); });
-}
-
-// a recording as a small WAV (mono, 16 kHz): every phone's share sheet and WhatsApp take it
-async function toWav(blob) {
-  const AC = window.AudioContext || window.webkitAudioContext, ctx = new AC();
-  let buf; try { buf = await ctx.decodeAudioData(await blob.arrayBuffer()); } finally { ctx.close?.(); }
-  const rate = 16000, len = Math.max(1, Math.ceil(buf.duration * rate));
-  const off = new OfflineAudioContext(1, len, rate), src = off.createBufferSource();
-  src.buffer = buf; src.connect(off.destination); src.start();
-  const pcm = (await off.startRendering()).getChannelData(0), out = new DataView(new ArrayBuffer(44 + len * 2));
-  const str = (o, t) => [...t].forEach((ch, i) => out.setUint8(o + i, ch.charCodeAt(0)));
-  str(0, "RIFF"); out.setUint32(4, 36 + len * 2, true); str(8, "WAVEfmt "); out.setUint32(16, 16, true); out.setUint16(20, 1, true);
-  out.setUint16(22, 1, true); out.setUint32(24, rate, true); out.setUint32(28, rate * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true);
-  str(36, "data"); out.setUint32(40, len * 2, true);
-  for (let i = 0; i < len; i++) out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 0x7fff, true);
-  return new File([out], "reminder.wav", { type: "audio/wav" });
 }
 
 // ---------- insights & settings ----------
@@ -1036,7 +994,7 @@ async function reminders() {
   });
   const left = list.filter((c) => !sentToday(c.worst) && c.customer.phone).length;
   return `<div class="top"><a class="iconbtn" href="#/" aria-label="Back">${ico("back")}</a><h1>Reminders today</h1></div>
-    ${list.length ? `<p class="hint" style="margin-top:0">${left ? `${left} to send.` : "All sent for today."} Each one opens WhatsApp with the message ready in the customer's language; tap a name to change the words or record a voice note.</p>
+    ${list.length ? `<p class="hint" style="margin-top:0">${left ? `${left} to send.` : "All sent for today."} Each one opens WhatsApp with the message ready in the customer's language; tap a name to change the words or send a voice note.</p>
     <div class="tracks">${rows.join("")}</div>` : `<div class="empty">Nobody is late or due tomorrow. Nothing to send today.</div>`}
     <p class="hint">WhatsApp only lets you send yourself, so Akonta gets each message ready and you press send. Fully automatic sending needs a paid service; see the plan.</p>`;
 }

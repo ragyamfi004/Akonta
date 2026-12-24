@@ -8,6 +8,9 @@ All notable changes to Akonta. Newest first.
 - Total and change: a till on Insights. Tap items from Stock (or type a price) to add them up, enter what the customer gave, and see the change. It replaces the change calculator, and doesn't record a sale.
 
 ### Changed (24 Dec)
+- Voice note opens the customer's own WhatsApp chat, where the owner holds WhatsApp's microphone to record and send. It replaces recording inside the app.
+- English reminders say "is due on" for a date still to come, and "was due on" only once it has passed.
+- "Report a problem" opens an email to Akonta support.
 - Insights is shorter: the most used calculators have their own rows, and the budget split, supplier discount and cost of credit share "More calculators".
 
 ### Removed (24 Dec)
