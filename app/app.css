@@ -41,8 +41,10 @@ a{color:inherit;text-decoration:none}
 .shell{max-width:620px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) 18px 150px;min-height:100svh;position:relative}
 .banner{font-size:12.5px;background:var(--accSoft);border:1px solid color-mix(in srgb,var(--acc) 30%,transparent);border-radius:var(--r2);padding:8px 12px;margin-bottom:10px}
 
-/* the shop's items under the Item box in New sale: about five show, the rest scroll */
+/* the customers and items listed under their boxes in New sale: about five show, the rest scroll */
 .picks{margin-top:8px;max-height:306px;overflow-y:auto;overscroll-behavior:contain}
+.picks .art.sm{width:40px;height:40px;flex:none}
+.picknote.new{padding:10px 0}
 .picks mark{background:none;color:var(--gold)}
 .picknote{margin:0;padding:10px 0 2px;font-size:12.5px;color:var(--ink2)}
 /* large titles */

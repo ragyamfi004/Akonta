@@ -800,17 +800,16 @@ async function newSale(params) {
     const pre = data.customers.find((c) => c.id === params.get("c"));
     draft = { customerId: pre?.id || "", customerName: pre?.name || params.get("name") || "", item: "", cost: "", price: "", how: "plan", deposit: "", count: s.defaultCount || 4, every: s.planEvery || "month", laterDue: addDays(data.today, s.laterDays || 14), firstDue: addDays(data.today, (s.planEvery === "week" ? 7 : s.firstDueDays) || 30) };
   }
-  const opts = data.customers.slice().sort((a, b) => a.name.localeCompare(b.name)).map((c) => `<option value="${esc(c.name)}"></option>`).join("");
   // layout A: three short steps. 1 who and what, 2 the price (with the price check), 3 how they pay
   return `<div class="top"><a class="iconbtn" href="#/" aria-label="Close" id="close">${ico("x")}</a><h1>New sale</h1><span class="stepno" id="stepNo">1 / 3</span></div>
     <div class="stepbar" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
     <form id="sf" novalidate>
       <div class="stp" data-step="1">
         <h2 class="ask">Who is buying, and what?</h2>
-        <label class="field"><span>Customer</span><input name="customerName" list="clist" value="${esc(draft.customerName)}" autocomplete="off" required placeholder="Kwame Mensah"></label>
+        <label class="field"><span>Customer</span><input name="customerName" value="${esc(draft.customerName)}" autocomplete="off" required placeholder="Kwame Mensah"></label>
+        <div class="list picks" id="whoPicks" aria-label="Your customers" hidden></div>
         <label class="field" style="margin-top:9px"><span>Item</span><input name="item" value="${esc(draft.item)}" autocomplete="off" placeholder="Samsung A15" required></label>
         <div class="list picks" id="picks" aria-label="Items in your stock" hidden></div>
-        <datalist id="clist">${opts}</datalist>
       </div>
       <div class="stp" data-step="2" hidden>
         <small class="ctx" id="ctx2"></small><h2 class="ask">Set your price</h2>
@@ -829,6 +828,8 @@ async function newSale(params) {
       <div class="two stepnav"><button type="button" class="btn" id="back" hidden>Back</button><button type="button" class="btn pri" id="next">Next</button><button class="btn pri" type="submit" id="save" hidden>Save sale</button></div>
     </form>`;
 }
+// the letters that were typed, picked out in a name
+const lit = (name, q) => { const at = q ? name.toLowerCase().indexOf(q) : -1; return at < 0 ? esc(name) : `${esc(name.slice(0, at))}<mark>${esc(name.slice(at, at + q.length))}</mark>${esc(name.slice(at + q.length))}`; };
 function mountNewSale(settings) {
   const form = $("#sf");
   const howBox = () => {
@@ -909,11 +910,34 @@ function mountNewSale(settings) {
   howBox(); update();
   form.addEventListener("input", update);
   form.addEventListener("change", update);
+  // your customers under the Customer box: whoever bought last first, with what they owe
+  const whoPicks = $("#whoPicks");
+  let people = [], lastBought = {};
+  const showWho = () => {
+    const name = tidy(form.customerName.value), q = name.toLowerCase(), r = findItems(people, q, lastBought);
+    const same = r.items.filter((p) => sameName(p.name, name)).length, done = same === 1 && r.items.length === 1;
+    const rows = done ? [] : r.items.map((p) => `<button class="li" type="button" data-who="${esc(p.id)}">${artTile(p.name, "sm")}<span class="t"><b>${lit(p.name, q)}</b><small>${p.cs.states.length ? statusWord(p.cs) : "No sales yet"}${p.area ? " · " + esc(p.area) : p.phone ? " · " + esc(p.phone) : ""}</small></span>${p.cs.balance > 0 ? `<span class="a num">${ghs(p.cs.balance)}</span>` : ""}</button>`);
+    if (r.close && rows.length) rows.unshift(`<p class="picknote">Did you mean</p>`);
+    if (q && r.close) rows.push(`<p class="picknote new">“${esc(name)}” will be added as a new customer.</p>`);
+    whoPicks.hidden = !rows.length; whoPicks.innerHTML = rows.join(""); whoPicks.scrollTop = 0;
+  };
+  form.customerName.addEventListener("focus", async () => {
+    const d = await load(); lastBought = {};
+    for (const s of d.sales) { const c = d.customers.find((x) => x.id === s.customerId), k = c?.name.trim().toLowerCase(); if (c) lastBought[k] = Math.max(lastBought[k] || 0, Date.parse(s.soldOn)); }
+    people = d.customers.map((c) => ({ ...c, qty: 1, cs: customerState(c, d.sales, d.payments, d.today) }));
+    if (form.isConnected && document.activeElement === form.customerName) showWho();
+  });
+  form.customerName.addEventListener("input", showWho);
+  form.customerName.addEventListener("keydown", (e) => { if (e.key === "Escape") whoPicks.hidden = true; });
+  form.item.addEventListener("focus", () => { whoPicks.hidden = true; });
+  whoPicks.addEventListener("click", (e) => {
+    const p = people.find((x) => x.id === e.target.closest("[data-who]")?.dataset.who); if (!p) return;
+    form.customerName.value = p.name; draft.customerId = p.id; whoPicks.hidden = true; update();
+    if (!form.item.value) form.item.focus(); // straight on to what they're buying
+  });
   // the shop's own items under the Item box: all of them while it's empty, then only the ones that match what's typed
   const picks = $("#picks");
   let shelf = [], sold = {};
-  // the letters that were typed, picked out in the name
-  const lit = (name, q) => { const at = q ? name.toLowerCase().indexOf(q) : -1; return at < 0 ? esc(name) : `${esc(name.slice(0, at))}<mark>${esc(name.slice(at, at + q.length))}</mark>${esc(name.slice(at + q.length))}`; };
   const showPicks = () => {
     const name = tidy(form.item.value), q = name.toLowerCase(), r = findItems(shelf, q, sold), done = !!findItem(shelf, name) && r.items.length === 1;
     const rows = done ? [] : r.items.map((it) => { const n = sold[q ? "" : it.name.trim().toLowerCase()] || 0;
@@ -922,7 +946,7 @@ function mountNewSale(settings) {
     if (q.length > 1 && r.close) rows.push(`<button class="li" type="button" id="pickAdd"><span class="av" style="background:var(--s3)">${ico("plus")}</span><span class="t"><b>Add “${esc(name)}” to Stock</b><small>Or tap Next to sell it without adding it</small></span></button>`);
     picks.hidden = !rows.length; picks.innerHTML = rows.join(""); picks.scrollTop = 0;
   };
-  form.item.addEventListener("focus", async () => { const d = await load(); shelf = d.items; sold = soldLately(d.sales, d.today); if (form.isConnected) showPicks(); });
+  form.item.addEventListener("focus", async () => { const d = await load(); shelf = d.items; sold = soldLately(d.sales, d.today); if (form.isConnected && document.activeElement === form.item) showPicks(); });
   form.item.addEventListener("input", showPicks);
   form.item.addEventListener("keydown", (e) => { if (e.key === "Escape") picks.hidden = true; });
   form.customerName.addEventListener("focus", () => { picks.hidden = true; });

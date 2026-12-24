@@ -21,6 +21,7 @@ All notable changes to Akonta. Newest first.
 
 ### Changed (24 Dec)
 - New sale: tapping the empty Item box lists everything in Stock, and typing narrows the list. Best sellers come first and sold-out items last, small spelling mistakes still match, and an item that isn't in Stock can be added from there or just sold.
+- New sale: the Customer box has the same kind of list: whoever bought last comes first, with how late they are and what they owe.
 - Settings → Your shop has one Save button for your name, shop name and MoMo number.
 - Voice note opens the customer's own WhatsApp chat, where the owner holds WhatsApp's microphone to record and send. It replaces recording inside the app.
 - English reminders say "is due on" for a date still to come, and "was due on" only once it has passed.

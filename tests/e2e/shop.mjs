@@ -145,6 +145,14 @@ check("the item list: best sellers first, spelling slips, and adding to stock fr
   await page.click("#next"); eq([await page.inputValue("[name=cost]"), await page.inputValue("[name=price]")], ["100", "150"], "filled in"); await page.click("#next"); await page.click('[data-how="full"]'); await page.click("#save"); await page.waitForTimeout(400);
   eq((await all(page, "items")).find((i) => i.name === "Kettle").qty, 3, "stock after the sale");
 });
+check("the customer list: last buyer first, what they owe, and on to the item", async (page) => {
+  await seed(page); await put(page, "customers", { ...kwame, id: "c2", name: "Ama Serwaa" }); await put(page, "sales", fridge({ id: "s2", customerId: "c2", soldOn: DAY(-1) }));
+  await go(page, "#/sale/new?fresh"); await page.click("[name=customerName]"); await page.waitForSelector("#whoPicks button");
+  const names = () => page.locator("#whoPicks b").allInnerTexts(); eq(await names(), ["Ama Serwaa", "Kwame Mensah"], "last buyer first"); eq(await page.locator("datalist").count(), 0, "browser lists");
+  await page.fill("[name=customerName]", "kwmae"); eq(await names(), ["Kwame Mensah"], "spelling slip"); ok(/800/.test(await page.innerText("#whoPicks")), "what they owe");
+  await page.click("#whoPicks button"); await page.waitForTimeout(200); eq([await page.inputValue("[name=customerName]"), await page.isHidden("#whoPicks"), await page.evaluate(() => document.activeElement.name)], ["Kwame Mensah", true, "item"], "picked");
+  await page.fill("[name=customerName]", "Zed"); ok(/new customer/.test(await page.innerText("#whoPicks")), "new customer note");
+});
 check("Your shop saves everything with one button, and offers it if you leave", async (page) => {
   await go(page, "#/settings/shop"); for (const [k, v] of [["ownerName", "Ama"], ["shopName", "Ama's Phones"], ["momo", "024 000 0000"]]) await page.fill(`[name=${k}]`, v);
   const saved = async () => { const s = (await all(page, "settings"))[0] || {}; return [s.ownerName || "", s.shopName || "", s.momo || ""]; };
