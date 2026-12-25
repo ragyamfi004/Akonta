@@ -21,28 +21,53 @@ async function ask(path, { method = "POST", body, token, headers = {} } = {}) {
 const b64 = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const read = () => { try { return JSON.parse(localStorage.getItem(SESSION)); } catch { return null; } };
 const keep = (d) => { const s = { access: d.access_token, refresh: d.refresh_token, until: Date.now() + (d.expires_in - 60) * 1000, user: person(d.user) }; localStorage.setItem(SESSION, JSON.stringify(s)); return s; };
-const person = (u) => ({ email: u?.email || "", name: u?.user_metadata?.given_name || u?.user_metadata?.full_name || u?.user_metadata?.name || "" });
+const person = (u) => ({ email: u?.email || "", name: u?.user_metadata?.full_name || u?.user_metadata?.name || "" });
 
+const HERE = () => location.origin + location.pathname;
+// makes the secret, keeps it here with what it is for, and gives the half that may be sent
+async function half(why) {
+  const secret = b64(crypto.getRandomValues(new Uint8Array(48)));
+  localStorage.setItem(VERIFIER, `${why}:${secret}`);
+  return b64(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret))));
+}
 // Leaves the app for Google's own page. The secret half of the request stays on this phone, so a stolen link is useless.
 export async function signIn() {
   if (!navigator.onLine) throw problem("No internet", { offline: true });
-  const secret = b64(crypto.getRandomValues(new Uint8Array(48)));
-  localStorage.setItem(VERIFIER, secret);
-  const half = b64(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret))));
-  location.assign(`${URL_}/auth/v1/authorize?${new URLSearchParams({ provider: "google", redirect_to: location.origin + location.pathname, code_challenge: half, code_challenge_method: "s256" })}`);
+  location.assign(`${URL_}/auth/v1/authorize?${new URLSearchParams({ provider: "google", redirect_to: HERE(), code_challenge: await half("google"), code_challenge_method: "s256" })}`);
   return new Promise(() => {}); // the page is leaving
 }
-// Back from Google: null if this wasn't a sign-in, otherwise who signed in
+
+// ---------- email and password ----------
+const SAY = { invalid_credentials: "That email and password don't match", user_already_exists: "That email already has an account. Sign in instead", email_exists: "That email already has an account. Sign in instead",
+  weak_password: "That password is too easy to guess. Make it longer", email_not_confirmed: "Open the link we sent to your email first", email_address_invalid: "That email address doesn't look right",
+  signup_disabled: "New accounts aren't open yet", over_email_send_rate_limit: "Too many emails were sent. Wait a few minutes", over_request_rate_limit: "Too many tries. Wait a few minutes", same_password: "That is already your password" };
+async function auth(path, body, opts) {
+  const r = await ask(`/auth/v1/${path}`, { body, ...opts });
+  if (r.status >= 500) throw problem("The database is busy", { offline: true });
+  if (!r.ok) throw problem(SAY[r.data?.error_code] || "That didn't work", { code: r.data?.error_code });
+  return r.data;
+}
+// true when the account is open, false when the owner must first open the link sent to their email
+export async function signUp({ name, email, password }) {
+  const d = await auth(`signup?redirect_to=${encodeURIComponent(HERE())}`, { email, password, data: { full_name: name }, code_challenge: await half("email"), code_challenge_method: "s256" });
+  if (!d.access_token) return false;
+  localStorage.removeItem(VERIFIER); keep(d); return true;
+}
+export async function signInEmail({ email, password }) { keep(await auth("token?grant_type=password", { email, password })); }
+export async function forgot(email) { await auth(`recover?redirect_to=${encodeURIComponent(HERE())}`, { email, code_challenge: await half("reset"), code_challenge_method: "s256" }); }
+export async function newPassword(password) { await auth("user", { password }, { method: "PUT", token: await token() }); }
+
+// Back from Google or from a link in an email: null if this wasn't one of those, otherwise { reset } says if a new password is wanted
 export async function finishSignIn() {
-  const q = new URLSearchParams(location.search), code = q.get("code"), secret = localStorage.getItem(VERIFIER);
+  const q = new URLSearchParams(location.search), code = q.get("code"), [why, secret] = (localStorage.getItem(VERIFIER) || "").split(":");
   if (!code && !q.get("error")) return null;
   history.replaceState(null, "", location.pathname + location.hash);
   if (!secret) return null; // a link somebody else made: this phone never asked to sign in
   localStorage.removeItem(VERIFIER);
-  if (!code) throw problem("Google sign-in was stopped");
+  if (!code) throw problem(why === "google" ? "Google sign-in was stopped" : "That link has expired");
   const r = await ask("/auth/v1/token?grant_type=pkce", { body: { auth_code: code, code_verifier: secret } });
-  if (!r.ok) throw problem("Google sign-in didn't finish");
-  return keep(r.data).user;
+  if (!r.ok) throw problem("Signing in didn't finish");
+  keep(r.data); return { reset: why === "reset" };
 }
 export const who = () => read()?.user || null;
 

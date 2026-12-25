@@ -149,3 +149,17 @@ def test_every_table_and_function_is_guarded(server):
     assert views == [], "views skip the shop rules unless security_invoker is set"
     callable_signed_out = server.execute("select proname from pg_proc where pronamespace in ('public'::regnamespace, 'private'::regnamespace) and has_function_privilege('anon', oid, 'execute')").fetchall()
     assert callable_signed_out == []
+
+
+def test_deleting_an_account_takes_everything_of_theirs_and_nothing_else(server, ama, kofi):
+    before = everything(server, kofi.shop)
+    ama.ask("select public.delete_account()")
+    assert server.execute("select count(*) from auth.users where id = %s", [ama.user]).fetchone()[0] == 0
+    for table in RECORDS + ["members"]:
+        assert server.execute(f"select count(*) from public.{table} where shop_id = %s", [ama.shop]).fetchone()[0] == 0
+    assert everything(server, kofi.shop) == before
+
+
+def test_signed_out_people_cannot_delete_accounts(stranger):
+    with pytest.raises(BLOCKED):
+        stranger.ask("select public.delete_account()")

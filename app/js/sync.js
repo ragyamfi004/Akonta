@@ -6,7 +6,7 @@
 //
 // Stock goes up as plus or minus, never as a count, so two phones selling without internet both count.
 const ORDER = ["customers", "items", "sales", "payments", "settings", "history"]; // a sale needs its customer first
-const PHONE_ONLY = ["pin", "backupLock", "backupOpen", "lockAfter", "theme", "toured", "skippedOnline", "lastBackup", "backupSnooze"]; // each phone keeps its own
+const PHONE_ONLY = ["pin", "backupLock", "backupOpen", "lockAfter", "theme", "toured", "lastBackup", "backupSnooze"]; // each phone keeps its own
 const ALL = [...ORDER, "online", "copied"], AT_ONCE = 200;
 
 // the same record always gives the same text, whatever order its fields are in
@@ -191,10 +191,11 @@ export function makeSync(db, server) {
     return count();
   }
   // Signing out keeps the book on this phone, and remembers what was copied, so signing in again carries on from there
-  async function leave({ forget = false } = {}) {
+  async function leave({ forget = false, wipe = false } = {}) {
     clearTimeout(timer); await going;
-    await db.together(["online", "copied"], "readwrite", async (t) => {
+    await db.together(ALL, "readwrite", async (t) => {
       const a = await t.get("online", "account");
+      if (wipe) for (const s of ORDER) for (const v of await t.all(s)) t.del(s, v.id); // the owner deleted the account
       if (!forget) { if (a) t.put("online", { ...a, signedIn: false, expired: false }); return; }
       t.del("online", "account"); t.del("online", "sending");
       for (const c of await t.all("copied")) t.del("copied", c.id);

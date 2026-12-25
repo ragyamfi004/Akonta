@@ -12,7 +12,7 @@ A lost phone means a lost debt book, and an owner with two phones can't see the 
 
 - Robert chose Supabase: PostgreSQL with sign-in and rules for each row built in.
 - The phone stays the main copy. Changes wait on the phone and go online when there is internet.
-- An account is optional. Without one, Akonta works exactly as before.
+- Everyone has an account (Robert, 25 December, replacing an earlier plan to make it optional). The first sign-in needs internet; after that the app works offline.
 - Each record carries its shop. The database, not the app, refuses anyone who isn't in that shop.
 - Stock goes online as changes (+20, -1), not as a final count, so two phones selling offline both count.
 - History and stock changes can be added but never rewritten.

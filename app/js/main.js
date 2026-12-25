@@ -680,17 +680,17 @@ function mountReport() { $("#printBtn")?.addEventListener("click", () => print()
 function privacyView() {
   return `<div class="top"><a class="iconbtn" href="#/settings" aria-label="Back to settings">${ico("back")}</a><h1>Privacy</h1></div>
     <article class="prose">
-      ${online.ready ? `<p><b>In short: your records stay on this phone, unless you sign in to keep an online copy.</b> Without an account, nobody at Akonta can see your customers, sales or payments.</p>
-      <h2>If you sign in</h2>
+      ${online.ready ? `<p><b>In short: your book is kept on this phone and under your Akonta account.</b> Only someone signed in to your account can open it.</p>
+      <h2>What your account keeps online</h2>
       <ul><li>Your customers, sales, payments, stock, shop settings and change history are copied to Akonta's database in London (kept by a company called Supabase), so you can get them back if this phone is lost.</li>
-        <li>Akonta sees your name and email address from Google, nothing else in your Google account.</li>
+        <li>Your name, email address, phone number, shop name and area. If you use Google, Akonta sees your name and email there and nothing else. Your password is stored scrambled, so nobody can read it.</li>
         <li>No other shop can open your book. The person who runs Akonta's database could, and does so only to fix a problem you report.</li>
         <li>Your PIN and the photos of your stock are never sent.</li>
-        <li>Settings → Online copy → Delete the online copy removes all of it.</li></ul>` : `<p><b>In short: your records stay on this phone.</b> Akonta has no account and no server. Nobody at Akonta can see your customers, sales or payments.</p>`}
+        <li>Settings → Account → Delete account removes all of it.</li></ul>` : `<p><b>In short: your records stay on this phone.</b> Akonta has no account and no server. Nobody at Akonta can see your customers, sales or payments.</p>`}
       <h2>What Akonta keeps</h2>
       <ul><li>Customers: name, phone number, area, note and reminder language.</li><li>Sales, payment plans and payments.</li><li>Stock items and their photos.</li><li>Your settings, your PIN (only as a scrambled code, never the PIN itself) and the change history.</li></ul>
       <h2>Where it goes</h2>
-      <ul><li><b>Nowhere, unless you send it${online.ready ? " or sign in" : ""}.</b> Everything is stored inside this phone's browser.</li>
+      <ul><li><b>Nowhere, ${online.ready ? "apart from your account" : "unless you send it"}.</b> Everything else is stored inside this phone's browser.</li>
         <li><b>Reminders</b> open WhatsApp with the message ready. You choose to press send, and WhatsApp's own privacy rules apply from there.</li>
         <li><b>Backups</b> are files you save or share. Anyone who has the file can read your book, so keep it somewhere safe, such as your own WhatsApp chat.</li>
         <li><b>Find online</b> (stock photos) sends only the item's name to the Wikimedia Commons picture search, or to Openverse if that one is busy. Nothing about your customers is sent.</li></ul>
@@ -1518,7 +1518,7 @@ async function itemSheet(it, start = {}) {
 const SET_NUM = { targetMargin: [0, 500, 100], yearlyRate: [0, 200, 100], creditLimit: [1, 1e9, 1], lateDays: [1, 365, 1], defaultCount: [1, 52, 1], firstDueDays: [1, 365, 1],
   laterDays: [1, 365, 1], payByDays: [1, 60, 1], reorderAtDefault: [0, 1e6, 1], tripCost: [0, 1e6, 1], leadDays: [0, 365, 1], lockAfter: [0, 3600, 1] }; // [min, max, divide by]
 // Settings works like a phone's: a short list of groups, and each opens its own page
-const SET_GROUPS = [["shop", "home", "Your shop"], ...(online.ready ? [["online", "clock", "Online copy"]] : []), ["prices", "tag", "Prices and profit"], ["sales", "plus", "New sales"], ["credit", "wa", "Credit and reminders"],
+const SET_GROUPS = [...(online.ready ? [["online", "users", "Account"]] : []), ["shop", "home", "Your shop"], ["prices", "tag", "Prices and profit"], ["sales", "plus", "New sales"], ["credit", "wa", "Credit and reminders"],
   ["stock", "box", "Stock"], ["look", "gear", "Appearance"], ["lock", "lock", "PIN lock"], ["backup", "cash", "Backup"], ["data", "users", "Data"]];
 async function settingsView(open) {
   if (open === "online") { if (online.ready) return account.onlineView(); location.hash = "#/settings"; return ""; }
@@ -1531,6 +1531,7 @@ async function settingsView(open) {
   void ` // build every group's page once (each group() call stores its HTML in G)
       ${group("shop", "Your name, shop name and MoMo number appear in reminders.",
         `<div class="two">${f("ownerName", "Your name", s.ownerName, "Ama", "text")}${f("shopName", "Shop name", s.shopName, "Ama's Phones", "text")}</div>
+         ${online.ready ? `<div class="two">${f("phone", "Phone number", s.phone || "", "024 123 4567", "tel")}${f("area", "Town or area", s.area || "", "Madina", "text")}</div>` : ""}
          ${f("momo", "MoMo number (for reminders)", s.momo, "024 123 4567", "tel")}
          <button class="btn pri" type="submit" id="shopSave">Save</button>`)}
       ${group("prices", "Every price check uses these. Changing them doesn't change prices you've already set.",
@@ -1573,14 +1574,14 @@ async function settingsView(open) {
     <form id="setf" novalidate>${G[open]}</form>`;
 }
 // the boxes on Your shop, and what was in them when they were last saved
-const SHOP = ["ownerName", "shopName", "momo"];
+const SHOP = ["ownerName", "shopName", "phone", "area", "momo"];
 let shopBefore = "";
-const shopTyped = () => { const f = $("#setf"); return f?.shopName ? Object.fromEntries(SHOP.map((k) => [k, tidy(f[k].value)])) : null; };
+const shopTyped = () => { const f = $("#setf"); return f?.shopName ? Object.fromEntries(SHOP.filter((k) => f[k]).map((k) => [k, tidy(f[k].value)])) : null; };
 const shopChanged = () => { const v = shopTyped(); return !!v && JSON.stringify(v) !== shopBefore; };
 async function saveShop(v) {
   const s = await db.settings(); await db.patchSettings(v); shopBefore = JSON.stringify(v);
-  const names = { ownerName: "Your name", shopName: "Shop name", momo: "MoMo number" };
-  for (const k of SHOP) if ((s[k] || "") !== v[k]) db.logChange("Setting changed", `${names[k]}: ${s[k] || "none"} → ${v[k] || "none"}`);
+  const names = { ownerName: "Your name", shopName: "Shop name", phone: "Phone number", area: "Town or area", momo: "MoMo number" };
+  for (const k of Object.keys(v)) if ((s[k] || "") !== v[k]) db.logChange("Setting changed", `${names[k]}: ${s[k] || "none"} → ${v[k] || "none"}`);
 }
 function mountSettings(m) {
   if (m?.[1] === "online") return account.mountOnline();
@@ -1737,9 +1738,7 @@ function tilt() {
 const sync = makeSync(db, online);
 const account = accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask, once, render: () => render(), startTour });
 const routes = [
-  [/^#\/welcome$/, "gate", () => account.welcome(), () => account.mountWelcome()],
-  [/^#\/welcome\/name$/, "gate", () => account.nameShop(), () => account.mountName()],
-  [/^#\/welcome\/found$/, "gate", () => account.foundBook(), () => account.mountFound()],
+  ...account.routes,
   [/^#\/?$/, "home", () => home(), mountHome],
   [/^#\/customers$/, "customers", () => customers(), mountCustomers],
   [/^#\/customer\/([\w-]+)$/, "customers", (m) => customer(m[1]), (m) => mountCustomer(m[1])],
@@ -1751,7 +1750,7 @@ const routes = [
   [/^#\/settings(?:\/(\w+))?$/, "settings", (m) => settingsView(m[1]), mountSettings],
   [/^#\/history$/, "settings", () => historyView(), null],
   [/^#\/report$/, "insights", () => reportView(), mountReport],
-  [/^#\/privacy$/, "settings", () => privacyView(), null],
+  [/^#\/privacy$/, "open", () => privacyView(), async () => { if (await account.locked()) { $(".top .iconbtn").href = "#/welcome"; document.body.classList.add("reading"); } }],
 ];
 // The screen someone is on, kept so that a phone that closes Akonta in the background can bring them back to it
 const BACK_WITHIN = 30 * 60000;
@@ -1773,6 +1772,7 @@ async function render() {
   let match = null, route = null;
   for (const r of routes) { const m = hash.match(r[0]); if (m) { match = m; route = r; break; } }
   if (!match) { location.hash = "#/"; return; }
+  if (route[1] !== "gate" && route[1] !== "open" && await account.locked()) { location.hash = "#/welcome"; return; }
   if (!hash.startsWith("#/remind")) tone = null;
   let html, broken = false;
   try { html = await route[2](match); }
@@ -1783,7 +1783,7 @@ async function render() {
   if (mine !== turn || !html) return; // an empty page means: go to another one instead
   shownDay = todayISO(); keepPlace();
   const changed = hash !== lastRoute; lastRoute = hash;
-  const swap = () => { document.body.classList.toggle("gated", route[1] === "gate"); view.innerHTML = `<div class="${changed ? "view" : ""}">${html}</div>`; view.dataset.screen = hash.startsWith("#/customer/") ? "album" : route[1]; };
+  const swap = () => { document.body.classList.toggle("gated", route[1] === "gate"); document.body.classList.remove("reading"); view.innerHTML = `<div class="${changed ? "view" : ""}">${html}</div>`; view.dataset.screen = hash.startsWith("#/customer/") ? "album" : route[1]; };
   // smooth page change where the browser supports it (cheap: the browser does the animation)
   if (changed && document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     // a quick second tap skips the first animation; that's fine, so don't let it surface as an error
@@ -1837,7 +1837,6 @@ function startSyncing() {
   if (!(await db.persistent())) $("#banner").innerHTML = `<div class="banner">${inPreview ? "Preview mode: this browser can't save data here, so nothing is kept after you close it." : "Akonta can't save on this phone right now, so nothing you record will be kept. Close it, free some space, then open it again."}</div>`;
   await db.repair().catch(() => {});
   await account.start().catch((e) => console.error(e));
-  if (await account.isNew() && !/[?&]notour/.test(location.search) && /^(#\/)?$/.test(location.hash)) { history.replaceState(null, "", "#/welcome"); }
   await render();
   startSyncing();
   if ((await db.all("customers")).length || (await db.all("items")).length) protectStorage();
