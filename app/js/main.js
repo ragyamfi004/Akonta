@@ -1,5 +1,6 @@
 // Akonta app: a tiny hash router and one function per screen. Plain JS, no framework (decision 4).
 import * as db from "./db.js";
+import * as lock from "./lock.js";
 import { instalmentPlan, lowestSafePrice, profitCheck, roundMoney } from "./maths.js";
 import { overview, customerState, saleState, todayISO, addDays, daysBetween, waNumber, parseAmount as num } from "./ledger.js";
 import { suggestTone } from "./rules.js";
@@ -235,9 +236,10 @@ function backupDue(data) {
 }
 // one file with every record; on a phone it opens the share menu (WhatsApp it to yourself), elsewhere it downloads
 async function saveBackup() {
+  if (!(await db.settings()).backupLock && !(await db.settings()).backupOpen && !(await tieSheet())) return false; // the first time, offer a password
   const before = await db.settings(), stamp = new Date().toISOString();
   await db.patchSettings({ lastBackup: stamp, backupSnooze: null }); // so the file itself knows when it was made
-  const data = await db.exportAll(), text = JSON.stringify(data, null, 1), name = `akonta-backup-${todayISO()}.json`;
+  const data = await db.exportAll(), text = before.backupLock ? JSON.stringify(await lock.lockFile(data, before.backupLock)) : JSON.stringify(data, null, 1), name = `akonta-backup-${todayISO()}.json`;
   const file = new File([text], name, { type: "application/json" });
   let shared = false;
   if (navigator.canShare?.({ files: [file] })) {
@@ -250,10 +252,73 @@ async function saveBackup() {
   }
   return true;
 }
+// The backup password. The backup is drawn as the shop's own account book: bound in its woven cloth, and tied shut with
+// a gold band and the cedi coin once the password is good.
+const book = (s, tied) => `<div class="tbook" data-tied="${tied}" aria-hidden="true"><span class="tcloth" style="background:${weave(s.shopName || "Akonta").bg}"></span><span class="tlabel"><b>${esc(s.shopName || "Akonta")}</b><i></i><i></i></span><span class="tband"></span><img class="tcoin" src="coin.svg" alt=""></div>`;
+const passLine = (name, label, auto) => `<label class="tline-in"><span>${label}</span><input name="${name}" type="password" autocomplete="${auto}" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="100"></label>`;
+const showWords = (el, f) => $("#tShow", el).addEventListener("click", (e) => { const on = e.target.getAttribute("aria-pressed") !== "true"; e.target.setAttribute("aria-pressed", on); e.target.textContent = on ? "Hide" : "Show"; f.querySelectorAll("input").forEach((i) => { i.type = on ? "text" : "password"; }); });
+// opens a sheet and waits for an answer; closing it any other way answers null
+const askSheet = (html, mount) => new Promise((resolve) => {
+  const done = (v) => { sheet.removeEventListener("close", shut); resolve(v); }, shut = () => { if (!locked) done(null); }; // the PIN pad can close this box for a moment
+  openSheet(html, (el) => mount(el, done)); sheet.addEventListener("close", shut);
+});
+// choose a password. Answers true when set, or when the owner chooses to go without
+async function tieSheet({ change = false } = {}) {
+  const s = await db.settings();
+  return askSheet(`<div class="tiehead">${book(s, 0)}<div><h2 id="sheetTitle">${change ? "Tie it with a new password" : "Tie your book shut"}</h2><p>Only someone with the password can open the backup file.</p></div></div>
+    <form id="tief" novalidate><div class="tlines">${passLine("pass", "Password", "new-password")}${passLine("again", "Write it again", "new-password")}</div>
+      <div class="tfoot"><p id="tieNote" role="status">At least 8 letters or numbers. A few words you'll remember work well.</p><button type="button" class="linkbtn" id="tShow" aria-pressed="false">Show</button></div>
+      <p class="twarn"><b>Write it down somewhere safe.</b> If you forget it, nobody can open the file, not even Akonta.${change ? " Files you saved before still need the old password." : ""}</p>
+      <button class="btn pri" type="submit">${change ? "Use this password" : "Tie it and save"}</button>
+      ${change ? "" : `<button class="btn ghost" type="button" id="tieSkip">Save without a password</button>`}</form>`, (el, done) => {
+    const f = $("#tief", el), bk = $(".tbook", el), note = $("#tieNote", el), names = [s.shopName, s.ownerName];
+    const look = () => {
+      const p = f.pass.value, w = lock.weakness(p, names), same = !w && f.again.value.trim() === p.trim();
+      bk.style.setProperty("--pull", Math.min(p.trim().length / 8, 1)); bk.dataset.tied = same ? 1 : 0;
+      note.className = ""; note.textContent = !p ? "At least 8 letters or numbers. A few words you'll remember work well." : w ? `${w}.` : same ? "Tied. This password will open it." : f.again.value ? "The two don't match yet." : "Good. Now write it again.";
+      return w ? "pass" : same ? "" : "again";
+    };
+    f.addEventListener("input", look); showWords(el, f);
+    f.addEventListener("submit", once(async () => {
+      const wrong = look(); if (wrong) { note.className = "late"; f[wrong].focus(); return; }
+      const b = $("[type=submit]", f), was = b.textContent; b.textContent = "Tying…";
+      try { await db.patchSettings({ backupLock: await lock.newLock(f.pass.value), backupOpen: false }); } catch (e) { b.textContent = was; failed(e); return; }
+      await db.logChange(change ? "Backup password changed" : "Backup password set", "Backup files now need the password");
+      done(true); sheet.close(); return true;
+    }));
+    $("#tieSkip", el)?.addEventListener("click", once(async () => { await db.patchSettings({ backupOpen: true }); done(true); sheet.close(); return true; }));
+  });
+}
+// open a locked file: with this phone's own key if it fits, or by asking for the password. Answers the records, or null
+async function untieSheet(file) {
+  lock.checkLocked(file);
+  const s = await db.settings(), mine = s.backupLock;
+  if (mine && mine.salt === file.salt) { const data = await lock.openFile(file, mine); if (data) return data; throw new Error("That backup file is damaged."); }
+  return askSheet(`<div class="tiehead">${book(s, 1)}<div><h2 id="sheetTitle">This book is tied shut</h2><p>Saved on ${esc(/^\d{4}-\d{2}-\d{2}/.test(file.exportedAt) ? nice(file.exportedAt.slice(0, 10)) : "an unknown date")}. Write its password to open it.</p></div></div>
+    <form id="tief" novalidate><div class="tlines">${passLine("pass", "Password", "current-password")}</div>
+      <div class="tfoot"><p id="tieNote" role="status">Nothing on this phone changes yet.</p><button type="button" class="linkbtn" id="tShow" aria-pressed="false">Show</button></div>
+      <button class="btn pri" type="submit">Open it</button><button class="btn ghost" type="button" data-close>Cancel</button></form>`, (el, done) => {
+    const f = $("#tief", el), note = $("#tieNote", el), b = $("[type=submit]", f); showWords(el, f);
+    f.addEventListener("submit", once(async () => {
+      if (!f.pass.value.trim()) { f.pass.focus(); return; }
+      b.textContent = "Opening…"; note.className = "";
+      const key = await lock.lockFor(f.pass.value, file), data = await lock.openFile(file, key);
+      if (!data) { b.textContent = "Open it"; note.className = "late"; note.textContent = "That password doesn't open this file."; f.pass.select(); return; }
+      $(".tbook", el).dataset.tied = 0; $(".tbook", el).style.setProperty("--pull", 0); await new Promise((r) => setTimeout(r, 380));
+      if (!mine) await db.patchSettings({ backupLock: key, backupOpen: false }); // on a new phone, keep using the same password
+      done(data); return true;
+    }));
+  });
+}
+
 // read a backup file and show what is inside before anything is replaced
 async function restoreSheet(file) {
   let data;
-  try { data = db.checkBackup(JSON.parse(await file.text())); } catch (err) { toast(err instanceof SyntaxError ? "That file isn't an Akonta backup." : err.message); return; }
+  try {
+    const read = JSON.parse(await file.text()), inside = lock.isLocked(read) ? await untieSheet(read) : read;
+    if (!inside) return; // closed without the password
+    data = db.checkBackup(inside);
+  } catch (err) { toast(err instanceof SyntaxError ? "That file isn't an Akonta backup." : err.message); return; }
   const n = (st) => data[st].filter((v) => db.readable(st, v)).length, bad = db.unreadable(data), when = data.exportedAt ? nice(data.exportedAt.slice(0, 10)) : "an unknown date";
   const now = await db.exportAll();
   const badNote = bad ? `<p class="err">${bad} damaged record${bad === 1 ? "" : "s"} in this file can't be read and will be left out.</p>` : "";
@@ -693,7 +758,7 @@ function privacyView() {
       <h2>Where it goes</h2>
       <ul><li><b>Nowhere, ${online.ready ? "apart from your account" : "unless you send it"}.</b> Everything else is stored inside this phone's browser.</li>
         <li><b>Reminders</b> open WhatsApp with the message ready. You choose to press send, and WhatsApp's own privacy rules apply from there.</li>
-        <li><b>Backups</b> are files you save or share. Anyone who has the file can read your book, so keep it somewhere safe, such as your own WhatsApp chat.</li>
+        <li><b>Backups</b> are files you save or share. With a backup password, only someone who knows it can open them. Without one, anyone who has the file can read your book.</li>
         <li><b>Find online</b> (stock photos) sends only the item's name to the Wikimedia Commons picture search, or to Openverse if that one is busy. Nothing about your customers is sent.</li></ul>
       <h2>Your customers' information</h2>
       <p>You are looking after other people's details. Ask before you save a customer's number, use it only for their account with you, and delete customers you no longer deal with.</p>
@@ -1556,6 +1621,8 @@ async function settingsView(open) {
       : `<button class="btn pri" type="button" id="pinOn">Set a PIN</button>`)}
     ${group("backup", `${lb}. ${sync.state().on ? "Your online copy doesn't include photos." : "Your records live only on this phone."} Save a backup file every week and keep it somewhere safe, such as your own WhatsApp chat.`,
       `<div class="two"><button class="btn" type="button" id="exp">Save backup</button><label class="btn" for="imp">Restore</label></div><input type="file" id="imp" hidden>
+      <div class="tierow">${book(s, s.backupLock ? 1 : 0)}<div><b>${s.backupLock ? "Tied with a password" : "No password yet"}</b><p>${s.backupLock ? "Only someone with the password can open your backup files." : "Anyone who gets a backup file can read your customers and what they owe."}</p>
+        <div class="pills"><button class="pillbtn sm${s.backupLock ? "" : " pri"}" type="button" id="tieSet">${s.backupLock ? "Change" : "Set a password"}</button>${s.backupLock ? `<button class="pillbtn sm" type="button" id="tieOff">Remove</button>` : ""}</div></div></div>
       <p class="hint">${safe ? "This phone has agreed not to clear Akonta's records when it runs low on space." : "This phone may clear website data when it runs low on space. Adding Akonta to your home screen helps it keep your records."} Home reminds you when your last backup is ${BACKUP_EVERY} days old.</p>`)}
     ${group("data", `${keep ? "Saved on this phone." : "This browser can't save data here, so nothing will be kept after you close it."} ${sync.state().on ? "Your records are also copied online." : "Akonta never sends your records anywhere."}`,
       `<button class="btn ghost" type="button" id="sample2">Load a sample shop</button><button class="btn ghost danger" type="button" id="wipe">Delete everything</button>`)}`;
@@ -1639,6 +1706,11 @@ function mountSettings(m) {
     save(name, b.dataset.v);
   }));
   $("#exp")?.addEventListener("click", once(async () => { if (await saveBackup()) { toast("Backup saved"); render(); } }));
+  $("#tieSet")?.addEventListener("click", async () => { if (await tieSheet({ change: true })) { toast("Backups now need the password"); render(); } });
+  $("#tieOff")?.addEventListener("click", async () => {
+    if (!(await ask("Remove the backup password?", "New backup files will open for anyone who gets them. Files you saved before still need the password.", "Remove"))) return;
+    await db.patchSettings({ backupLock: null, backupOpen: true }); await db.logChange("Backup password removed", "New backup files open without a password"); toast("Password removed"); render();
+  });
   $("#imp")?.addEventListener("change", async (e) => {
     const file = e.target.files[0]; e.target.value = ""; if (file) restoreSheet(file);
   });

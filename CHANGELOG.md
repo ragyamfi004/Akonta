@@ -15,6 +15,9 @@ All notable changes to Akonta. Newest first.
 ### Added (25 Dec): the online database, not connected to the app yet
 - Tables for an online copy of each shop's book, with rules that keep every shop's records to itself, and tests that try to break in (`supabase/`, `tests/database/`).
 
+### Added (25 Dec)
+- Backup files can be tied shut with a password, so only someone who knows it can read them. Akonta offers it at the first backup and in Settings → Backup. Files saved before still open.
+
 ### Changed (25 Dec)
 - Report a problem goes to Akonta's new email address, ragyamfi003@gmail.com.
 

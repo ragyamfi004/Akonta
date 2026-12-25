@@ -127,7 +127,7 @@ export const patchSettings = (patch) => tx("settings", "readwrite", (os, mem) =>
 export async function exportAll() {
   const data = { app: "akonta", version: 1, exportedAt: new Date().toISOString() };
   for (const s of STORES) data[s] = await all(s);
-  data.settings = data.settings.map(({ pin, ...rest }) => rest); // the PIN belongs to this phone, not to a file that gets shared
+  data.settings = data.settings.map(({ pin, backupLock, backupOpen, ...rest }) => rest); // the PIN and the backup key belong to this phone, not to a file that gets shared
   return data;
 }
 const isId = (id) => id != null && id !== "";
@@ -158,13 +158,13 @@ export const unreadable = (data) => STORES.reduce((n, s) => n + data[s].filter((
 // The PIN stays the one set on this phone, so an old backup can't lock the owner out.
 export async function importAll(data) {
   checkBackup(data);
-  const { pin } = await settings(), changes = STORES.map((s) => [s, "clear"]);
+  const { pin, backupLock, backupOpen } = await settings(), changes = STORES.map((s) => [s, "clear"]);
   for (const s of STORES) for (const v of data[s]) {
     if (s === "settings") continue;
     if (readable(s, v)) changes.push([s, "put", v]);
   }
   const saved = data.settings.find((v) => v.id === "shop") || {};
-  changes.push(["settings", "put", { ...saved, id: "shop", pin: pin || null }]);
+  changes.push(["settings", "put", { ...saved, id: "shop", pin: pin || null, backupLock: backupLock || null, backupOpen: !!backupOpen }]);
   await batch(changes);
 }
 

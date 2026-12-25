@@ -45,11 +45,11 @@ Every test says in a comment where its hand answer came from.
 - **Real use:** `node tests/e2e/shop.mjs` uses the app on a phone-sized screen and tries to break it: double taps, odd amounts, a full phone, damaged records, no data, slow data and new versions. It needs Playwright, takes about 30 seconds and isn't part of `pytest`, so run it before each release.
 - **Screens:** every screen is opened on a phone and a laptop size and checked for page errors before each release.
 
+50 tests and 51 real-use checks pass as of 24 December 2026.
+
 ## The database: trying to break in
 
 `pytest tests/database` starts a throwaway PostgreSQL with the real tables and rules from `supabase/migrations/`, then acts as one shop trying to read, change, delete or plant records in another, and as somebody who isn't signed in. It also checks syncing: nothing lost, doubled or half saved, and two phones selling offline both come off the stock. It needs PostgreSQL installed, takes about 2 seconds, and is skipped without it on a laptop but never on GitHub. **Sign-ups stay closed until every one passes, on the practice copy and on the real project.**
-
-50 tests and 48 real-use checks pass as of 24 December 2026.
 
 ## Syncing
 

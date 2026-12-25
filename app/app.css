@@ -563,3 +563,34 @@ body.gated .shell{max-width:none;padding:0;margin:0;overflow:hidden}
 @media (min-width:900px){.gate{flex-direction:row;align-items:center}.gate .gcoin{flex:1 1 0;align-self:stretch;max-width:none;display:grid;place-items:center}.gate .gcoin .coin3,.gate.gbig .gcoin .coin3{position:static;transform:none;width:min(36vw,62svh)}.gate .gbody{flex:1 1 0;padding:40px;margin:0 auto 0 0}.gate.gform{justify-content:center}.gate.gform .gbody{flex:0 1 480px;margin:0 auto}}
 @media (prefers-reduced-motion:reduce){.coin3 .coinbody{animation:none!important;transition:none!important}}
 @media (max-height:720px) and (max-width:899px){.gate.gbig .gcoin .coin3{width:min(82vw,30svh)}.gate .gcoin .coin3{width:min(66vw,28svh)}}
+
+/* ===== The backup password: the shop's own account book, bound in its cloth and tied with a gold band ===== */
+.tbook{--pull:0;position:relative;width:92px;height:118px;flex:none;border-radius:3px 8px 8px 3px;background:#f3ead7;box-shadow:inset -1px 0 0 #cdbf9f,inset -3px 0 0 #f3ead7,inset -4px 0 0 #cdbf9f,0 14px 22px -14px rgba(0,0,0,.8)}
+.tcloth{position:absolute;inset:0 6px 3px 0;border-radius:3px 6px 6px 3px;overflow:hidden}
+.tcloth::after{content:"";position:absolute;inset:0 auto 0 0;width:9px;background:rgba(11,9,6,.42);border-right:1px solid rgba(247,241,230,.22)}
+.tlabel{position:absolute;left:19px;right:15px;top:13px;padding:5px 6px 6px;background:#f3ead7;color:#1d1811;border-radius:1px}
+.tlabel b{display:block;font:600 8.5px/1.2 "Geist Mono",ui-monospace,monospace;letter-spacing:-.02em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.tlabel i{display:block;height:1px;background:#c9b994;margin-top:4px}
+.tband{position:absolute;left:-2px;right:-1px;top:70px;height:14px;background:#1d1811;border-block:2px solid #e3a92b;transform-origin:left;transform:scaleX(var(--pull));transition:transform .35s var(--ease)}
+.tcoin{position:absolute;left:50%;top:54px;width:46px;height:46px;margin-left:-23px;clip-path:circle(37%);opacity:0;transform:translateY(-16px) rotate(-40deg);transition:transform .4s var(--ease),opacity .2s}
+.tbook[data-tied="1"] .tband{transform:none}
+.tbook[data-tied="1"] .tcoin{opacity:1;transform:none}
+.tiehead{display:flex;gap:18px;align-items:center;margin:6px 0 18px}
+.sheet .tiehead h2{margin:0 0 6px;line-height:1.12;text-wrap:balance}
+.tiehead p,.tierow p{margin:0;color:var(--ink2);font-size:14px}
+/* the password is written on the lines of a ledger page, past the red margin */
+.tlines{position:relative;border-block:1px solid var(--line)}
+.tlines::before{content:"";position:absolute;left:14px;top:0;bottom:0;width:1px;background:color-mix(in srgb,var(--red) 55%,transparent)}
+.tline-in{display:block;padding:9px 4px 5px 28px}
+.tline-in+.tline-in{border-top:1px solid var(--line)}
+.tline-in:focus-within{background:var(--accSoft)}
+.tline-in span{display:block;font-size:12px;color:var(--ink2)}
+.tline-in input{display:block;width:100%;border:0;outline:0;background:transparent;padding:3px 0;min-height:32px;font:500 17px "Geist Mono",ui-monospace,monospace;color:var(--ink)}
+.tfoot{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin:10px 0 0}
+.tfoot p{margin:0;font-size:13px;color:var(--ink2);min-height:38px}
+.tfoot .linkbtn{flex:none;padding:0 4px 12px}
+.twarn{margin:4px 0 16px;font-size:13.5px;color:var(--ink2)}.twarn b{color:var(--ink)}
+#tief .btn{width:100%}#tief .btn+.btn{margin-top:10px}
+.tierow{display:flex;gap:16px;align-items:center;border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
+.tierow b{font-size:15px}.tierow .tlabel b{font-size:8.5px}.tierow .pills{margin-top:10px;gap:8px}
+@media(prefers-reduced-motion:reduce){.tband,.tcoin{transition:none}}
