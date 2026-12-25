@@ -5,6 +5,10 @@ export const ready = true;
 const KEY = "akonta-pretend-2", ORDER = ["customers", "items", "sales", "payments", "stock_moves", "settings", "history"];
 let world = null, up = true, me = null;
 try { world = JSON.parse(localStorage.getItem(KEY)); } catch {}
+if (!world) { // a new preview starts on the first screen, whatever an older one left in this browser
+  const all = ["customers", "sales", "payments", "settings", "items", "history", "online", "copied"];
+  await db.together(all, "readwrite", async (t) => { for (const s of all) for (const v of await t.all(s)) t.del(s, v.id); });
+}
 world ||= { shops: [], rows: {}, seq: 0, signedIn: false };
 world.people ||= {};
 if (world.signedIn) me = world.me;
