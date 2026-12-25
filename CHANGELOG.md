@@ -4,6 +4,9 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Changed (25 Dec)
+- Report a problem goes to Akonta's new email address, ragyamfi003@gmail.com.
+
 ### Fixed (25 Dec)
 - Find online shows pictures again. They now come from Wikimedia Commons, because the service used before allows only 10 searches a day from one network; it stays as the backup. Pictures that can't load are taken away, with a message if none do.
 
