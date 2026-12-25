@@ -683,7 +683,7 @@ function privacyView() {
       <ul><li><b>Nowhere, unless you send it.</b> Everything is stored inside this phone's browser.</li>
         <li><b>Reminders</b> open WhatsApp with the message ready. You choose to press send, and WhatsApp's own privacy rules apply from there.</li>
         <li><b>Backups</b> are files you save or share. Anyone who has the file can read your book, so keep it somewhere safe, such as your own WhatsApp chat.</li>
-        <li><b>Find online</b> (stock photos) sends only the item's name to the Openverse picture search. Nothing about your customers is sent.</li></ul>
+        <li><b>Find online</b> (stock photos) sends only the item's name to the Wikimedia Commons picture search, or to Openverse if that one is busy. Nothing about your customers is sent.</li></ul>
       <h2>Your customers' information</h2>
       <p>You are looking after other people's details. Ask before you save a customer's number, use it only for their account with you, and delete customers you no longer deal with.</p>
       <h2>Deleting</h2>
@@ -1387,14 +1387,34 @@ function shrinkImage(src, max = 360) {
     img.src = url;
   });
 }
-// free, openly licensed pictures (Openverse); the owner picks one and Akonta keeps a small copy with its credit
-const PIC_SEARCH = "https://api.openverse.org/v1/images/";
-async function findPictures(term) {
-  const r = await fetch(`${PIC_SEARCH}?q=${encodeURIComponent(term)}&page_size=12&mature=false`, { headers: { Accept: "application/json" } });
-  if (!r.ok) throw new Error("The picture search isn't answering. Try again later.");
-  return ((await r.json()).results || []).filter((x) => x.thumbnail).map((x) => ({
-    thumb: x.thumbnail, title: x.title || term,
+// free, openly licensed pictures; the owner picks one and Akonta keeps a small copy with its credit.
+// Wikimedia Commons is asked first. Openverse allows only 10 searches a day from one network, so it is the backup.
+const secure = (url) => String(url || "").replace(/^http:/, "https:"); // the app only loads pictures over https
+const plain = (html) => new DOMParser().parseFromString(String(html || ""), "text/html").body.textContent.replace(/\s+/g, " ").trim().slice(0, 80);
+async function askFor(url, wait = 10000) {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), wait);
+  try { const r = await fetch(url, { signal: stop.signal }); if (!r.ok) throw new Error(`answered ${r.status}`); const d = await r.json(); if (d.error) throw new Error(d.error.code); return d; } finally { clearTimeout(t); }
+}
+async function fromCommons(term) {
+  const d = await askFor("https://commons.wikimedia.org/w/api.php?" + new URLSearchParams({ action: "query", format: "json", formatversion: 2, origin: "*", generator: "search",
+    gsrsearch: `${term} filetype:bitmap`, gsrnamespace: 6, gsrlimit: 12, prop: "imageinfo", iiprop: "url|extmetadata", iiextmetadatafilter: "LicenseShortName|Artist", iiurlwidth: 330 }));
+  return (d.query?.pages || []).sort((a, b) => a.index - b.index).filter((p) => p.imageinfo?.[0]?.thumburl).map((p) => {
+    const x = p.imageinfo[0], m = x.extmetadata || {};
+    return { thumb: secure(x.thumburl), title: p.title.replace(/^File:|\.\w+$/g, ""), credit: [plain(m.Artist?.value), plain(m.LicenseShortName?.value), "Wikimedia Commons"].filter(Boolean).join(", ") };
+  });
+}
+async function fromOpenverse(term) {
+  const d = await askFor(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(term)}&page_size=12&mature=false`);
+  return (d.results || []).filter((x) => x.thumbnail).map((x) => ({ thumb: secure(x.thumbnail), title: x.title || term,
     credit: `${x.creator ? x.creator + ", " : ""}${String(x.license || "").toUpperCase() === "CC0" ? "CC0" : "CC " + String(x.license || "").toUpperCase()} ${x.license_version || ""}`.trim() }));
+}
+async function findPictures(term) {
+  let answered = false;
+  for (const from of [fromCommons, fromOpenverse]) {
+    try { const pics = await from(term); answered = true; if (pics.length) return pics; } catch {}
+  }
+  if (!answered) throw new Error("The picture search is busy. Try again in a few minutes, or take a photo.");
+  return [];
 }
 async function keepPicture(url) {
   try { const r = await fetch(url); if (!r.ok) throw 0; return await shrinkImage(await r.blob()); } catch { return shrinkImage(url); }
@@ -1446,7 +1466,12 @@ async function itemSheet(it, start = {}) {
       let pics;
       try { pics = await findPictures(term); } catch (err) { box.innerHTML = `<p class="hint">${esc(err.message && !/fetch/i.test(err.message) ? err.message : "Couldn't reach the picture search. Check your internet.")}</p>`; return; }
       if (!pics.length) { box.innerHTML = `<p class="hint">No pictures found for “${esc(term)}”. Try a shorter name, or take a photo.</p>`; return; }
-      box.innerHTML = `<p class="hint">Tap one to use it. Free pictures from Openverse; the credit is kept with it.</p><div class="picgrid">${pics.map((p, i) => `<button type="button" data-pic="${i}" aria-label="${esc(p.title)}"><img src="${esc(p.thumb)}" alt="" loading="lazy"></button>`).join("")}</div>`;
+      box.innerHTML = `<p class="hint">Tap one to use it. Free pictures from the internet; the credit is kept with it.</p><div class="picgrid">${pics.map((p, i) => `<button type="button" data-pic="${i}" aria-label="${esc(p.title)}"><img src="${esc(p.thumb)}" alt="" loading="lazy"></button>`).join("")}</div>`;
+      // a picture that won't load is taken away, instead of leaving an empty square
+      box.querySelectorAll(".picgrid img").forEach((im) => im.addEventListener("error", () => {
+        im.closest("button").remove();
+        if (!box.querySelector(".picgrid button")) box.innerHTML = `<p class="hint">The pictures couldn't load. Try again in a few minutes, or take a photo.</p>`;
+      }));
       box.querySelectorAll("[data-pic]").forEach((b) => b.addEventListener("click", async () => {
         const p = pics[+b.dataset.pic]; b.classList.add("busy");
         try { photo = await keepPicture(p.thumb); credit = p.credit; showPhoto(); box.innerHTML = ""; }
