@@ -514,6 +514,56 @@ a.recov{border-left-color:var(--gold);text-decoration:none;margin-bottom:4px}a.r
 .tchange small{display:block;color:var(--ink2);font-size:12.5px}.tchange b{font-size:30px;font-weight:800;color:var(--green)}.tchange p{margin:4px 0 0;font-size:14px;color:var(--ink2)}
 .tchange.short b{color:var(--red)}.tpay .btn{margin-top:12px}
 
+/* signing up and the online copy: one gold cedi coin with a real edge, one question at a time */
+.coin3{perspective:1100px;width:100%;aspect-ratio:1;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;view-transition-name:coin}
+.coinbody{position:relative;width:100%;height:100%;transform-style:preserve-3d}
+.coinbody>i{position:absolute;inset:0;border-radius:50%}
+.cside{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;transform:translateZ(9px)}.cside svg,.minicoin svg{display:block;width:100%;height:100%}
+.cback{transform:rotateY(180deg) translateZ(9px)}
+.coin3.enter .coinbody{animation:coinenter 1.5s cubic-bezier(.16,.9,.25,1) both}
+.coin3.struck .coinbody{animation:coinstruck 1.1s cubic-bezier(.3,.7,.2,1) both}
+.coin3.working .coinbody{animation:coinwork 1.5s linear infinite}
+@keyframes coinenter{from{transform:rotateY(-360deg) scale(.7)}to{transform:none}}
+@keyframes coinstruck{0%{transform:none}18%{transform:scale(.92)}100%{transform:rotateY(720deg)}}
+@keyframes coinwork{to{transform:rotateY(360deg)}}
+body.gated .tabbar,body.gated .upnext,body.gated #banner,body.reading .tabbar,body.reading .upnext{display:none}
+body.gated .shell{max-width:none;padding:0;margin:0;overflow:hidden}
+.gate{min-height:100svh;display:flex;flex-direction:column;overflow:hidden}
+.gcoin{flex:1 1 0;min-height:min(180px,26svh);position:relative}
+.gcoin .coin3{position:absolute;top:50%;left:50%;width:min(66vw,36svh,340px);transform:translate(-50%,-50%)}
+.gate.gbig .gcoin .coin3{width:min(82vw,44svh,460px)}
+.gbody,.gbody form{display:grid;gap:12px}.gbody{width:100%;max-width:460px;margin:0 auto;padding:0 24px max(20px,env(safe-area-inset-bottom))}
+.gbody h1{font:700 clamp(34px,10.6vw,46px)/1 Geist,Inter,sans-serif;letter-spacing:-.06em;margin:0;text-wrap:balance}
+.gbody .say{margin:0 0 10px;font-size:16px}.gbody .btn{width:100%;min-height:56px;font-size:16px;border-radius:16px}.gbody .err{margin:0;color:var(--red)}.gbody .err:empty,.gprog:empty{display:none}
+.fine{text-wrap:balance;font-size:13px;line-height:1.45;color:var(--ink2);margin:0;text-align:center}.fine a,.fine button{color:inherit;background:none;border:0;padding:0;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+/* the forms: plain, roomy, one thing after another */
+.gform .gbody{padding-top:max(14px,env(safe-area-inset-top));align-content:start}.gform .gbody h1{font-size:clamp(30px,9vw,38px);letter-spacing:-.055em;margin:6px 0 2px}.gform .gbody .say{margin:0 0 8px}
+.gform form{gap:12px;margin-top:10px}.gform .field{border-radius:14px;padding:10px 16px 9px}.gform .field span{font-size:12.5px}.gform .btn[type=submit]{margin-top:4px}
+.gtop{display:flex;align-items:center;gap:16px;min-height:44px}.gtop:empty{display:none}
+.gsteps{display:flex;gap:6px;flex:1}.gsteps i{height:4px;flex:1;border-radius:4px;background:var(--s4)}.gsteps i.on{background:var(--acc2)}
+.gpass{position:relative}.gpass input{padding-right:64px!important}.gshow{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-height:44px;padding:0 12px;background:none;border:0;color:var(--ink2);font:600 13.5px Inter;cursor:pointer}
+.gshop{display:flex;align-items:center;gap:18px;margin-bottom:4px}.gshop p{margin:0;color:var(--ink2);font-size:14.5px;line-height:1.45}.gmini{width:104px;flex:none}
+.acard{display:grid;grid-template-columns:auto 1fr;gap:14px 14px;align-items:center;background:var(--s1);box-shadow:inset 0 0 0 1px var(--line);border-radius:18px;padding:18px;margin:8px 0 18px}.acard h2{margin:0;font:700 21px/1.15 Geist,Inter,sans-serif;letter-spacing:-.04em}.acard .minicoin{width:56px;height:56px}
+.acard dl{grid-column:1/-1;margin:0}.acard dl div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-top:1px solid var(--line);font-size:14.5px}.acard dt{color:var(--ink2)}.acard dd{margin:0;text-align:right;overflow-wrap:anywhere}
+.gnote{margin:0;padding:12px 14px;border-radius:14px;background:var(--accSoft);font-size:14px;line-height:1.45}
+.gprog{margin:0;text-align:center;color:var(--ink2);font-size:14px}
+.gcheck{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:56px;font-size:15px;cursor:pointer}.gcheck small{display:block;color:var(--ink2);font-size:13px}
+.lead{font:700 27px/1.12 Geist,Inter,sans-serif;letter-spacing:-.04em;margin:4px 0 10px;text-wrap:balance}.say{color:var(--ink2);font-size:15px;line-height:1.5;margin:0 0 20px}
+.book{display:grid;grid-template-columns:1.25fr 1fr;border-radius:6px 14px 14px 6px;background:var(--s1);box-shadow:inset 0 0 0 1px var(--line);margin:0 0 18px;overflow:hidden}
+.book .pg{padding:0 14px 0 34px;position:relative}.book .pg+.pg{padding:0 16px 0 14px;border-left:3px double var(--s4)}
+.book .pg:first-child:before{content:"";position:absolute;left:22px;top:0;bottom:0;width:1px;background:color-mix(in srgb,var(--red) 55%,transparent)}
+.book h3{font:600 13px Inter;margin:0;height:44px;display:flex;align-items:center;color:var(--ink2)}
+.book .row{height:40px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;font-size:14px}
+.book .row b{font:500 16px "Geist Mono",monospace;letter-spacing:-.03em}.book .row em{font:500 13px Inter;color:var(--acc)}.book .row span{color:var(--ink2)}
+.book .row svg{width:16px;height:16px;stroke:var(--green);fill:none;stroke-width:2.4}
+.minicoin{width:44px;height:44px;flex:none}.setlist button.li{width:100%;text-align:left}.li.danger b{color:var(--red)}
+.syncline{display:inline-flex;align-items:center;gap:7px;font:500 12.5px Inter;color:var(--ink2);white-space:nowrap;min-height:44px}
+.syncline i{width:16px;height:12px;display:inline-grid;grid-template-columns:1fr 1fr;gap:1px}.syncline i:before,.syncline i:after{content:"";border:1.5px solid var(--green);border-radius:2px 0 0 2px;background:var(--green)}.syncline i:after{border-radius:0 2px 2px 0}
+.syncline.wait{color:var(--acc)}.syncline.wait i:before{border-color:var(--acc);background:var(--acc)}.syncline.wait i:after{border-color:var(--acc);background:none}
+@media (min-width:900px){.gate{flex-direction:row;align-items:center}.gate .gcoin{flex:1 1 0;align-self:stretch;max-width:none;display:grid;place-items:center}.gate .gcoin .coin3,.gate.gbig .gcoin .coin3{position:static;transform:none;width:min(36vw,62svh)}.gate .gbody{flex:1 1 0;padding:40px;margin:0 auto 0 0}.gate.gform{justify-content:center}.gate.gform .gbody{flex:0 1 480px;margin:0 auto}}
+@media (prefers-reduced-motion:reduce){.coin3 .coinbody{animation:none!important;transition:none!important}}
+@media (max-height:720px) and (max-width:899px){.gate.gbig .gcoin .coin3{width:min(82vw,30svh)}.gate .gcoin .coin3{width:min(66vw,28svh)}}
+
 /* ===== The backup password: the shop's own account book, bound in its cloth and tied with a gold band ===== */
 .tbook{--pull:0;position:relative;width:92px;height:118px;flex:none;border-radius:3px 8px 8px 3px;background:#f3ead7;box-shadow:inset -1px 0 0 #cdbf9f,inset -3px 0 0 #f3ead7,inset -4px 0 0 #cdbf9f,0 14px 22px -14px rgba(0,0,0,.8)}
 .tcloth{position:absolute;inset:0 6px 3px 0;border-radius:3px 6px 6px 3px;overflow:hidden}

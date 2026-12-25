@@ -4,6 +4,17 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Added (25 Dec): sign-up, sign-in and syncing, for invited testers only
+- A gold cedi coin welcomes a new shop. The shop's name goes round its rim, with a ring of cloth woven from that name.
+- Everyone creates an account, with an email and password, then adds their shop, phone number and area. Forgotten passwords are reset by email.
+- Work done without internet goes up later, Home says when everything is synced, and signing in on a new phone brings the whole book back.
+- Two phones can sell from the same stock without internet and both sales count.
+- Settings → Account shows the account and both copies, signs out lost phones, and can delete the account with everything in it.
+- Testers use a separate version at /testers/, which keeps its records apart from the app. The app itself has not changed.
+
+### Added (25 Dec): the online database, not connected to the app yet
+- Tables for an online copy of each shop's book, with rules that keep every shop's records to itself, and tests that try to break in (`supabase/`, `tests/database/`).
+
 ### Added (25 Dec)
 - Backup files can be tied shut with a password, so only someone who knows it can read them. Akonta offers it at the first backup and in Settings → Backup. Files saved before still open.
 
