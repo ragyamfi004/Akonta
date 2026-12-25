@@ -1,9 +1,9 @@
 import { mountStory, beatPos } from "./story.js";
 import { coinSide } from "../../app/js/coin.js";
 
-// the last call: a shop's own coin
+// the last call: the cedi coin
 const big = document.getElementById("bigcoin");
-if (big) big.innerHTML = coinSide({ side: "shop", name: "Your Shop" });
+if (big) big.innerHTML = coinSide({ name: "Akonta", words: "Akonta · Ghana" });
 const hero = document.getElementById("top"), canvas = document.getElementById("hero3d");
 const hint = document.querySelector(".scrollhint"), bg = document.querySelector(".bg3d");
 const copies = [...document.querySelectorAll(".beat-copy")];

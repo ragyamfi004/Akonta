@@ -1,6 +1,6 @@
 // Signing up, signing in and the online copy: the gold coin and the screens around it.
 // main.js hands over the few helpers these screens share with the rest of the app.
-import { coin, coinSide } from "./coin.js";
+import { coin, coinSide, spin } from "./coin.js";
 
 const GOOGLE = `<svg class="glogo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`;
 const TICK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4.5 4.5L19 7"/></svg>`;
@@ -15,10 +15,6 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
   let shops = null, coming = null; // the shops this person already has online, once signed in
 
   // ---------- the coin ----------
-  const turnable = (el) => { // tap to see the other side
-    const c = $(".coin3", el); if (!c) return;
-    c.addEventListener("click", () => { c.classList.remove("enter"); c.dataset.face = c.dataset.face === "cedi" ? "shop" : "cedi"; });
-  };
   const gate = (coinHtml, body, cls = "") => `<section class="gate ${cls}"><div class="gcoin">${coinHtml}</div><div class="gbody">${body}</div></section>`;
   const noNet = "This needs internet. Your book still works without it.";
   const fails = (e) => (e?.offline ? noNet : `${e?.message || "That didn't work"}. Try again.`);
@@ -28,13 +24,13 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
     if (!online.ready) { location.hash = "#/"; return ""; }
     return gate(coin({ name: "Akonta", words: "Akonta · Ghana", cls: "enter" }),
       `<h1>Every cedi, accounted for.</h1><p class="say">Know who owes you, how much, and when. Even if this phone is lost.</p>
-       <button class="btn pri" type="button" id="gGoogle">${GOOGLE}Continue with Google</button>
+       <button class="btn gbtn" type="button" id="gGoogle">${GOOGLE}Continue with Google</button>
        <p class="err" role="alert"></p>
        <button class="txtbtn" type="button" id="gSkip">Use it without an account</button>
-       <p class="fine">New or coming back, it's the same button. Signing in copies your records online. <a href="#/privacy">See what we keep</a></p>`, "gbig");
+       <p class="fine">Signing in copies your records online. <a href="#/privacy">See what we keep</a></p>`, "gbig");
   }
   function mountWelcome() {
-    const g = $(".gate"); if (!g) return; turnable(g);
+    if (!$(".gate")) return; spin($(".coin3"));
     $("#gGoogle").addEventListener("click", once(async () => {
       const err = $(".gate .err"); err.textContent = "";
       try { await online.signIn(); await afterSignIn(); } catch (e) { err.textContent = fails(e); }
@@ -53,22 +49,25 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
   // ---------- 2. a new shop puts its name on the coin ----------
   async function nameShop() {
     if (!online.who()) { location.hash = "#/welcome"; return ""; }
-    const s = await db.settings();
-    return gate(coin({ name: s.shopName, face: "shop", cls: "strike" }),
-      `<h1>Whose name goes on the coin?</h1>
-       <form id="gName" novalidate>
-         <label class="field"><span>Shop name</span><input name="shop" maxlength="60" autocomplete="organization" value="${esc(s.shopName)}" placeholder="Akosua Ventures"></label>
-         <label class="field"><span>Your name</span><input name="owner" maxlength="40" autocomplete="given-name" value="${esc(s.ownerName || online.who().name)}" placeholder="Akosua"></label>
+    const s = await db.settings(), me = online.who();
+    return gate(coin({ name: s.shopName, words: s.shopName || "Akonta · Ghana" }),
+      `<form id="gName" novalidate>
+         <h1><label for="gShop">What's your shop called?</label></h1>
+         <input class="ginput" id="gShop" name="shop" maxlength="60" autocomplete="organization" autocapitalize="words" enterkeyhint="go" value="${esc(s.shopName)}" placeholder="Akosua Ventures">
          <p class="err" role="alert"></p>
-         <button class="btn pri" type="submit">Open my shop</button>
-       </form>`);
+         <button class="btn pri" type="submit" ${s.shopName ? "" : "disabled"}>Open my shop</button>
+         <p class="fine">Signed in as ${esc(me.email)}. <button type="button" id="gOther">Not you?</button></p>
+       </form>`, "gname");
   }
   function mountName() {
-    const f = $("#gName"); if (!f) return; turnable($(".gate"));
-    const back = $(".cback"), draw = () => { back.innerHTML = coinSide({ side: "shop", name: tidy(f.shop.value), words: tidy(f.shop.value) || "Your shop" }); };
-    let t; f.shop.addEventListener("input", () => { $(".coin3").dataset.face = "shop"; clearTimeout(t); t = setTimeout(draw, 60); });
+    const f = $("#gName"); if (!f) return; const c = $(".coin3"), btn = $("button[type=submit]", f); spin(c);
+    // the name goes round the rim, and its cloth round the cedi, while it is being typed
+    const draw = () => { const name = tidy(f.shop.value); c.querySelectorAll(".cside").forEach((el) => { el.innerHTML = coinSide({ name, words: name || "Akonta · Ghana" }); }); };
+    let t; f.shop.addEventListener("input", () => { btn.disabled = !tidy(f.shop.value); $(".err", f).textContent = ""; clearTimeout(t); t = setTimeout(draw, 60); });
+    $("#gOther").addEventListener("click", once(async () => { await online.signOut(); location.hash = "#/welcome"; }));
+    f.shop.focus({ preventScroll: true });
     f.addEventListener("submit", once(async () => {
-      const shopName = tidy(f.shop.value), ownerName = tidy(f.owner.value), err = $(".err", f), btn = $("button", f); err.textContent = "";
+      const shopName = tidy(f.shop.value), ownerName = (await db.settings()).ownerName || tidy(online.who().name).split(" ")[0], err = $(".err", f); err.textContent = "";
       if (!shopName) { err.textContent = "Type your shop's name first."; f.shop.focus(); return; }
       btn.textContent = "Opening your shop…";
       try {
@@ -78,7 +77,7 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
         await db.patchSettings({ shopName, ownerName });
         await sync.join(id, shopName, { email: online.who().email });
         const first = !(await db.settings()).toured && !(await askedSample());
-        const c = $(".coin3"); c.classList.remove("enter"); c.classList.add("struck");
+        f.shop.blur(); $(".coinbody", c).removeAttribute("style"); c.classList.add("struck");
         sync.now(); await new Promise((r) => setTimeout(r, 1100));
         location.hash = "#/"; if (first) startTour(); else toast("Your shop is open online");
         return true;
@@ -96,22 +95,23 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
   // ---------- 3. coming back on a new phone ----------
   async function foundBook() {
     if (!online.who()) { location.hash = "#/welcome"; return ""; }
-    if (!shops) { try { shops = await online.myShops(); } catch (e) { return gate(coin({ name: "" }), `<h1>We couldn't look for your book.</h1><p class="say">${esc(fails(e))}</p><button class="btn pri" type="button" id="gAgain">Try again</button>`); } }
+    if (!shops) { try { shops = await online.myShops(); } catch (e) { return gate(coin({ name: "Akonta" }), `<h1>We couldn't look for your book.</h1><p class="say">${esc(fails(e))}</p><button class="btn pri" type="button" id="gAgain">Try again</button>`); } }
     if (!shops.length) { location.hash = "#/welcome/name"; return ""; }
     const here = (await db.all("customers")).length, one = shops[0], keepHere = here && !(await sync.otherShop(one.id));
-    return gate(coin({ name: one.name, face: "shop", cls: "strike" }),
-      `<h1>${shops.length > 1 ? "Your books are here." : "Your book is here."}</h1><p class="say">${shops.length > 1 ? "Which one belongs on this phone?" : `${esc(one.name)}, with every record that went online.`}${keepHere ? ` The ${plural(here, "customer")} already on this phone will be added to it.` : ""}</p>
-       ${shops.map((s, i) => `<button class="btn ${i ? "" : "pri"}" type="button" data-bring="${esc(s.id)}">${shops.length > 1 ? esc(s.name) : "Bring it to this phone"}</button>`).join("")}
+    const hello = tidy(online.who().name).split(" ")[0];
+    return gate(coin({ name: one.name, cls: "enter" }),
+      `<h1>Welcome back${hello ? `, ${esc(hello)}` : ""}.</h1><p class="say">${shops.length > 1 ? "Which book belongs on this phone?" : `Your book is safe online, with every record that was synced.`}${keepHere ? ` The ${plural(here, "customer")} already on this phone will be added to it.` : ""}</p>
+       ${shops.map((s, i) => `<button class="btn ${i ? "" : "pri"}" type="button" data-bring="${esc(s.id)}">Open ${esc(s.name)}</button>`).join("")}
        <p class="err" role="alert"></p><p class="gprog" role="status"></p>
-       <label class="gcheck"><input type="checkbox" id="gLost"><span>My old phone was lost or stolen. Sign it out.</span></label>`);
+       <label class="gcheck"><span>My old phone was lost or stolen<small>Sign it out so it stops getting new records</small></span><span class="switch"><input type="checkbox" id="gLost" role="switch"><i aria-hidden="true"></i></span></label>`);
   }
   function mountFound() {
     $("#gAgain")?.addEventListener("click", () => render()); if (!$("[data-bring]")) return;
-    turnable($(".gate"));
+    spin($(".coin3"));
     document.querySelectorAll("[data-bring]").forEach((b) => b.addEventListener("click", once(async () => {
       const shop = shops.find((s) => s.id === b.dataset.bring), err = $(".gate .err"), prog = $(".gprog"); err.textContent = "";
       if (!(await swapBooks(shop))) return;
-      const c = $(".coin3"); c.classList.add("working");
+      const c = $(".coin3"); $(".coinbody", c).removeAttribute("style"); c.classList.remove("enter"); c.classList.add("working");
       try {
         if ($("#gLost").checked) await online.signOut({ others: true });
         prog.textContent = "Bringing your book…";
@@ -136,7 +136,7 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
     const st = await sync.count(), top = `<div class="top"><a class="iconbtn" href="#/settings" aria-label="Back to settings">${ico("back")}</a><h1>Online copy</h1></div>`;
     if (!st.on) return `${top}<h2 class="lead">${st.needsSignIn ? "Sign in again to keep your copy going." : "If this phone is lost, your book is not."}</h2>
       <p class="say">${st.needsSignIn ? "This phone was signed out. Your records are safe here, and new ones wait until you sign in." : "Keep a second copy online. It fills itself in whenever there is internet, and selling never waits for it."}</p>${book(st.rows, false)}
-      <div class="stack"><button class="btn pri" type="button" id="gGoogle">${GOOGLE}Continue with Google</button><p class="err" role="alert"></p></div>
+      <div class="stack"><button class="btn gbtn" type="button" id="gGoogle">${GOOGLE}Continue with Google</button><p class="err" role="alert"></p></div>
       <p class="hint">Akonta sees your name and email address, nothing else in your Google account.</p>`;
     const lead = st.busy && !st.last ? "Copying your book…" : st.waiting ? `${plural(st.waiting, "record is", "records are")} waiting${st.error === "trouble" ? "." : " for internet."}` : "Both copies match.";
     const say = st.waiting ? "They are safe on this phone. They go online by themselves when you have data again." : st.last ? `Your data has been synced, ${when(st.last)}.` : "This is the first copy, so it takes a little longer.";
@@ -144,7 +144,7 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
       ${st.stuck ? `<p class="hint">${plural(st.stuck, "record")} couldn't be copied, because something in ${st.stuck === 1 ? "it is" : "them is"} missing or too big. ${st.stuck === 1 ? "It is" : "They are"} still on this phone.</p>` : ""}
       <div class="stack"><button class="btn pri" type="button" id="oNow">${st.waiting ? "Try now" : "Sync now"}</button></div>
       <p class="hint">Photos of your stock stay on this phone. Your PIN never leaves it.</p>
-      <div class="list setlist"><div class="li"><span class="minicoin">${coinSide({ side: "shop", name: st.shopName, words: st.shopName })}</span><span class="t"><b>${esc(st.shopName || "Your shop")}</b><small>${esc(st.email || "")}</small></span></div>
+      <div class="list setlist"><div class="li"><span class="minicoin">${coinSide({ name: st.shopName, words: st.shopName })}</span><span class="t"><b>${esc(st.shopName || "Your shop")}</b><small>${esc(st.email || "")}</small></span></div>
         <button class="li" type="button" id="oOthers"><span class="t"><b>Sign out other phones</b><small>If a phone was lost, stolen or sold</small></span></button>
         <button class="li" type="button" id="oOut"><span class="t"><b>Sign out here</b><small>Your book stays on this phone and online</small></span></button>
         <button class="li danger" type="button" id="oDel"><span class="t"><b>Delete the online copy</b><small>Your book stays on this phone only</small></span></button></div>`;

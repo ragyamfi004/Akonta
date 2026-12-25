@@ -78,14 +78,14 @@ export function drawScreen(fontFamily) {
   return tex;
 }
 
-// the same struck coin the app draws for a shop, on every coin in the scene
+// the same gold coin the app shows, on every coin in the scene
 export function coinTexture() {
   const c = document.createElement("canvas"); c.width = c.height = 512;
   const g = c.getContext("2d"); g.fillStyle = "#dda32b"; g.fillRect(0, 0, 512, 512); // plain gold until the drawing is ready
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   const img = new Image();
   img.onload = () => { g.drawImage(img, 0, 0, 512, 512); t.needsUpdate = true; };
-  img.src = "data:image/svg+xml," + encodeURIComponent(coinSide({ side: "cedi", name: "Akonta", words: "Akonta · Ghana" }).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" '));
+  img.src = "data:image/svg+xml," + encodeURIComponent(coinSide({ name: "Akonta", words: "Akonta · Ghana" }).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" '));
   return t;
 }
 

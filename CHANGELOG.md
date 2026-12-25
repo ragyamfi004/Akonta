@@ -5,7 +5,7 @@ All notable changes to Akonta. Newest first.
 ## [Unreleased]
 
 ### Added (25 Dec): sign-up, sign-in and syncing, switched off until Google sign-in is set up
-- A gold coin welcomes a new shop, with the shop's own name, initials and cloth struck into it.
+- A gold cedi coin welcomes a new shop. The shop's name goes round its rim, with a ring of cloth woven from that name.
 - Signing in with Google keeps a second copy of the book online. Work done without internet goes up later, Home says when everything is synced, and a new phone gets the whole book back.
 - Two phones can sell from the same stock without internet and both sales count.
 - An account stays optional. Settings → Online copy shows both copies, signs out lost phones and can delete the online copy.

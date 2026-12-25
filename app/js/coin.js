@@ -1,56 +1,43 @@
-// Every shop's own gold coin, drawn from its name: the cedi on one side, the shop's cloth and initials on the other.
-// Flat struck metal: solid tones only, no gradients. Everything is a handful of shapes, so a cheap phone can turn it smoothly.
-const M = { edge: "#6b480c", cut: "#7d560f", low: "#b57c16", mid: "#cb9120", face: "#dda32b", top: "#f1c152", lit: "#ffe9ad", ink: "#4e3407" };
+// Akonta's gold coin: always the cedi. A shop's coin carries its name round the rim and a ring of cloth woven from that name.
+// Flat, solid colours only. It has a real edge and turns under a finger.
+const GOLD = "#e3a92b", PALE = "#f6cf72", DEEP = "#b87f17", INK = "#1a1206";
 const hash = (s) => { let h = 7; for (const ch of String(s)) h = (Math.imul(h, 31) + ch.charCodeAt(0)) >>> 0; return h; };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const tidy = (s) => String(s || "").trim().replace(/\s+/g, " ");
 let made = 0;
 
-// The shop's cloth, pressed into the metal: a 7 × 7 weave, the same left and right, from four strip-cloth blocks
+const at = (r, deg) => { const a = ((deg - 90) * Math.PI) / 180; return `${(200 + r * Math.cos(a)).toFixed(1)} ${(200 + r * Math.sin(a)).toFixed(1)}`; };
+const piece = (r1, r2, a, b, f) => `<path d="M${at(r2, a)}A${r2} ${r2} 0 0 1 ${at(r2, b)}L${at(r1, b)}A${r1} ${r1} 0 0 0 ${at(r1, a)}Z" fill="${f}"/>`;
+// strip cloth bent into a ring: a pattern of six blocks from the name, repeated six times
 function cloth(name) {
-  let h = hash(name), g = "";
-  const next = () => (h = (Math.imul(h ^ (h >>> 15), 2246822519) + 3266489917) >>> 0), S = 40, from = 200 - S * 3.5;
-  const block = (kind, x, y) => {
-    const r = (dx, dy, w, hh, f) => `<rect x="${x + dx}" y="${y + dy}" width="${w}" height="${hh}" fill="${f}"/>`;
-    if (kind === 0) return r(0, 4, S, 6, M.low) + r(0, 17, S, 6, M.low) + r(0, 30, S, 6, M.low);
-    if (kind === 1) return r(4, 0, 6, S, M.cut) + r(17, 0, 6, S, M.cut) + r(30, 0, 6, S, M.cut);
-    if (kind === 2) return r(0, 0, S, S, M.low) + r(14, 0, 12, S, M.mid) + r(0, 14, S, 12, M.mid) + r(14, 14, 12, 12, M.top);
-    return r(0, 0, 13, 13, M.low) + r(27, 0, 13, 13, M.low) + r(13, 13, 14, 14, M.low) + r(0, 27, 13, 13, M.low) + r(27, 27, 13, 13, M.low);
-  };
-  const set = [next() % 4, next() % 4]; if (set[0] === set[1]) set[1] = (set[1] + 1) % 4;
-  for (let row = 0; row < 7; row++) for (let col = 0; col < 4; col++) {
-    const kind = (row + col) % 2 ? set[0] : (next() >>> 9) % 3 ? set[1] : 3;
-    g += block(kind, from + col * S, from + row * S);
-    if (col < 3) g += block(kind, from + (6 - col) * S, from + row * S);
+  let h = hash(name), g = ""; const next = () => (h = (Math.imul(h ^ (h >>> 15), 2246822519) + 3266489917) >>> 0) >>> 8;
+  const set = Array.from({ length: 6 }, () => next() % 5), R1 = 113, R2 = 145, M = 129;
+  for (let i = 0; i < 36; i++) {
+    const a = i * 10 + 0.7, b = a + 8.6, k = set[i % 6];
+    if (k === 0) g += piece(R1, R2, a, b, INK);
+    else if (k === 1) g += piece(R1, R2, a, b, DEEP);
+    else if (k === 2) g += piece(R1, M - 1, a, b, INK) + piece(M + 1, R2, a, b, PALE);
+    else if (k === 3) g += piece(R1, R2, a, a + 2, INK) + piece(R1, R2, a + 3.3, a + 5.3, INK) + piece(R1, R2, a + 6.6, b, INK);
+    else g += piece(R1, M - 1, a, b, PALE) + piece(M + 1, R2, a, b, DEEP);
   }
   return g;
 }
-
-// words round the rim, repeated until they go all the way round
-function legend(words, id) {
-  const w = tidy(words).toUpperCase() + " · ", n = Math.max(1, Math.round(46 / w.length)), text = w.repeat(n);
-  return `<path id="r${id}" d="M200 368a168 168 0 1 1 .1 0" fill="none"/>`
-    + [[1.3, M.lit], [0, M.ink]].map(([o, f]) => `<text transform="translate(${o} ${o})" fill="${f}" font-family="Geist,Inter,sans-serif" font-weight="700" font-size="${text.length > 58 ? 17 : 21}"><textPath href="#r${id}" textLength="1050" lengthAdjust="spacing">${esc(text)}</textPath></text>`).join("");
+export function coinSide({ name = "", words = "" }) {
+  const id = ++made, w = tidy(words || name || "Akonta").toUpperCase() + "  ·  ", n = Math.max(1, Math.round(50 / w.length)), text = w.repeat(n);
+  return `<svg viewBox="0 0 400 400" aria-hidden="true"><circle cx="200" cy="200" r="200" fill="${PALE}"/><circle cx="200" cy="200" r="194" fill="${GOLD}"/>
+    <path id="r${id}" d="M200 364.500a164.500 164.500 0 1 1 .1 0" fill="none"/><text fill="${INK}" font-family="Geist,Inter,sans-serif" font-weight="600" font-size="${text.length > 62 ? 15 : 18}" xml:space="preserve"><textPath href="#r${id}" textLength="1030" lengthAdjust="spacing">${esc(text)}</textPath></text>
+    ${cloth(name || "Akonta")}
+    <g transform="translate(-35 -34) scale(1.17)" fill="none" stroke="${INK}" stroke-width="25"><path d="M239.500 166A48 52 0 1 0 239.500 234"/><path d="M203 118V282" stroke-width="17"/></g></svg>`;
 }
-const tidy = (s) => String(s || "").trim().replace(/\s+/g, " ");
-export const shopInitials = (n) => tidy(n).split(" ").filter(Boolean).slice(0, 2).map((w) => [...w][0]).join("").toUpperCase();
-
-// raised shape: a dark side under it, a lit edge above it, then the face
-const raise = (draw) => [[7, 8, M.ink], [5, 6, M.ink], [3, 4, M.edge], [-2, -2.5, M.lit], [0, 0, M.top]].map(([x, y, f]) => `<g transform="translate(${x} ${y})">${draw(f)}</g>`).join("");
-const cedi = (f) => `<g fill="none" stroke="${f}" stroke-width="31"><path d="M255 156A68 74 0 1 0 255 244"/><path d="M201 96V304" stroke-width="21"/></g>`;
-
-export function coinSide({ side = "cedi", name = "", words = "" }) {
-  const id = ++made, year = new Date().getFullYear(), inits = shopInitials(name);
-  const middle = side === "cedi" ? raise(cedi)
-    : (inits ? raise((f) => `<text x="200" y="${inits.length > 1 ? 232 : 240}" text-anchor="middle" font-family="Geist,Inter,sans-serif" font-weight="800" font-size="${inits.length > 1 ? 92 : 116}" letter-spacing="-5" fill="${f}">${esc(inits)}</text>`) : "");
-  // the middle of the shop's side is left plain so its initials read clearly
-  const plate = side === "cedi" ? "" : `<circle cx="200" cy="200" r="90" fill="${M.edge}"/><circle cx="200" cy="200" r="87" fill="${M.face}"/><text x="200" y="264" text-anchor="middle" font-family="Geist Mono,monospace" font-weight="600" font-size="15" letter-spacing="3" fill="${M.ink}">${year}</text>`;
-  return `<svg viewBox="0 0 400 400" aria-hidden="true"><defs><clipPath id="c${id}"><circle cx="200" cy="200" r="137"/></clipPath></defs>
-    <circle cx="200" cy="200" r="200" fill="${M.edge}"/><circle cx="200" cy="200" r="195" fill="none" stroke="${M.top}" stroke-width="10" stroke-dasharray="4.2 3.97"/>
-    <circle cx="200" cy="200" r="191" fill="${M.cut}"/><circle cx="200" cy="200" r="189" fill="${M.lit}"/><circle cx="201" cy="201" r="188" fill="${M.top}"/><circle cx="200" cy="200" r="184" fill="${M.cut}"/><circle cx="201.5" cy="201.5" r="183" fill="${M.face}"/>
-    <circle cx="200" cy="200" r="148" fill="none" stroke="${M.cut}" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 11.625"/><circle cx="199" cy="199" r="148" fill="none" stroke="${M.lit}" stroke-width="4" stroke-linecap="round" stroke-dasharray="0 11.625"/>
-    <circle cx="200" cy="200" r="140" fill="${M.ink}"/><circle cx="200" cy="200" r="137" fill="${M.mid}"/>
-    <g clip-path="url(#c${id})">${side === "cedi" ? `<g opacity=".55">${cloth(name)}</g>` : cloth(name)}</g>
-    ${plate}${middle}${legend(words || name || "Akonta", id)}</svg>`;
+const EDGE = Array.from({ length: 9 }, (_, i) => `<i style="transform:translateZ(${i * 2 - 8}px);background:${i % 2 ? DEEP : "#8f610f"}"></i>`).join("");
+export const coin = ({ name = "", words = "", cls = "" }) => `<div class="coin3 ${cls}" role="img" aria-label="Akonta's gold cedi coin"><div class="coinbody">${EDGE}<div class="cside">${coinSide({ name, words })}</div><div class="cside cback">${coinSide({ name, words })}</div></div></div>`;
+// a finger spins it; let go and it settles face up
+export function spin(el) {
+  const body = el.querySelector(".coinbody"); let from = null, turn = 0, last = 0, speed = 0;
+  const draw = (ms) => { body.style.transition = ms ? `transform ${ms}ms cubic-bezier(.16,.9,.25,1)` : "none"; body.style.transform = `rotateY(${turn}deg)`; };
+  const settle = (more) => { turn = Math.round((turn + more) / 180) * 180; draw(1300); };
+  el.addEventListener("pointerdown", (e) => { el.classList.remove("enter"); from = e.clientX; last = from; speed = 0; try { el.setPointerCapture(e.pointerId); } catch {} });
+  el.addEventListener("pointermove", (e) => { if (from === null) return; speed = e.clientX - last; last = e.clientX; turn += speed * 0.7; draw(0); });
+  const up = (e) => { if (from === null) return; const tap = Math.abs(e.clientX - from) < 6; from = null; settle(tap ? 360 : speed * 14); };
+  el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
 }
-// both sides, ready to turn. A flat band of light crosses it when it turns.
-export const coin = ({ name, words, face = "cedi", cls = "" }) => `<div class="coin3 ${cls}" data-face="${face}"><div class="coinbody"><div class="cside">${coinSide({ side: "cedi", name, words: words || "Akonta · Ghana" })}</div><div class="cside cback">${coinSide({ side: "shop", name, words: name || "Your shop" })}</div></div></div>`;
