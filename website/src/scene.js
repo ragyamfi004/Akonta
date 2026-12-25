@@ -1,5 +1,6 @@
 // Hero 3D: a glass-and-graphite phone showing Akonta, with cedi coins drifting back to it.
 // Renders only while visible, follows the pointer gently, and respects reduced motion.
+import { coinSide } from "../../app/js/coin.js";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
@@ -77,14 +78,15 @@ export function drawScreen(fontFamily) {
   return tex;
 }
 
+// the same struck coin the app draws for a shop, on every coin in the scene
 export function coinTexture() {
-  const c = document.createElement("canvas"); c.width = c.height = 256;
-  const g = c.getContext("2d");
-  const rg = g.createRadialGradient(110, 100, 10, 128, 128, 128); rg.addColorStop(0, "#fff4cf"); rg.addColorStop(1, "#c9921c");
-  g.fillStyle = rg; g.fillRect(0, 0, 256, 256);
-  g.strokeStyle = "rgba(90,60,10,.4)"; g.lineWidth = 6; g.beginPath(); g.arc(128, 128, 108, 0, Math.PI * 2); g.stroke();
-  g.fillStyle = "rgba(74,49,8,.7)"; g.font = "800 130px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("₵", 128, 136);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  const c = document.createElement("canvas"); c.width = c.height = 512;
+  const g = c.getContext("2d"); g.fillStyle = "#dda32b"; g.fillRect(0, 0, 512, 512); // plain gold until the drawing is ready
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const img = new Image();
+  img.onload = () => { g.drawImage(img, 0, 0, 512, 512); t.needsUpdate = true; };
+  img.src = "data:image/svg+xml," + encodeURIComponent(coinSide({ side: "cedi", name: "Akonta", words: "Akonta · Ghana" }).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" '));
+  return t;
 }
 
 export function mountHero(canvas, { fontFamily = "Geist, Inter, sans-serif", onFail } = {}) {
