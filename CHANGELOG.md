@@ -4,6 +4,9 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Added (25 Dec)
+- Backup files can be tied shut with a password, so only someone who knows it can read them. Akonta offers it at the first backup and in Settings → Backup. Files saved before still open.
+
 ### Changed (25 Dec)
 - Report a problem goes to Akonta's new email address, ragyamfi003@gmail.com.
 
