@@ -5,6 +5,9 @@ import { overview, customerState, saleState, todayISO, addDays, daysBetween, waN
 import { suggestTone } from "./rules.js";
 import * as E from "./engines.js";
 import { weeklySales, payerRecords, baskets, planPayments, moneyRecovered, RECOVER_DAYS, findItems, soldLately } from "./insights.js";
+import * as online from "./online.js";
+import { makeSync } from "./sync.js";
+import { accountScreens } from "./account.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const view = $("#view");
@@ -312,7 +315,7 @@ async function home() {
   const data = await load(), s = data.settings, o = overview(data, data.today);
   const name = s.ownerName ? ", " + esc(s.ownerName) : "";
   const dateLine = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
-  const head = `<header class="lt"><div><small class="eyebrow">${dateLine}</small><h1>Today</h1></div></header>`;
+  const head = `<header class="lt"><div><small class="eyebrow">${dateLine}</small><h1>Today</h1></div>${await account.homeLine()}</header>`;
   if (!data.customers.length) {
     return `${head}
       <section class="feature empty-feature"><small class="eyebrow">Akwaaba${name}</small><h2>Your debt book is empty</h2><p>Record a sale on credit and Akonta keeps every payment, tells you who to chase, and checks your price.</p>
@@ -329,7 +332,8 @@ async function home() {
       <span class="amt num">${ghs(amt)}</span>${action}</div>`;
   }).join("");
   const due = backupDue(data), since = daysSinceBackup(s, data.today);
-  const backupCard = due ? `<div class="check thin backupnote" role="note"><b>${since == null ? "Save your first backup" : `Last backup ${since} days ago`}</b>Your records live only on this phone. If it is lost or broken, a backup file brings them back. <div><button type="button" id="homeBackup">Save backup now</button> <button type="button" id="laterBackup">Tomorrow</button></div></div>` : "";
+  const copied = sync.state().on && Date.now() - (sync.state().last || 0) < 7 * 86400000; // an online copy from this week does the same job
+  const backupCard = due && !copied ? `<div class="check thin backupnote" role="note"><b>${since == null ? "Save your first backup" : `Last backup ${since} days ago`}</b>Your records live only on this phone. If it is lost or broken, a backup file brings them back. <div><button type="button" id="homeBackup">Save backup now</button> <button type="button" id="laterBackup">Tomorrow</button></div></div>` : "";
   const shelf = states.slice().sort((x, y) => y.balance - x.balance).map((c) => `<a class="album" href="#/customer/${esc(c.customer.id)}" data-tilt>${artTile(c.customer.name)}
       <b>${esc(c.customer.name)}</b><small>${c.balance > 0 ? ghs(c.balance) + " left" : "Paid up"}</small></a>`).join("");
   return `${head}
@@ -676,11 +680,17 @@ function mountReport() { $("#printBtn")?.addEventListener("click", () => print()
 function privacyView() {
   return `<div class="top"><a class="iconbtn" href="#/settings" aria-label="Back to settings">${ico("back")}</a><h1>Privacy</h1></div>
     <article class="prose">
-      <p><b>In short: your records stay on this phone.</b> Akonta has no account and no server. Nobody at Akonta can see your customers, sales or payments.</p>
+      ${online.ready ? `<p><b>In short: your records stay on this phone, unless you sign in to keep an online copy.</b> Without an account, nobody at Akonta can see your customers, sales or payments.</p>
+      <h2>If you sign in</h2>
+      <ul><li>Your customers, sales, payments, stock, shop settings and change history are copied to Akonta's database in London (kept by a company called Supabase), so you can get them back if this phone is lost.</li>
+        <li>Akonta sees your name and email address from Google, nothing else in your Google account.</li>
+        <li>No other shop can open your book. The person who runs Akonta's database could, and does so only to fix a problem you report.</li>
+        <li>Your PIN and the photos of your stock are never sent.</li>
+        <li>Settings → Online copy → Delete the online copy removes all of it.</li></ul>` : `<p><b>In short: your records stay on this phone.</b> Akonta has no account and no server. Nobody at Akonta can see your customers, sales or payments.</p>`}
       <h2>What Akonta keeps</h2>
       <ul><li>Customers: name, phone number, area, note and reminder language.</li><li>Sales, payment plans and payments.</li><li>Stock items and their photos.</li><li>Your settings, your PIN (only as a scrambled code, never the PIN itself) and the change history.</li></ul>
       <h2>Where it goes</h2>
-      <ul><li><b>Nowhere, unless you send it.</b> Everything is stored inside this phone's browser.</li>
+      <ul><li><b>Nowhere, unless you send it${online.ready ? " or sign in" : ""}.</b> Everything is stored inside this phone's browser.</li>
         <li><b>Reminders</b> open WhatsApp with the message ready. You choose to press send, and WhatsApp's own privacy rules apply from there.</li>
         <li><b>Backups</b> are files you save or share. Anyone who has the file can read your book, so keep it somewhere safe, such as your own WhatsApp chat.</li>
         <li><b>Find online</b> (stock photos) sends only the item's name to the Wikimedia Commons picture search, or to Openverse if that one is busy. Nothing about your customers is sent.</li></ul>
@@ -1508,9 +1518,10 @@ async function itemSheet(it, start = {}) {
 const SET_NUM = { targetMargin: [0, 500, 100], yearlyRate: [0, 200, 100], creditLimit: [1, 1e9, 1], lateDays: [1, 365, 1], defaultCount: [1, 52, 1], firstDueDays: [1, 365, 1],
   laterDays: [1, 365, 1], payByDays: [1, 60, 1], reorderAtDefault: [0, 1e6, 1], tripCost: [0, 1e6, 1], leadDays: [0, 365, 1], lockAfter: [0, 3600, 1] }; // [min, max, divide by]
 // Settings works like a phone's: a short list of groups, and each opens its own page
-const SET_GROUPS = [["shop", "home", "Your shop"], ["prices", "tag", "Prices and profit"], ["sales", "plus", "New sales"], ["credit", "wa", "Credit and reminders"],
+const SET_GROUPS = [["shop", "home", "Your shop"], ...(online.ready ? [["online", "clock", "Online copy"]] : []), ["prices", "tag", "Prices and profit"], ["sales", "plus", "New sales"], ["credit", "wa", "Credit and reminders"],
   ["stock", "box", "Stock"], ["look", "gear", "Appearance"], ["lock", "lock", "PIN lock"], ["backup", "cash", "Backup"], ["data", "users", "Data"]];
 async function settingsView(open) {
+  if (open === "online") { if (online.ready) return account.onlineView(); location.hash = "#/settings"; return ""; }
   const s = await db.settings(), keep = await db.persistent(), safe = await storageProtected();
   const lb = s.lastBackup ? `Last backup ${nice(s.lastBackup.slice(0, 10))}` : "No backup yet";
   const pc = (n) => Math.round(s[n] * 1000) / 10;
@@ -1541,12 +1552,12 @@ async function settingsView(open) {
         <div class="two"><button class="btn" type="button" id="pinChange">Change PIN</button><button class="btn ghost danger" type="button" id="pinOff">Turn off</button></div>
         <p class="hint">Forgot the PIN? It can't be reset from here. Clear Akonta's data in your phone's settings, then restore your last backup.</p>`
       : `<button class="btn pri" type="button" id="pinOn">Set a PIN</button>`)}
-    ${group("backup", `${lb}. Your records live only on this phone. Save a backup file every week and keep it somewhere safe, such as your own WhatsApp chat.`,
+    ${group("backup", `${lb}. ${sync.state().on ? "Your online copy doesn't include photos." : "Your records live only on this phone."} Save a backup file every week and keep it somewhere safe, such as your own WhatsApp chat.`,
       `<div class="two"><button class="btn" type="button" id="exp">Save backup</button><label class="btn" for="imp">Restore</label></div><input type="file" id="imp" hidden>
       <p class="hint">${safe ? "This phone has agreed not to clear Akonta's records when it runs low on space." : "This phone may clear website data when it runs low on space. Adding Akonta to your home screen helps it keep your records."} Home reminds you when your last backup is ${BACKUP_EVERY} days old.</p>`)}
-    ${group("data", `${keep ? "Saved on this phone." : "This browser can't save data here, so nothing will be kept after you close it."} Akonta never sends your records anywhere.`,
+    ${group("data", `${keep ? "Saved on this phone." : "This browser can't save data here, so nothing will be kept after you close it."} ${sync.state().on ? "Your records are also copied online." : "Akonta never sends your records anywhere."}`,
       `<button class="btn ghost" type="button" id="sample2">Load a sample shop</button><button class="btn ghost danger" type="button" id="wipe">Delete everything</button>`)}`;
-  const summary = { shop: s.shopName || s.ownerName || "Name, MoMo number", prices: `${pc("targetMargin")}% profit target · money worth ${pc("yearlyRate")}% a year`,
+  const summary = { online: account.summary(), shop: s.shopName || s.ownerName || "Name, MoMo number", prices: `${pc("targetMargin")}% profit target · money worth ${pc("yearlyRate")}% a year`,
     sales: `${s.defaultCount} ${s.planEvery === "week" ? "weekly" : "monthly"} payments${s.planEvery === "week" ? " · first after 7 days" : ` · first after ${s.firstDueDays} days`}`, credit: `Limit ${ghs(s.creditLimit)} · ${s.lateDays} days late · ${LANGS.find((l) => l[0] === s.reminderLang)?.[1] || "English"}`,
     stock: `Warn at ${s.reorderAtDefault} left · trip ${ghs(s.tripCost)}`, look: s.theme === "light" ? "Light mode" : "Dark mode", backup: lb, data: "Sample shop, delete everything", lock: s.pin ? "On" : "Off" };
   const g = SET_GROUPS.find((x) => x[0] === open);
@@ -1571,7 +1582,8 @@ async function saveShop(v) {
   const names = { ownerName: "Your name", shopName: "Shop name", momo: "MoMo number" };
   for (const k of SHOP) if ((s[k] || "") !== v[k]) db.logChange("Setting changed", `${names[k]}: ${s[k] || "none"} → ${v[k] || "none"}`);
 }
-function mountSettings() {
+function mountSettings(m) {
+  if (m?.[1] === "online") return account.mountOnline();
   $("#tourRow")?.addEventListener("click", startTour);
   $("#reportBtn")?.addEventListener("click", reportProblemSheet);
   $("#pinOn")?.addEventListener("click", async () => { if (await setPinFlow()) { toast("PIN set"); render(); } });
@@ -1630,7 +1642,7 @@ function mountSettings() {
   });
   $("#sample2")?.addEventListener("click", once(async () => { await sampleShop("Sample shop loaded"); location.hash = "#/"; return true; }));
   $("#wipe")?.addEventListener("click", once(async () => {
-    if (!(await ask("Delete everything?", "Every customer, sale, payment and stock item on this phone will go. This can't be undone, so save a backup first.", "Delete everything"))) return;
+    if (!(await ask("Delete everything?", `Every customer, sale, payment and stock item on this phone will go${sync.state().on ? ", and from your online copy and other phones too" : ""}. This can't be undone, so save a backup first.`, "Delete everything"))) return;
     await db.batch(["customers", "sales", "payments", "items", "history"].map((st) => [st, "clear"]));
     draft = null; keepDraft();
     await db.logChange("Everything deleted", "All customers, sales, payments and stock on this phone");
@@ -1722,7 +1734,12 @@ function tilt() {
 }
 
 // ---------- router ----------
+const sync = makeSync(db, online);
+const account = accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask, once, render: () => render(), startTour });
 const routes = [
+  [/^#\/welcome$/, "gate", () => account.welcome(), () => account.mountWelcome()],
+  [/^#\/welcome\/name$/, "gate", () => account.nameShop(), () => account.mountName()],
+  [/^#\/welcome\/found$/, "gate", () => account.foundBook(), () => account.mountFound()],
   [/^#\/?$/, "home", () => home(), mountHome],
   [/^#\/customers$/, "customers", () => customers(), mountCustomers],
   [/^#\/customer\/([\w-]+)$/, "customers", (m) => customer(m[1]), (m) => mountCustomer(m[1])],
@@ -1753,7 +1770,7 @@ const quiet = () => !sheet.open && !document.querySelector(".askbox,.pinpad,.tou
 async function render() {
   const mine = ++turn; // if another page is asked for while this one loads, this one stops
   const hash = location.hash || "#/";
-  let match = null, route = routes[0];
+  let match = null, route = null;
   for (const r of routes) { const m = hash.match(r[0]); if (m) { match = m; route = r; break; } }
   if (!match) { location.hash = "#/"; return; }
   if (!hash.startsWith("#/remind")) tone = null;
@@ -1763,10 +1780,10 @@ async function render() {
     console.error(e); broken = true;
     html = `<div class="top"><a class="iconbtn" href="#/" aria-label="Back">${ico("back")}</a><h1>This page didn't open</h1></div><div class="empty">Your records are still on this phone. Close Akonta and open it again. If it keeps happening, use “Report a problem” in Settings.</div>`;
   }
-  if (mine !== turn) return;
+  if (mine !== turn || !html) return; // an empty page means: go to another one instead
   shownDay = todayISO(); keepPlace();
   const changed = hash !== lastRoute; lastRoute = hash;
-  const swap = () => { view.innerHTML = `<div class="${changed ? "view" : ""}">${html}</div>`; view.dataset.screen = hash.startsWith("#/customer/") ? "album" : route[1]; };
+  const swap = () => { document.body.classList.toggle("gated", route[1] === "gate"); view.innerHTML = `<div class="${changed ? "view" : ""}">${html}</div>`; view.dataset.screen = hash.startsWith("#/customer/") ? "album" : route[1]; };
   // smooth page change where the browser supports it (cheap: the browser does the animation)
   if (changed && document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     // a quick second tap skips the first animation; that's fine, so don't let it surface as an error
@@ -1795,13 +1812,34 @@ addEventListener("hashchange", () => {
 addEventListener("unhandledrejection", (e) => { if (e.reason instanceof DOMException && e.reason.name !== "AbortError") failed(e.reason); });
 addEventListener("keydown", (e) => { if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !document.activeElement.isContentEditable) { const q = $("#q"); if (q) { e.preventDefault(); q.focus(); } } });
 
+// ---------- the online copy ----------
+function startSyncing() {
+  if (!online.ready) return;
+  // the line on Home changes by itself; the page is only redrawn when another phone's records arrived
+  let drawn = "";
+  sync.onState((st) => {
+    const el = $("#syncline"); if (!el) return;
+    const text = account.line(st); if (text === drawn && $("span", el).textContent === text) return;
+    drawn = text; $("span", el).textContent = text; el.classList.toggle("wait", !!(st.waiting || st.needsSignIn));
+  });
+  const go = async () => { const r = await sync.now(); if (r.news && quiet() && !document.body.classList.contains("gated")) render(); };
+  db.onChange(() => sync.soon());
+  addEventListener("online", go);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) go(); });
+  setInterval(() => { if (!document.hidden) go(); }, 60000);
+  go();
+}
+
 (async () => {
   backToPlace();
   applyTheme((await db.settings()).theme);
   if ((await db.settings()).pin) lockNow();
   if (!(await db.persistent())) $("#banner").innerHTML = `<div class="banner">${inPreview ? "Preview mode: this browser can't save data here, so nothing is kept after you close it." : "Akonta can't save on this phone right now, so nothing you record will be kept. Close it, free some space, then open it again."}</div>`;
   await db.repair().catch(() => {});
+  await account.start().catch((e) => console.error(e));
+  if (await account.isNew() && !/[?&]notour/.test(location.search) && /^(#\/)?$/.test(location.hash)) { history.replaceState(null, "", "#/welcome"); }
   await render();
+  startSyncing();
   if ((await db.all("customers")).length || (await db.all("items")).length) protectStorage();
   if (!(await db.settings()).toured && !/[?&]notour/.test(location.search) && (location.hash === "" || location.hash === "#/")) startTour();
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
