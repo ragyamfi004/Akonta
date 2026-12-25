@@ -545,6 +545,7 @@ body.gated .shell{max-width:none;padding:0;margin:0;overflow:hidden}
 .gshop{display:flex;align-items:center;gap:18px;margin-bottom:4px}.gshop p{margin:0;color:var(--ink2);font-size:14.5px;line-height:1.45}.gmini{width:104px;flex:none}
 .acard{display:grid;grid-template-columns:auto 1fr;gap:14px 14px;align-items:center;background:var(--s1);box-shadow:inset 0 0 0 1px var(--line);border-radius:18px;padding:18px;margin:8px 0 18px}.acard h2{margin:0;font:700 21px/1.15 Geist,Inter,sans-serif;letter-spacing:-.04em}.acard .minicoin{width:56px;height:56px}
 .acard dl{grid-column:1/-1;margin:0}.acard dl div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-top:1px solid var(--line);font-size:14.5px}.acard dt{color:var(--ink2)}.acard dd{margin:0;text-align:right;overflow-wrap:anywhere}
+.gnote{margin:0;padding:12px 14px;border-radius:14px;background:var(--accSoft);font-size:14px;line-height:1.45}
 .gprog{margin:0;text-align:center;color:var(--ink2);font-size:14px}
 .gcheck{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:56px;font-size:15px;cursor:pointer}.gcheck small{display:block;color:var(--ink2);font-size:13px}
 .lead{font:700 27px/1.12 Geist,Inter,sans-serif;letter-spacing:-.04em;margin:4px 0 10px;text-wrap:balance}.say{color:var(--ink2);font-size:15px;line-height:1.5;margin:0 0 20px}

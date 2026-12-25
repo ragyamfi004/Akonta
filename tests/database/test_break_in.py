@@ -163,3 +163,32 @@ def test_deleting_an_account_takes_everything_of_theirs_and_nothing_else(server,
 def test_signed_out_people_cannot_delete_accounts(stranger):
     with pytest.raises(BLOCKED):
         stranger.ask("select public.delete_account()")
+
+
+@pytest.fixture
+def invited_only(server):
+    server.execute("update private.launch set open_to_all = false")
+    server.execute("insert into private.testers (email) values ('ama@example.com')")
+    yield
+    server.execute("update private.launch set open_to_all = true")
+    server.execute("delete from private.testers")
+
+
+def join(server, email):
+    return server.execute("insert into auth.users values (gen_random_uuid(), %s) returning id", [email]).fetchone()[0]
+
+
+def test_only_invited_emails_can_create_an_account(server, invited_only):
+    for email in ["kofi@example.com", "ama@example.com.evil.com", "", None]:
+        with pytest.raises(BLOCKED):
+            join(server, email)
+    me = join(server, "Ama@Example.com")  # capital letters don't matter
+    with pytest.raises(BLOCKED):  # nor can an invited person hand their place to another email
+        server.execute("update auth.users set email = 'kofi@example.com' where id = %s", [me])
+
+
+def test_nobody_can_read_or_change_the_invite_list(ama, stranger):
+    for person in [ama, stranger]:
+        for sql in ["select * from private.testers", "insert into private.testers (email) values ('kofi@example.com')", "update private.launch set open_to_all = true"]:
+            with pytest.raises(BLOCKED):
+                person.ask(sql)

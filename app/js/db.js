@@ -1,7 +1,8 @@
 // Storage on the owner's phone (IndexedDB). This file never talks to the internet; sync.js does, and only for a signed-in shop.
 // If IndexedDB isn't available (some previews and private modes), it falls back to memory
 // and the app shows a banner saying nothing will be kept.
-const NAME = "akonta", VERSION = 4, STORES = ["customers", "sales", "payments", "settings", "items", "history"];
+import { named } from "./place.js";
+const NAME = named("akonta"), VERSION = 4, STORES = ["customers", "sales", "payments", "settings", "items", "history"];
 // About the online copy, and only for this phone: never in a backup file, and never sent.
 // "online" holds the sign-in and what is being sent; "copied" remembers each record as it was last seen online.
 const OWN = ["online", "copied"];

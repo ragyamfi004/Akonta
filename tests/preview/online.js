@@ -1,7 +1,7 @@
 // A pretend online.js for previews and screen tests: the same functions, but "online" is only this page's memory and nobody
 // real signs in. `pretend` on the page lets a screen test turn the internet off, sell from a second phone, or start again on a new phone.
 import * as db from "./db.js";
-export const ready = true;
+export const ready = true, testing = false;
 const KEY = "akonta-pretend-2", ORDER = ["customers", "items", "sales", "payments", "stock_moves", "settings", "history"];
 let world = null, up = true, me = null;
 try { world = JSON.parse(localStorage.getItem(KEY)); } catch {}

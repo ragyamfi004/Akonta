@@ -6,6 +6,7 @@ import { suggestTone } from "./rules.js";
 import * as E from "./engines.js";
 import { weeklySales, payerRecords, baskets, planPayments, moneyRecovered, RECOVER_DAYS, findItems, soldLately } from "./insights.js";
 import * as online from "./online.js";
+import { named } from "./place.js";
 import { makeSync } from "./sync.js";
 import { accountScreens } from "./account.js";
 
@@ -178,14 +179,14 @@ function pinPad({ title, sub = "", cancel = true, check = null }) {
 // Wrong tries are counted on the phone, so closing and opening the app doesn't give a guesser a fresh start.
 // Every 5 wrong tries the wait gets longer: 30 seconds, 2 minutes, then 15 minutes. The right PIN clears the count.
 const WAITS = [30, 120, 900];
-const guesses = () => { try { const g = JSON.parse(localStorage.getItem("akonta-guesses")); if (g?.fails > 0) return { fails: g.fails, until: Math.min(Number(g.until) || 0, Date.now() + 900000) }; } catch {} return { fails: 0, until: 0 }; };
+const guesses = () => { try { const g = JSON.parse(localStorage.getItem(named("akonta-guesses"))); if (g?.fails > 0) return { fails: g.fails, until: Math.min(Number(g.until) || 0, Date.now() + 900000) }; } catch {} return { fails: 0, until: 0 }; };
 const inWords = (sec) => sec < 60 ? `${sec} second${sec === 1 ? "" : "s"}` : `${Math.ceil(sec / 60)} minute${sec > 60 ? "s" : ""}`;
 async function checkPin(pin) {
   const g = guesses(), left = Math.ceil((g.until - Date.now()) / 1000);
   if (left > 0) return `Too many tries. Wait ${inWords(left)}.`;
-  if (await pinMatches(pin, (await db.settings()).pin)) { try { localStorage.removeItem("akonta-guesses"); } catch {} return true; }
+  if (await pinMatches(pin, (await db.settings()).pin)) { try { localStorage.removeItem(named("akonta-guesses")); } catch {} return true; }
   const fails = g.fails + 1, wait = fails % 5 ? 0 : WAITS[Math.min(fails / 5, WAITS.length) - 1];
-  try { localStorage.setItem("akonta-guesses", JSON.stringify({ fails, until: wait ? Date.now() + wait * 1000 : 0 })); } catch {}
+  try { localStorage.setItem(named("akonta-guesses"), JSON.stringify({ fails, until: wait ? Date.now() + wait * 1000 : 0 })); } catch {}
   if (wait) return `Too many tries. Wait ${inWords(wait)}.`;
   const n = 5 - fails % 5; return `Wrong PIN. ${n} ${n === 1 ? "try" : "tries"} left before a short wait.`;
 }
@@ -815,8 +816,8 @@ async function priceCheckSheet() {
 // ---------- new sale ----------
 // The sale being typed. It is also kept on the phone for the rest of the day, so the phone closing the app half way (to answer a call, say) doesn't lose it.
 let draft = null;
-try { draft = JSON.parse(localStorage.getItem("akonta-draft")); if (draft?.day !== todayISO()) draft = null; } catch {}
-const keepDraft = () => { try { draft ? localStorage.setItem("akonta-draft", JSON.stringify({ ...draft, day: todayISO() })) : localStorage.removeItem("akonta-draft"); } catch {} };
+try { draft = JSON.parse(localStorage.getItem(named("akonta-draft"))); if (draft?.day !== todayISO()) draft = null; } catch {}
+const keepDraft = () => { try { draft ? localStorage.setItem(named("akonta-draft"), JSON.stringify({ ...draft, day: todayISO() })) : localStorage.removeItem(named("akonta-draft")); } catch {} };
 const typed = () => !!draft && [draft.customerName, draft.item, draft.price, draft.cost].some((v) => String(v || "").trim());
 async function newSale(params) {
   const data = await load(), s = data.settings;
@@ -1754,11 +1755,11 @@ const routes = [
 ];
 // The screen someone is on, kept so that a phone that closes Akonta in the background can bring them back to it
 const BACK_WITHIN = 30 * 60000;
-const keepPlace = () => { try { localStorage.setItem("akonta-place", JSON.stringify({ hash: location.hash, at: Date.now() })); } catch {} };
+const keepPlace = () => { try { localStorage.setItem(named("akonta-place"), JSON.stringify({ hash: location.hash, at: Date.now() })); } catch {} };
 function backToPlace() {
   if (location.hash) return;
   try {
-    const p = JSON.parse(localStorage.getItem("akonta-place"));
+    const p = JSON.parse(localStorage.getItem(named("akonta-place")));
     if (p?.hash && (Date.now() - p.at < BACK_WITHIN || (p.hash.startsWith("#/sale/new") && typed()))) history.replaceState(null, "", p.hash);
   } catch {}
 }

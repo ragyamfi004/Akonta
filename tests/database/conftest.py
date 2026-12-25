@@ -28,6 +28,7 @@ def server():
             db.execute((ROOT / "tests/database/supabase_stub.sql").read_text())
             for f in sorted((ROOT / "supabase/migrations").glob("*.sql")):
                 db.execute(f.read_text())
+            db.execute("update private.launch set open_to_all = true")  # the invite list has its own tests
             yield db
             db.close()
         finally:

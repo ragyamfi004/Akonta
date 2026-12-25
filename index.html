@@ -164,7 +164,7 @@ h2 em{font-style:normal;color:var(--mut)}
 .final .sub{margin:0 auto 28px}
 footer{padding:48px 0 40px;color:var(--mut);font-size:14px}
 .flogo{display:inline-flex;align-items:center;gap:10px}.flogo img{border-radius:6px}
-.bigcoin{width:min(230px,56vw);margin:0 auto 26px;transform:rotate(-8deg)}.bigcoin svg,.bigcoin img{display:block;width:100%;height:auto}
+.bigmark{display:block;width:96px;height:96px;margin:0 auto 22px;border-radius:24px;box-shadow:0 18px 40px -20px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.08)}
 footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:28px}
 
 /* reveal */
@@ -225,7 +225,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;
           <a class="btn p" href="#start">Try the free beta <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
           <a class="btn" href="#features">See what it does</a>
         </div>
-        <div class="facts"><span><i></i>Records stay on your phone</span><span><i></i>Your book follows you to any phone</span><span><i></i>Checks your price before you sell</span></div>
+        <div class="facts"><span><i></i>Records stay on your phone</span><span><i></i>No sign-up</span><span><i></i>Checks your price before you sell</span></div>
       </div>
       <div class="beat-copy">
         <span class="kick">02 · Who owes you</span>
@@ -278,8 +278,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;
         </div>
       </article>
       <article class="card rv" data-tilt>
-        <span class="tag">Offline</span><h3>No data? No problem.</h3><p>Sell all day without internet. Your records go online by themselves when you have data again.</p>
-        <div class="viz off"><span class="ring"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#f7d68a" stroke-width="1.8" stroke-linecap="round"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><path d="M12 20h.01M3 3l18 18"/></svg></span><span class="num" style="color:var(--ink2);font-size:14px">4 records waiting<br>for internet</span></div>
+        <span class="tag">Offline</span><h3>No data? No problem.</h3><p>It runs fully on the phone. Your records never leave it.</p>
+        <div class="viz off"><span class="ring"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#f7d68a" stroke-width="1.8" stroke-linecap="round"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><path d="M12 20h.01M3 3l18 18"/></svg></span><span class="num" style="color:var(--ink2);font-size:14px">0 KB sent<br>to any server</span></div>
       </article>
       <article class="card w3 rv" data-tilt>
         <span class="tag">Price check</span><h3>“Try GH₵1,700 to stay safe”</h3><p>While you type a price, Akonta counts your cost, your margin and the months you'll wait, and tells you the lowest safe price.</p>
@@ -325,14 +325,14 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;
     <span class="kick rv">How it works</span>
     <h2 class="rv">Up and running before your first customer arrives.</h2>
     <div class="steps">
-      <div class="step rv"><h3>Create your account</h3><p>No app store. Create your account once with your email, and it works offline from then on.</p></div>
+      <div class="step rv"><h3>Open the link</h3><p>No app store and no sign-up. Add it to your home screen, and it works offline from then on.</p></div>
       <div class="step rv"><h3>Record a sale</h3><p>Customer, item, price and how they'll pay. About 20 seconds, with the price checked as you type.</p></div>
       <div class="step rv"><h3>Let it remind you</h3><p>Each morning, see who to chase and send a friendly nudge in one tap.</p></div>
     </div>
     <div class="trust">
-      <div class="t rv"><h3>Your data stays yours</h3><p>Records live on your phone. A second copy waits under your account, so a lost phone is not a lost book. No other shop can open it.</p></div>
+      <div class="t rv"><h3>Your data stays yours</h3><p>Records live on your phone. Back them up to a file whenever you like.</p></div>
       <div class="t rv"><h3>It never touches your money</h3><p>Akonta calculates, records and reminds. Payments stay between you and your customer.</p></div>
-      <div class="t rv"><h3>Free to start</h3><p>The debt book is free. Extras come later.</p></div>
+      <div class="t rv"><h3>Free to start</h3><p>The debt book is free. Extras like backup across phones come later.</p></div>
     </div>
   </div>
 </section>
@@ -340,7 +340,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;
 <section id="start" style="padding-top:40px">
   <div class="wrap">
     <div class="final rv">
-      <div class="bigcoin" id="bigcoin" aria-hidden="true"><img src="app/coin.svg" alt="" width="96" height="96"></div>
+      <img class="bigmark" src="app/coin.svg" alt="" width="96" height="96">
       <span class="kick">Beta · from 28 December</span>
       <h2>Stop guessing who owes you.</h2>
       <p class="sub">Join the first shops trying Akonta in Accra. It's free, and it works on any smartphone.</p>

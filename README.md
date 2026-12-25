@@ -31,7 +31,7 @@ Phone sellers, provisions shops, market traders, susu groups and campus business
 - **Works with no data.** Everything runs on the phone, and records stay there.
 - **Numbers you can trust.** Every formula is tested against answers worked out by hand, and the phone's copy is checked against the Python on every push.
 - **Built for Ghana.** Cedis, MoMo, local terms, and reminders that sound like a person, not a bank.
-- **Free.** No payment. Everyone has an account, so a lost phone is not a lost book. Paid extras come later, once people rely on it.
+- **Free.** No sign-up and no payment. Paid extras come later, once people rely on it.
 
 ## Quick start
 

@@ -1,9 +1,12 @@
 // The only file that talks to Akonta's online database (Supabase). Plain requests, no library.
-// While KEY is empty there is no online copy, no sign-in screen, and Akonta works exactly as it did before.
+// For now only the testers' version has accounts. Everywhere else there is no sign-in, nothing is sent, and Akonta works as it did before.
+// To open accounts to everyone: remove TESTERS below, and set open_to_all in the database (private.launch).
 // The key here is the "publishable" one: it is meant to be seen, and the database's own rules decide what anyone may do.
-const URL_ = "https://mtabeqfjlztdclyljccy.supabase.co", KEY = ""; // the key goes in on launch day
-export const ready = !!(URL_ && KEY);
-const SESSION = "akonta-session", VERIFIER = "akonta-verifier";
+import { TESTERS, named } from "./place.js";
+const URL_ = "https://mtabeqfjlztdclyljccy.supabase.co", KEY = "sb_publishable_xCNlQ6GM7W5BGo5gakLFPw_Wbc-WxVS";
+export const ready = TESTERS && !!(URL_ && KEY);
+export const testing = TESTERS;
+const SESSION = named("akonta-session"), VERIFIER = named("akonta-verifier");
 
 const problem = (msg, more) => Object.assign(new Error(msg), more);
 async function ask(path, { method = "POST", body, token, headers = {} } = {}) {
@@ -36,6 +39,8 @@ const SAY = { invalid_credentials: "That email and password don't match", user_a
   signup_disabled: "New accounts aren't open yet", over_email_send_rate_limit: "Too many emails were sent. Wait a few minutes", email_address_not_authorized: "Akonta can't send emails yet", over_request_rate_limit: "Too many tries. Wait a few minutes", same_password: "That is already your password" };
 async function auth(path, body, opts) {
   const r = await ask(`/auth/v1/${path}`, { body, ...opts });
+  // the database turns away an email that wasn't invited, and the sign-in service reports that as its own failure
+  if (path.startsWith("signup") && r.data?.error_code === "unexpected_failure") throw problem("Only invited testers can create an account for now. Check that you typed the invited email");
   if (r.status >= 500) throw problem("The database is busy", { offline: true });
   if (!r.ok) throw problem(SAY[r.data?.error_code] || "That didn't work", { code: r.data?.error_code });
   return r.data;

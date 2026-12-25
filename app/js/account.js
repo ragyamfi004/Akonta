@@ -62,6 +62,7 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
        ${box("email", "Email", 'type="email" inputmode="email" autocomplete="email" autocapitalize="off" maxlength="120"')}
        ${secretBox("Password, 8 letters or more", "new-password")}
        <p class="err" role="alert"></p>
+       ${online.testing ? `<p class="gnote"><b>This is the testers' version.</b> Use a made-up shop and made-up customers, not real people's details.</p>` : ""}
        <button class="btn pri" type="submit">Continue</button>
        <p class="fine">Already have an account? <a href="#/welcome/signin">Sign in</a></p>`);
   }
@@ -81,7 +82,7 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
        ${secretBox("Password", "current-password")}
        <p class="err" role="alert"></p>
        <button class="btn pri" type="submit">Sign in</button>
-       <p class="fine"><a href="#/welcome/forgot">Forgot your password?</a></p><p class="fine">New to Akonta? <a href="#/welcome/new">Create account</a></p>`);
+       <p class="fine">${online.testing ? "Forgot your password? Ask the person who invited you." : `<a href="#/welcome/forgot">Forgot your password?</a>`}</p><p class="fine">New to Akonta? <a href="#/welcome/new">Create account</a></p>`);
   }
   const mountSignin = () => wire(async (f, stop) => {
     const email = emailOf(f, stop), password = f.password.value; if (!password) stop("password", "Type your password");

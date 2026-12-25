@@ -29,7 +29,7 @@ The one job version 1 must do so well that owners open it every week: **know who
 | 6 | Insights | Forecast, payer groups, bought together, a till that totals items and works out the change, seven calculators (four in front, three under "More calculators"), and the shop health report |
 | 7 | Settings | A list of groups like a phone's: shop, prices, new sales, credit, stock, appearance, PIN lock, backup, data, plus the tour, change history, privacy and "Report a problem" |
 
-Version 1 takes no payments. Every owner has an account. Records are kept on the phone, so it works offline, and copied online under that account. A new shop attendant gets a one-minute tour the first time the app opens.
+Version 1 has no accounts, takes no payments and has no server. Records stay on the phone. A new shop attendant gets a one-minute tour the first time the app opens.
 
 The Ga, Ewe and Hausa reminder wordings (and the Twi one) must be checked by a native speaker before real shops use them.
 
