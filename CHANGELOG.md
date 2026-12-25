@@ -4,6 +4,9 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Fixed (25 Dec)
+- Find online shows pictures again. They now come from Wikimedia Commons, because the service used before allows only 10 searches a day from one network; it stays as the backup. Pictures that can't load are taken away, with a message if none do.
+
 ### Security (24 Dec)
 - A backup file made by someone else can no longer run code inside the app.
 - Closing and opening Akonta no longer resets the wait after 5 wrong PINs, and the wait grows: 30 seconds, 2 minutes, 15 minutes. It also covers changing the PIN and turning it off.
