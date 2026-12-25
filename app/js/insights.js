@@ -94,10 +94,12 @@ function slips(a, b) {
 const allowed = (n) => (n < 4 ? 0 : n < 7 ? 1 : 2);
 const near = (typed, word) => [-1, 0, 1].some((d) => typed.length + d > 0 && slips(typed, word.slice(0, typed.length + d)) <= allowed(typed.length));
 
+// How many were sold in one sale. Sales from before quantities were kept sold one.
+export const unitsOf = (sale) => (sale.count >= 1 ? sale.count : 1);
 // How many of each item were sold in the last `days`, by item name in small letters
 export function soldLately(sales, today, days = 56) {
   const out = {}, from = addDays(today, -days);
-  for (const s of sales) if (s.soldOn > from) { const k = s.item.trim().toLowerCase(); out[k] = (out[k] || 0) + 1; }
+  for (const s of sales) if (s.soldOn > from) { const k = s.item.trim().toLowerCase(); out[k] = (out[k] || 0) + unitsOf(s); }
   return out;
 }
 // The shop's items for what has been typed so far. Nothing typed: everything, best sellers first and sold-out items last.

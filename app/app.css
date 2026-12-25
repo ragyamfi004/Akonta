@@ -218,7 +218,7 @@ a{color:inherit;text-decoration:none}
 .ctx{display:block;font-size:13px;color:var(--mut)}
 .stepnav{margin-top:18px}
 .stepnav:has(#back[hidden]){grid-template-columns:1fr}
-.stp .field+.field{margin-top:10px}
+.stp .field+.field{margin-top:10px}.stp .two>.field+.field{margin-top:0}
 
 /* working ("Why?") */
 .hero{position:relative;border-radius:var(--r4);padding:16px;color:var(--ink);overflow:hidden;background:var(--s1)}
@@ -544,3 +544,20 @@ a.recov{border-left-color:var(--gold);text-decoration:none;margin-bottom:4px}a.r
 .tierow{display:flex;gap:16px;align-items:center;border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
 .tierow b{font-size:15px}.tierow .tlabel b{font-size:8.5px}.tierow .pills{margin-top:10px;gap:8px}
 @media(prefers-reduced-motion:reduce){.tband,.tcoin{transition:none}}
+
+/* ===== How many: counted on a ledger line, with market tally marks ===== */
+.tally{position:relative;display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 12px;border-block:1px solid var(--line);padding:9px 0 9px 28px;margin-bottom:14px}
+.tally::before{content:"";position:absolute;left:14px;top:0;bottom:0;width:1px;background:color-mix(in srgb,var(--red) 55%,transparent)}
+.tally label{font-size:15px;font-weight:600}
+.tcount{display:flex;align-items:center;gap:6px}.tcount .iconbtn{width:44px;height:44px;font-size:21px}
+.tcount input{width:66px;border:0;outline:0;background:none;text-align:center;font:600 24px "Geist Mono",ui-monospace,monospace;color:var(--ink);padding:4px 0;border-radius:8px}
+.tcount input:focus{background:var(--accSoft)}
+.strokes{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 11px;height:27px;overflow:hidden}
+.strokes svg{width:40px;height:26px;fill:none;stroke:var(--acc);stroke-width:2.4;stroke-linecap:round}
+.strokes .last path:last-child{stroke-dasharray:42;animation:stroke .28s var(--ease)}
+@keyframes stroke{from{stroke-dashoffset:42}to{stroke-dashoffset:0}}
+#sum small{display:block;font-size:13px;color:var(--ink2);margin:8px 2px 0}
+.sumline{display:flex;align-items:baseline;gap:10px;margin:14px 2px 0;font:500 15px "Geist Mono",ui-monospace,monospace;color:var(--ink2)}
+.sumline i{flex:1;border-bottom:2px dotted var(--s4);transform:translateY(-3px)}
+.sumline b{font-weight:600;font-size:21px;color:var(--ink);border-bottom:3px double var(--acc2);padding-bottom:2px}
+@media(prefers-reduced-motion:reduce){.strokes .last path:last-child{animation:none}}

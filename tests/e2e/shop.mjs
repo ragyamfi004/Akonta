@@ -249,6 +249,31 @@ check("a backup file can't run code in the app", async (page) => {
   await go(page, "#/customer/c1"); eq(await page.locator('#view img[src="x"]').count(), 0, "planted pictures");
   await page.evaluate((h) => { const d = document.createElement("div"); d.innerHTML = h; document.body.append(d); }, x); await page.waitForTimeout(200); eq(await page.evaluate(() => window.bad), 0, "outside code that ran");
 });
+// ---------- how many ----------
+const rice = { id: "i1", name: "Rice", cost: 300, price: 450, qty: 5, reorderAt: 1, createdAt: 1 };
+const stockOf = async (page, id) => (await all(page, "items")).find((i) => i.id === id).qty;
+const sell = async (page, n) => { await go(page, "#/sale/new?fresh"); await page.fill("[name=customerName]", "Ama"); await page.fill("[name=item]", "Rice"); await page.click("#next"); await page.waitForTimeout(150); await page.fill("[name=units]", n); };
+check("quantity: 3 bags make one sale with the right total, plan, cost and stock", async (page) => {
+  await put(page, "items", rice); await sell(page, "2"); await page.click('[data-units="1"]'); eq(await page.inputValue("[name=units]"), "3", "how many"); eq(await page.inputValue("[name=price]"), "450", "price of one");
+  ok(/1,350/.test(await page.innerText("#sum")) && /2 left/.test(await page.innerText("#sum")), "total and stock shown"); ok(/You.d make GH₵416.25 .46%. on all 3/.test(await page.innerText("#check")), "profit on all: " + await page.innerText("#check"));
+  await page.click("#next"); await page.fill("[name=deposit]", "150"); await page.selectOption("[name=count]", "4"); await page.click("#save"); await page.waitForTimeout(500);
+  const s = (await all(page, "sales"))[0]; eq([s.count, s.took, s.price, s.cost, s.deposit, s.plan.reduce((t, r) => t + r.amount, 0)], [3, 3, 1350, 900, 150, 1200], "count, took, price, cost, deposit, plan"); eq(await stockOf(page, "i1"), 2, "stock");
+  await page.evaluate(() => document.querySelector("#sheet").close()); ok(/3 × Rice/.test(await page.innerText("#view")), "the customer page says how many");
+  await page.click(".tracks.plain [data-sale]"); await page.click("#delSale"); await page.click('.askbox [data-a="1"]'); await page.waitForTimeout(400); eq(await stockOf(page, "i1"), 5, "stock after deleting"); await page.click(".toast button"); await page.waitForTimeout(400); eq(await stockOf(page, "i1"), 2, "stock after undo");
+});
+check("quantity: more than the shop has takes only what is there, and gives only that back", async (page) => {
+  await put(page, "items", rice); await put(page, "items", { ...rice, id: "i2", name: "Beans", qty: 2 }); await sell(page, "8"); ok(/Only 5 in Stock/.test(await page.innerText("#sum")), "warning"); await page.click("#next"); await page.click('[data-how="full"]'); await page.click("#save"); await page.waitForTimeout(500);
+  const s = (await all(page, "sales"))[0]; eq([s.count, s.took, s.price], [8, 5, 3600], "count, took, price"); eq(await stockOf(page, "i1"), 0, "stock");
+  await page.click(".tracks.plain [data-sale]"); await page.fill("#esf [name=item]", "Beans"); await page.click("#esf [type=submit]"); await page.waitForTimeout(400); eq([await stockOf(page, "i1"), await stockOf(page, "i2")], [5, 0], "stock after correcting the item"); eq((await all(page, "sales"))[0].took, 2, "took");
+  await page.click(".toast button"); await page.waitForTimeout(400); eq([await stockOf(page, "i1"), await stockOf(page, "i2")], [0, 2], "stock after undo");
+});
+check("quantity: 0, halves and words are refused, and pesewas add up", async (page) => {
+  await sell(page, "1"); await page.fill("[name=price]", "10"); for (const n of ["0", "", "2.5", "two", "-3"]) { await page.fill("[name=units]", n); await page.click("#next"); ok(/whole number/.test(await page.innerText("#serr")), `${n} was accepted`); }
+  await page.fill("[name=units]", "3"); await page.fill("[name=price]", "0.35"); await page.click("#next"); await page.selectOption("[name=count]", "2"); await page.click("#save"); await page.waitForTimeout(500); const s = (await all(page, "sales"))[0]; eq([s.price, s.cost, s.plan.map((r) => r.amount).reduce((a, b) => Math.round((a + b) * 100) / 100)], [1.05, null, 1.05], "price, cost, plan");
+});
+check("quantity: a sale from before still counts as one", async (page) => {
+  await put(page, "items", { ...rice, name: "Fridge" }); await seed(page, { itemId: "i1" }); await go(page, "#/customer/c1"); ok(!/×/.test(await page.innerText("#view")), "no quantity shown"); await page.click(".tracks.plain [data-sale]"); await page.click("#delSale"); await page.click('.askbox [data-a="1"]'); await page.waitForTimeout(400); eq(await stockOf(page, "i1"), 6, "stock");
+});
 // ---------- backup password ----------
 const saved = async (page, sel) => { const [d] = await Promise.all([page.waitForEvent("download"), page.click(sel)]); return fs.readFileSync(await d.path(), "utf8"); };
 const load = async (page, text) => { await go(page, "#/settings/backup"); await page.setInputFiles("#imp", { name: "b.json", mimeType: "application/json", buffer: Buffer.from(text) }); };

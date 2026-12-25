@@ -43,4 +43,5 @@ Robert's bar: Akonta is for established business people, so it must never look l
 - **The ledger page.** The Today card, the website's notebook card and its closing call are debt-book pages: faint ruled lines and a red margin line. Price checks get a coloured margin: red loss, gold thin, green good.
 - **Ledger numbers.** Money is set in Geist Mono so figures line up like an account book; headings in Geist, the website's family.
 - **The tied book.** A backup is drawn as the shop's own account book, bound in its cloth. The band pulls across as the password is typed, and the cedi coin closes it. Passwords are written on ledger lines.
+- **Tally marks.** How many were sold is counted on a ledger line in market tally marks, and the total is written like the foot of an account: dotted leader, double gold underline.
 - **The coin moment.** The gold cedi coin flips once when a payment is recorded (skipped for reduced motion). It is the only celebration in the app.

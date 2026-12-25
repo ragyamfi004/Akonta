@@ -5,7 +5,7 @@ import { instalmentPlan, lowestSafePrice, profitCheck, roundMoney } from "./math
 import { overview, customerState, saleState, todayISO, addDays, daysBetween, waNumber, parseAmount as num } from "./ledger.js";
 import { suggestTone } from "./rules.js";
 import * as E from "./engines.js";
-import { weeklySales, payerRecords, baskets, planPayments, moneyRecovered, RECOVER_DAYS, findItems, soldLately } from "./insights.js";
+import { weeklySales, payerRecords, baskets, planPayments, moneyRecovered, RECOVER_DAYS, findItems, soldLately, unitsOf } from "./insights.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const view = $("#view");
@@ -526,11 +526,11 @@ async function customer(id) {
       </div>
     </header>
     <div class="custbody"><div>
-      ${open.length ? open.map((st) => `<div class="h"><h2>${esc(st.sale.item)}</h2><button class="linkbtn" type="button" data-sale="${esc(st.sale.id)}">Edit</button></div><p class="meta num" style="margin:-4px 0 6px">${ghs(st.balance)} left of ${ghs(st.sale.price)}</p>${tracks(st)}`).join("") : `<div class="empty" style="margin-top:18px">Nothing owed. Every sale is paid up.</div>`}
+      ${open.length ? open.map((st) => `<div class="h"><h2>${esc(goods(st.sale))}</h2><button class="linkbtn" type="button" data-sale="${esc(st.sale.id)}">Edit</button></div><p class="meta num" style="margin:-4px 0 6px">${ghs(st.balance)} left of ${ghs(st.sale.price)}</p>${tracks(st)}`).join("") : `<div class="empty" style="margin-top:18px">Nothing owed. Every sale is paid up.</div>`}
       ${checks}
     </div><div>
       <div class="h"><h2>All sales</h2><span class="meta">${sales.length}</span></div>
-      <div class="tracks plain">${sales.map((st) => `<div class="track tap ${st.balance > 0.004 ? "" : "is-done"}" role="button" tabindex="0" data-sale="${esc(st.sale.id)}" aria-label="Edit ${esc(st.sale.item)}"><span class="no">${st.balance > 0.004 ? "₵" : "✓"}</span><span class="t"><b>${esc(st.sale.item)}</b><small>sold ${nice(st.sale.soldOn)} · ${st.balance > 0.004 ? ghs(st.balance) + " left" : "paid up"}</small></span><span class="amt num">${ghs(st.sale.price)}</span></div>`).join("")}</div>
+      <div class="tracks plain">${sales.map((st) => `<div class="track tap ${st.balance > 0.004 ? "" : "is-done"}" role="button" tabindex="0" data-sale="${esc(st.sale.id)}" aria-label="Edit ${esc(goods(st.sale))}"><span class="no">${st.balance > 0.004 ? "₵" : "✓"}</span><span class="t"><b>${esc(goods(st.sale))}</b><small>sold ${nice(st.sale.soldOn)} · ${st.balance > 0.004 ? ghs(st.balance) + " left" : "paid up"}</small></span><span class="amt num">${ghs(st.sale.price)}</span></div>`).join("")}</div>
       <a class="pillbtn wide" style="margin-top:12px" href="#/sale/new?c=${esc(c.id)}">${ico("plus")} New sale for ${esc(c.name.split(" ")[0])}</a>
     </div></div>`;
 }
@@ -596,23 +596,27 @@ function openOut(url, text = "") {
 }
 const inPreview = (() => { try { return window.top !== window.self; } catch { return true; } })();
 
+// what was sold, with how many when it's more than one: "3 × Rice" on screens, "Rice (3)" inside a message
+const goods = (sale) => (unitsOf(sale) > 1 ? `${unitsOf(sale)} × ${sale.item}` : sale.item);
+const goodsInWords = (sale) => (unitsOf(sale) > 1 ? `${sale.item} (${unitsOf(sale)})` : sale.item);
+
 // ---------- fixing mistakes: edit or delete a sale or a payment, with Undo ----------
 async function saleSheet(saleId) {
   const data = await load(), sale = data.sales.find((x) => x.id === saleId);
   if (!sale) return;
   const c = data.customers.find((x) => x.id === sale.customerId), st = saleState(sale, data.payments, data.today);
   const how = sale.how === "full" ? "Paid in full" : sale.how === "later" ? "Pay later" : `${sale.plan.length} ${sale.every === "week" ? "weekly" : "monthly"} payments`;
-  openSheet(`<h2 id="sheetTitle">${esc(sale.item)}</h2>
-    <p class="hint" style="margin-top:-6px">Sold to ${esc(c?.name || "")} on ${nice(sale.soldOn)} · ${ghs(sale.price)} · ${how}</p>
+  openSheet(`<h2 id="sheetTitle">${esc(goods(sale))}</h2>
+    <p class="hint" style="margin-top:-6px">Sold to ${esc(c?.name || "")} on ${nice(sale.soldOn)} · ${ghs(sale.price)}${unitsOf(sale) > 1 ? ` (${ghs(roundMoney(sale.price / unitsOf(sale)))} each)` : ""} · ${how}</p>
     <div class="h"><h2>Payments</h2><span class="meta">${st.payments.length ? "Tap one to fix it" : ""}</span></div>
     ${st.payments.length ? `<div class="list">${st.payments.map((p) => `<button class="li" type="button" data-p="${esc(p.id)}"><span class="t"><b class="num">${ghs(p.amount)}</b><small>${nice(p.paidOn)} · ${esc(p.method || "")}</small></span><span class="a">Edit</span></button>`).join("")}</div>` : `<p class="hint">No payments yet.</p>`}
     <div class="h"><h2>Sale details</h2></div>
     <form id="esf" class="stack" novalidate>
       <label class="field"><span>Item</span><input name="item" value="${esc(sale.item)}"></label>
-      <label class="field"><span>You paid (cost)</span><input name="cost" inputmode="decimal" value="${sale.cost ?? ""}" placeholder="Not recorded"></label>
+      <label class="field"><span>${unitsOf(sale) > 1 ? `You paid for all ${unitsOf(sale)} (cost)` : "You paid (cost)"}</span><input name="cost" inputmode="decimal" value="${sale.cost ?? ""}" placeholder="Not recorded"></label>
       <p class="err" id="eserr"></p>
       <button class="btn pri" type="submit">Save changes</button>
-      <p class="hint">To change the price or the plan, delete this sale and record it again.</p>
+      <p class="hint">To change how many, the price or the plan, delete this sale and record it again.</p>
       <button class="btn ghost danger" type="button" id="delSale">Delete this sale</button>
     </form>`, (el) => {
     el.querySelectorAll("[data-p]").forEach((b) => b.addEventListener("click", () => paymentSheet(b.dataset.p)));
@@ -621,23 +625,22 @@ async function saleSheet(saleId) {
       if (!item) { $("#eserr", el).textContent = "What was sold?"; return; }
       if (cost != null && !(cost > 0)) { $("#eserr", el).textContent = "The cost must be more than 0, or left empty."; return; }
       // the item was wrong and the right one is in Stock: put the wrong one back on the shelf and take the right one off
-      const items = await db.all("items"), right = findItem(items, item), wrong = items.find((x) => x.id === sale.itemId), after = { ...sale, item, cost }, changes = [], back = [];
+      const items = await db.all("items"), right = findItem(items, item), wrong = items.find((x) => x.id === sale.itemId), after = { ...sale, item, cost }, moves = [];
       if (!sameItem(item, sale.item) && right && right.id !== sale.itemId) {
-        after.itemId = right.id; after.took = Math.min(1, right.qty);
-        if (after.took) { changes.push(["items", "put", { ...right, qty: right.qty - 1 }]); back.push(right.id, 1); }
-        if (wrong && tookOf(sale)) { changes.push(["items", "put", { ...wrong, qty: wrong.qty + 1 }]); back.push(wrong.id, -1); }
+        after.itemId = right.id; after.took = Math.min(unitsOf(sale), Math.max(0, right.qty));
+        moves.push(right.id, -after.took); if (wrong) moves.push(wrong.id, tookOf(sale));
       }
-      await db.batch([["sales", "put", after], ...changes]);
+      await db.batch([["sales", "put", after], ...(await stockMoves(moves))]);
       db.logChange("Sale edited", `${c?.name}: ${sale.item}${sale.item !== item ? ` → ${item}` : ""}${(sale.cost ?? null) !== cost ? `, cost ${sale.cost == null ? "none" : ghs(sale.cost)} → ${cost == null ? "none" : ghs(cost)}` : ""}`);
       sheet.close(); render();
-      toast("Sale saved", "Undo", async () => { await db.batch([["sales", "put", sale], ...(await stockMoves(back))]); db.logChange("Undone", `Editing ${sale.item}`); render(); });
+      toast("Sale saved", "Undo", async () => { await db.batch([["sales", "put", sale], ...(await stockMoves(moves.map((x, i) => (i % 2 ? -x : x))))]); db.logChange("Undone", `Editing ${sale.item}`); render(); });
       return true;
     }));
     $("#delSale", el).addEventListener("click", once(async () => {
-      if (!(await ask(`Delete the ${sale.item} sale?`, `This removes the sale to ${c?.name} and its ${st.payments.length} payment${st.payments.length === 1 ? "" : "s"}. You can undo it straight after.`, "Delete sale"))) return;
+      if (!(await ask(`Delete the ${goods(sale)} sale?`, `This removes the sale to ${c?.name} and its ${st.payments.length} payment${st.payments.length === 1 ? "" : "s"}. You can undo it straight after.`, "Delete sale"))) return;
       const back = sale.itemId ? [sale.itemId, tookOf(sale)] : []; // what the sale took goes back on the shelf
       await db.batch([["sales", "del", sale.id], ...st.payments.map((p) => ["payments", "del", p.id]), ...(await stockMoves(back))]);
-      db.logChange("Sale deleted", `${sale.item} to ${c?.name}, ${ghs(sale.price)}, with ${st.payments.length} payment${st.payments.length === 1 ? "" : "s"}`);
+      db.logChange("Sale deleted", `${goods(sale)} to ${c?.name}, ${ghs(sale.price)}, with ${st.payments.length} payment${st.payments.length === 1 ? "" : "s"}`);
       sheet.close(); render();
       toast("Sale deleted", "Undo", async () => {
         await db.batch([["sales", "put", sale], ...st.payments.map((p) => ["payments", "put", p]), ...(await stockMoves(back.length ? [back[0], -back[1]] : []))]);
@@ -661,7 +664,7 @@ async function paymentSheet(payId) {
   const sale = data.sales.find((x) => x.id === p.saleId), c = data.customers.find((x) => x.id === p.customerId);
   const st = saleState(sale, data.payments, data.today), most = roundMoney(st.balance + p.amount);
   openSheet(`<h2 id="sheetTitle">Fix a payment</h2>
-    <p class="hint" style="margin-top:-6px">${esc(c?.name || "")} · ${esc(sale.item)}</p>
+    <p class="hint" style="margin-top:-6px">${esc(c?.name || "")} · ${esc(goods(sale))}</p>
     <form id="epf" class="stack" novalidate>
       <label class="field"><span>Amount (GH₵)</span><input name="amount" inputmode="decimal" value="${p.amount}"></label>
       <div class="two"><label class="field"><span>Date</span><input name="date" type="date" value="${p.paidOn}" max="${data.today}"></label>
@@ -731,7 +734,7 @@ async function reportView() {
         <section><h2>Stock</h2><table>${row("Items", data.items.length)}${row("Stock at cost", ghs(stockCost))}${row("Running low", low.length ? low.map((x) => esc(x.name)).join(", ") : "None")}</table></section>
         <section><h2>Customers</h2><table>${R.groups instanceof Error ? row("Payer groups", "Not enough records yet") : row("Steady", R.groups.stats.Steady) + row("Slow", R.groups.stats.Slow) + row("Risky", R.groups.stats.Risky)}${R.forecast instanceof Error ? "" : row("Likely sales next week", ghs(R.forecast.answer))}</table></section>
       </div>
-      <section><h2>Chase first</h2>${late.length ? `<table class="wide"><tr><th>Customer</th><th>Item</th><th>Days late</th><th>Late</th><th>Owes</th></tr>${late.map((c) => `<tr><td>${esc(c.customer.name)}</td><td>${esc(c.worst.sale.item)}</td><td class="num">${c.daysLate}</td><td class="num">${ghs(c.lateAmount)}</td><td class="num">${ghs(c.balance)}</td></tr>`).join("")}</table>` : `<p>Nobody is late. Well done.</p>`}</section>
+      <section><h2>Chase first</h2>${late.length ? `<table class="wide"><tr><th>Customer</th><th>Item</th><th>Days late</th><th>Late</th><th>Owes</th></tr>${late.map((c) => `<tr><td>${esc(c.customer.name)}</td><td>${esc(goods(c.worst.sale))}</td><td class="num">${c.daysLate}</td><td class="num">${ghs(c.lateAmount)}</td><td class="num">${ghs(c.balance)}</td></tr>`).join("")}</table>` : `<p>Nobody is late. Well done.</p>`}</section>
       <footer>Made with Akonta from the records on this phone. Figures are estimates, not financial advice.</footer>
     </article>`;
 }
@@ -807,7 +810,7 @@ async function paySheet(customerId) {
   const st = cs.worst, suggested = st.lateAmount || (st.next ? roundMoney(st.next.amount - st.next.paid) : st.balance);
   openSheet(`<h2 id="sheetTitle">Payment from ${esc(c.name)}</h2>
     <form id="pf" class="stack" novalidate>
-      ${open.length > 1 ? `<label class="field"><span>For</span><select name="sale">${open.map((x) => `<option value="${esc(x.sale.id)}" ${x === st ? "selected" : ""}>${esc(x.sale.item)} · ${ghs(x.balance)} left</option>`).join("")}</select></label>` : `<input type="hidden" name="sale" value="${esc(st.sale.id)}">`}
+      ${open.length > 1 ? `<label class="field"><span>For</span><select name="sale">${open.map((x) => `<option value="${esc(x.sale.id)}" ${x === st ? "selected" : ""}>${esc(goods(x.sale))} · ${ghs(x.balance)} left</option>`).join("")}</select></label>` : `<input type="hidden" name="sale" value="${esc(st.sale.id)}">`}
       <label class="field"><span>Amount (GH₵)</span><input name="amount" inputmode="decimal" value="${suggested}" required></label>
       <div class="two"><label class="field"><span>Date</span><input name="date" type="date" value="${data.today}" max="${data.today}"></label>
       <label class="field"><span>How</span><select name="method"><option>MoMo</option><option>Cash</option><option>Bank</option></select></label></div>
@@ -879,7 +882,7 @@ async function newSale(params) {
   const opened = lastRoute !== "" && lastRoute !== location.hash;
   if (!typed() || (opened && (params.get("fresh") !== null || params.get("c") || params.get("name")))) {
     const pre = data.customers.find((c) => c.id === params.get("c"));
-    draft = { customerId: pre?.id || "", customerName: pre?.name || params.get("name") || "", item: "", cost: "", price: "", how: "plan", deposit: "", count: s.defaultCount || 4, every: s.planEvery || "month", laterDue: addDays(data.today, s.laterDays || 14), firstDue: addDays(data.today, (s.planEvery === "week" ? 7 : s.firstDueDays) || 30) };
+    draft = { customerId: pre?.id || "", customerName: pre?.name || params.get("name") || "", item: "", units: "1", cost: "", price: "", how: "plan", deposit: "", count: s.defaultCount || 4, every: s.planEvery || "month", laterDue: addDays(data.today, s.laterDays || 14), firstDue: addDays(data.today, (s.planEvery === "week" ? 7 : s.firstDueDays) || 30) };
   }
   // layout A: three short steps. 1 who and what, 2 the price (with the price check), 3 how they pay
   return `<div class="top"><a class="iconbtn" href="#/" aria-label="Close" id="close">${ico("x")}</a><h1>New sale</h1><span class="stepno" id="stepNo">1 / 3</span></div>
@@ -893,11 +896,13 @@ async function newSale(params) {
         <div class="list picks" id="picks" aria-label="Items in your stock" hidden></div>
       </div>
       <div class="stp" data-step="2" hidden>
-        <small class="ctx" id="ctx2"></small><h2 class="ask">Set your price</h2>
-        <div class="two"><label class="field"><span>You paid (cost)</span><input name="cost" inputmode="decimal" value="${esc(draft.cost)}" placeholder="0"></label>
-        <label class="field"><span>Selling for</span><input name="price" inputmode="decimal" value="${esc(draft.price)}" placeholder="0" required></label></div>
+        <small class="ctx" id="ctx2"></small><h2 class="ask">Count and price</h2>
+        <div class="tally"><label for="units">How many</label><div class="tcount"><button type="button" class="iconbtn" data-units="-1" aria-label="One less">−</button><input id="units" name="units" inputmode="numeric" maxlength="5" autocomplete="off" value="${esc(draft.units ?? "1")}"><button type="button" class="iconbtn" data-units="1" aria-label="One more">+</button></div><div class="strokes" id="strokes" aria-hidden="true"></div></div>
+        <div class="two"><label class="field"><span id="costL">You paid (cost)</span><input name="cost" inputmode="decimal" value="${esc(draft.cost)}" placeholder="0"></label>
+        <label class="field"><span id="priceL">Selling for</span><input name="price" inputmode="decimal" value="${esc(draft.price)}" placeholder="0" required></label></div>
+        <div id="sum" aria-live="polite"></div>
         <div id="check" aria-live="polite"></div>
-        <p class="hint">Add what you paid and Akonta checks your profit, counting the wait if they pay over time.</p>
+        <p class="hint" id="costHint">Add what you paid and Akonta checks your profit, counting the wait if they pay over time.</p>
       </div>
       <div class="stp" data-step="3" hidden>
         <small class="ctx" id="ctx3"></small><h2 class="ask">How will they pay?</h2>
@@ -909,6 +914,11 @@ async function newSale(params) {
       <div class="two stepnav"><button type="button" class="btn" id="back" hidden>Back</button><button type="button" class="btn pri" id="next">Next</button><button class="btn pri" type="submit" id="save" hidden>Save sale</button></div>
     </form>`;
 }
+// how many was typed: a whole number from 1, or 0 if it isn't one
+const countIn = (v) => { const n = num(v ?? 1); return Number.isInteger(n) && n >= 1 && n <= 99999 ? n : 0; };
+// market tally marks, the way stock is counted by hand: four strokes and one across. Past 25, only the number.
+const tallyMarks = (n) => (n > 25 || !n ? "" : Array.from({ length: Math.ceil(n / 5) }, (_, g) => { const k = Math.min(5, n - g * 5);
+  return `<svg viewBox="0 0 40 26" class="${g === Math.ceil(n / 5) - 1 ? "last" : ""}">${[0, 1, 2, 3].slice(0, k).map((i) => `<path d="M${7 + i * 8 + (i % 2)} ${3 + (i % 3)}L${5.5 + i * 8} 23"/>`).join("")}${k === 5 ? `<path d="M1 20L38 6"/>` : ""}</svg>`; }).join(""));
 // the letters that were typed, picked out in a name
 const lit = (name, q) => { const at = q ? name.toLowerCase().indexOf(q) : -1; return at < 0 ? esc(name) : `${esc(name.slice(0, at))}<mark>${esc(name.slice(at, at + q.length))}</mark>${esc(name.slice(at + q.length))}`; };
 function mountNewSale(settings) {
@@ -938,25 +948,34 @@ function mountNewSale(settings) {
   const update = () => {
     if (!draft) return; // saved or closed, and the page is on its way out
     sync();
-    const cost = num(draft.cost), price = num(draft.price), deposit = draft.how === "full" ? price : num(draft.deposit) || 0;
+    // the boxes hold the cost and price of one; everything after this works on the whole sale
+    const units = countIn(draft.units), n = units || 1, one = { cost: num(draft.cost), price: num(draft.price) };
+    const cost = roundMoney(one.cost * n), price = roundMoney(one.price * n), deposit = draft.how === "full" ? price : num(draft.deposit) || 0;
     const count = draft.how === "plan" ? draft.count : draft.how === "later" ? 1 : 0;
+    $("#costL").textContent = n > 1 ? "You paid for one" : "You paid (cost)"; $("#priceL").textContent = n > 1 ? "Selling one for" : "Selling for";
+    const marks = tallyMarks(units); if ($("#strokes").dataset.n !== String(units)) { $("#strokes").innerHTML = marks; $("#strokes").dataset.n = units; }
+    const it = findItem(shelf, draft.item), left = it ? it.qty - n : 0;
+    const stock = !it || !units ? "" : left >= 0 ? (n > 1 ? `<small>${left} left in Stock after this</small>` : "") : `<small class="late">Only ${Math.max(0, it.qty)} in Stock. You can still record it.</small>`;
+    const sumHtml = (n > 1 && price > 0 ? `<div class="sumline num"><span>${n} × ${ghs(one.price)}</span><i></i><b>${ghs(price)}</b></div>` : "") + stock;
+    if ($("#sum").dataset.html !== sumHtml) { $("#sum").innerHTML = sumHtml; $("#sum").dataset.html = sumHtml; }
     const box = $("#check");
     let html = "", hook = null;
     if (cost > 0 && price > 0 && deposit >= 0) {
       try {
         const every = draft.how === "plan" ? draft.every : "month";
         const pc = profitCheck({ cost, price, deposit: Math.min(deposit, price), count, yearlyRate: settings.yearlyRate, every });
-        const safe = lowestSafePrice({ cost, targetMargin: settings.targetMargin, deposit: Math.min(deposit, price), count, yearlyRate: settings.yearlyRate, every });
+        const safe = lowestSafePrice({ cost: one.cost, targetMargin: settings.targetMargin, deposit: Math.min(deposit, price) / n, count, yearlyRate: settings.yearlyRate, every });
         const m = pc.stats["Margin (%)"], target = settings.targetMargin * 100;
         const cls = pc.answer < 0 ? "" : m < target ? "thin" : "good";
-        html = `<div class="check ${cls}"><b>${pc.answer < 0 ? "You'd lose " + ghs(-pc.answer) : "You'd make " + ghs(pc.answer) + " (" + m.toFixed(0) + "%)"}</b>
-          ${m < target ? `Below your ${target.toFixed(0)}% target${count ? " once the wait is counted" : ""}. Try <u>${ghs(safe.answer)}</u> to stay safe.` : `That clears your ${target.toFixed(0)}% target${count ? ", even after waiting " + count + " " + every + (count > 1 ? "s" : "") : ""}.`}
+        html = `<div class="check ${cls}"><b>${pc.answer < 0 ? "You'd lose " + ghs(-pc.answer) : "You'd make " + ghs(pc.answer) + " (" + m.toFixed(0) + "%)"}${n > 1 ? ` on all ${n}` : ""}</b>
+          ${m < target ? `Below your ${target.toFixed(0)}% target${count ? " once the wait is counted" : ""}. Try <u>${ghs(safe.answer)}</u>${n > 1 ? " each" : ""} to stay safe.` : `That clears your ${target.toFixed(0)}% target${count ? ", even after waiting " + count + " " + every + (count > 1 ? "s" : "") : ""}.`}
           <div><button type="button" id="why">Why?</button>${m < target ? ` <button type="button" id="useSafe">Use ${ghs(safe.answer)}</button>` : ""}</div></div>`;
         hook = () => { $("#why").onclick = () => whySheet(pc, safe); $("#useSafe") && ($("#useSafe").onclick = () => { form.price.value = safe.answer; update(); }); };
       } catch { /* incomplete numbers: no check yet */ }
     }
     // only redraw when the message changes, so a tap on "Why?" isn't lost when an input loses focus
     if (box.dataset.html !== html) { box.innerHTML = html; box.dataset.html = html; }
+    $("#costHint").hidden = !!html; // it has been checked
     hook && hook();
     const pb = $("#plan"); let ph = "";
     if (draft.how === "plan" && price > 0) {
@@ -968,7 +987,7 @@ function mountNewSale(settings) {
     if (pb.dataset.html !== ph) { pb.innerHTML = ph; pb.dataset.html = ph; }
   };
   let step = 1;
-  const STEP_OF = { customerName: 1, item: 1, cost: 2, price: 2, deposit: 3, count: 3, firstDue: 3, laterDue: 3 };
+  const STEP_OF = { customerName: 1, item: 1, units: 2, cost: 2, price: 2, deposit: 3, count: 3, firstDue: 3, laterDue: 3 };
   const go = (n, focus = true) => {
     step = draft.step = n; keepDraft();
     form.querySelectorAll(".stp").forEach((el) => (el.hidden = +el.dataset.step !== n));
@@ -976,10 +995,10 @@ function mountNewSale(settings) {
     $("#stepNo").textContent = n + " / 3";
     $("#back").hidden = n === 1; $("#next").hidden = n === 3; $("#save").hidden = n !== 3;
     $("#next").textContent = "Next";
-    const what = `${esc(draft.item || "Item")} for ${esc(draft.customerName || "customer")}`;
-    $("#ctx2").innerHTML = what; $("#ctx3").innerHTML = what + (num(draft.price) > 0 ? " · " + ghs(num(draft.price)) : "");
+    const n1 = countIn(draft.units) || 1, what = `${n === 3 && n1 > 1 ? n1 + " × " : ""}${esc(draft.item || "Item")} for ${esc(draft.customerName || "customer")}`;
+    $("#ctx2").innerHTML = what; $("#ctx3").innerHTML = what + (num(draft.price) > 0 ? " · " + ghs(roundMoney(roundMoney(num(draft.price)) * n1)) : "");
     $("#serr").textContent = "";
-    if (focus) form.querySelector(`.stp[data-step="${n}"] input`)?.focus({ preventScroll: true });
+    if (focus) form.querySelector(n === 2 ? "[name=cost]" : `.stp[data-step="${n}"] input`)?.focus({ preventScroll: true });
   };
   $("#next").addEventListener("click", () => {
     if (!draft) return;
@@ -988,12 +1007,17 @@ function mountNewSale(settings) {
     form.querySelectorAll(".field").forEach((f) => f.classList.remove("bad"));
     if (step === 1 && !draft.customerName.trim()) return err("customerName", "Who is buying?");
     if (step === 1 && !draft.item.trim()) return err("item", "What are they buying?");
+    if (step === 2 && !countIn(draft.units)) return err("units", "How many? Enter a whole number, 1 or more.");
     if (step === 2 && draft.cost.trim() && !(num(draft.cost) >= 0)) return err("cost", "Enter what you paid as a number, or leave it empty.");
     if (step === 2 && !(num(draft.price) > 0)) return err("price", "Enter the selling price.");
     go(step + 1);
   });
   $("#back").addEventListener("click", () => { if (!draft) return; sync(); go(step - 1); });
   form.addEventListener("keydown", (e) => { if (e.key === "Enter" && step < 3 && e.target.tagName === "INPUT") { e.preventDefault(); $("#next").click(); } });
+  let shelf = []; // the shop's items, for the list under Item and what is left after this sale
+  db.all("items").then((items) => { shelf = items; if (form.isConnected) update(); }).catch(() => {});
+  form.querySelectorAll("[data-units]").forEach((b) => b.addEventListener("click", () => { form.units.value = Math.min(99999, Math.max(1, (countIn(form.units.value) || 0) + +b.dataset.units)); update(); }));
+  form.units.addEventListener("focus", () => form.units.select());
   howBox(); update();
   if (draft.step > 1) go(draft.step, false); // back to the step they were on
   form.addEventListener("input", update);
@@ -1025,7 +1049,7 @@ function mountNewSale(settings) {
   });
   // the shop's own items under the Item box: all of them while it's empty, then only the ones that match what's typed
   const picks = $("#picks");
-  let shelf = [], sold = {};
+  let sold = {};
   const showPicks = () => {
     const name = tidy(form.item.value), q = name.toLowerCase(), r = findItems(shelf, q, sold), done = !!findItem(shelf, name) && r.items.length === 1;
     const rows = done ? [] : r.items.map((it) => { const n = sold[q ? "" : it.name.trim().toLowerCase()] || 0;
@@ -1063,11 +1087,12 @@ function mountNewSale(settings) {
     if (!draft) return;
     sync();
     const err = $("#serr"), name = tidy(draft.customerName), item = tidy(draft.item);
-    const price = roundMoney(num(draft.price)), cost = num(draft.cost);
+    const units = countIn(draft.units), price = roundMoney(roundMoney(num(draft.price)) * units), cost = roundMoney(num(draft.cost) * units); // the whole sale
     form.querySelectorAll(".field").forEach((f) => f.classList.remove("bad"));
     const bad = (n, msg) => { if (STEP_OF[n] && STEP_OF[n] !== step) go(STEP_OF[n]); form[n]?.closest(".field")?.classList.add("bad"); err.textContent = msg; form[n]?.focus(); };
     if (!name) return bad("customerName", "Who is buying?");
     if (!item) return bad("item", "What are they buying?");
+    if (!units) return bad("units", "How many? Enter a whole number, 1 or more.");
     if (!(price > 0)) return bad("price", "Enter the selling price.");
     if (draft.cost.trim() && !(cost >= 0)) return bad("cost", "Enter what you paid as a number, or leave it empty.");
     const deposit = draft.how === "full" ? price : roundMoney(String(draft.deposit).trim() ? num(draft.deposit) : 0);
@@ -1084,17 +1109,17 @@ function mountNewSale(settings) {
     if (plan.some((r) => !(r.amount > 0))) return bad("count", "That's too many payments for such a small amount. Choose fewer.");
     if (draft.how === "later") plan = [{ n: 1, due: draft.laterDue || addDays(today, 14), amount: roundMoney(price - deposit) }];
     const stocked = findItem(await db.all("items"), item);
-    const took = stocked ? Math.min(1, Math.max(0, stocked.qty)) : 0;
-    if (took) changes.push(["items", "put", { ...stocked, qty: stocked.qty - 1 }]);
-    const lowNote = () => { if (stocked && stocked.qty - 1 <= (stocked.reorderAt ?? 0)) setTimeout(() => toast(`${stocked.name}: ${Math.max(0, stocked.qty - 1)} left, time to reorder`), 2700); }
-    const sale = { id: db.uid(), customerId: cust.id, itemId: stocked?.id || null, took, item, cost: cost > 0 ? cost : null, price, deposit: draft.how === "full" ? 0 : deposit, soldOn: today, how: draft.how, every: draft.how === "plan" ? draft.every : null, plan, createdAt: Date.now() };
+    const took = stocked ? Math.min(units, Math.max(0, stocked.qty)) : 0; // when the count was short, only what was there
+    if (took) changes.push(...(await stockMoves([stocked.id, -took])));
+    const lowNote = () => { if (stocked && stocked.qty - took <= (stocked.reorderAt ?? 0)) setTimeout(() => toast(`${stocked.name}: ${stocked.qty - took} left, time to reorder`), 2700); }
+    const sale = { id: db.uid(), customerId: cust.id, itemId: stocked?.id || null, count: units, took, item, cost: cost > 0 ? cost : null, price, deposit: draft.how === "full" ? 0 : deposit, soldOn: today, how: draft.how, every: draft.how === "plan" ? draft.every : null, plan, createdAt: Date.now() };
     if (draft.how === "full") sale.plan = [];
     changes.push(["sales", "put", sale]);
     const paidNow = draft.how === "full" ? price : deposit;
     if (paidNow > 0) changes.push(["payments", "put", { id: db.uid(), saleId: sale.id, customerId: cust.id, amount: paidNow, paidOn: today, method: "At sale", kind: draft.how === "full" ? "full-at-sale" : "deposit-at-sale", createdAt: Date.now() }]);
     await db.batch(changes);
     lowNote();
-    db.logChange("Sale recorded", `${item} to ${cust.name} for ${ghs(price)}${draft.how === "plan" ? `, ${draft.count} ${draft.every}ly payments` : draft.how === "later" ? ", pay later" : ", paid in full"}`);
+    db.logChange("Sale recorded", `${goods(sale)} to ${cust.name} for ${ghs(price)}${draft.how === "plan" ? `, ${draft.count} ${draft.every}ly payments` : draft.how === "later" ? ", pay later" : ", paid in full"}`);
     const askPhone = !cust.phone && draft.how !== "full";
     draft = null; keepDraft();
     toast("Sale saved");
@@ -1133,7 +1158,7 @@ const DRAFT_LANGS = ["twi", "ga", "ee", "ha"];
 // the words of a reminder, for one sale, in one tone or language
 function reminderText(c, sale, st, s, today, key) {
   const row = st.rows.find((r) => r.paid < r.amount - 0.004) || st.rows.at(-1);
-  const v = { first: c.name.split(" ")[0], item: sale.item, amount: ghs(st.lateAmount || (row ? row.amount - row.paid : st.balance)), due: row ? nice(row.due) : "", left: ghs(st.balance), days: st.daysLate,
+  const v = { first: c.name.split(" ")[0], item: goodsInWords(sale), amount: ghs(st.lateAmount || (row ? row.amount - row.paid : st.balance)), due: row ? nice(row.due) : "", left: ghs(st.balance), days: st.daysLate,
     by: nice(addDays(today, s.payByDays || 3)), shop: s.shopName || s.ownerName || "your shop", pay: s.momo ? `You can pay by MoMo to ${s.momo}. ` : "" };
   v.late = !!row && row.due < today;
   v.when = !row ? "is due" : v.late ? `was due on ${v.due}` : row.due === today ? "is due today" : `is due on ${v.due}`;
@@ -1401,7 +1426,7 @@ async function mountInsights() {
 const sameItem = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
 const findItem = (items, name) => items.find((it) => sameItem(it.name, name));
 // how many of an item sold a week, from the last 4 weeks of sales
-const weeklyUnits = (sales, name, today) => sales.filter((s) => sameItem(s.item, name) && s.soldOn > addDays(today, -28)).length / 4;
+const weeklyUnits = (sales, name, today) => sales.filter((s) => sameItem(s.item, name) && s.soldOn > addDays(today, -28)).reduce((n, s) => n + unitsOf(s), 0) / 4;
 
 async function stock() {
   const data = await load(), items = data.items.slice();
