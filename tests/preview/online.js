@@ -19,7 +19,6 @@ const net = async () => { await wait(180); if (!up) throw Object.assign(new Erro
 export const who = () => me;
 const enter = (who) => { me = world.me = who; world.signedIn = true; save(); };
 const no = (m) => { throw new Error(m); };
-export async function signIn() { await net(); await wait(500); enter({ email: "akosua@example.com", name: "Akosua Mensah" }); }
 export async function signUp({ name, email, password }) { await net(); await wait(400); if (world.people[email]) no("That email already has an account. Sign in instead"); world.people[email] = { name, password: password.length }; enter({ email, name }); return true; }
 export async function signInEmail({ email, password }) { await net(); await wait(400); const p = world.people[email]; if (!p || p.password !== password.length) no("That email and password don't match"); enter({ email, name: p.name }); }
 export async function forgot() { await net(); }

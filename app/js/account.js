@@ -2,7 +2,6 @@
 // main.js hands over the few helpers these screens share with the rest of the app.
 import { coin, coinSide, spin } from "./coin.js";
 
-const GOOGLE = `<svg class="glogo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`;
 const TICK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4.5 4.5L19 7"/></svg>`;
 const ROWS = [["customers", "Customers"], ["sales", "Sales"], ["payments", "Payments"], ["items", "Stock items"]];
 const DAY = 86400000;
@@ -22,15 +21,12 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
   const steps = (n) => `<div class="gsteps" role="img" aria-label="Step ${n} of 2"><i class="on"></i><i class="${n > 1 ? "on" : ""}"></i></div>`;
   const box = (name, label, more = "") => `<label class="field"><span>${label}</span><input name="${name}" ${more}></label>`;
   const secretBox = (label, auto) => `<label class="field gpass"><span>${label}</span><input name="password" type="password" autocomplete="${auto}" minlength="8" maxlength="72" autocapitalize="off" spellcheck="false"><button type="button" class="gshow" aria-label="Show password">Show</button></label>`;
-  const google = `<button class="btn gbtn" type="button" id="gGoogle">${GOOGLE}Continue with Google</button>`;
-  const or = `<div class="gor"><span>or use your email</span></div>`;
   const form = (top, title, say, body) => `<section class="gate gform"><div class="gbody"><div class="gtop">${top}</div><h1>${title}</h1>${say ? `<p class="say">${say}</p>` : ""}<form id="gForm" novalidate>${body}</form></div></section>`;
 
-  // Shared by every form here: Google, showing the password, and errors beside the button
+  // Shared by every form here: showing the password, and errors beside the button
   function wire(job, working) {
     const f = $("#gForm"); if (!f) return; const err = $(".err", f), btn = $("button[type=submit]", f), label = btn?.textContent;
     const show = $(".gshow", f); show?.addEventListener("click", () => { const i = f.password, on = i.type === "password"; i.type = on ? "text" : "password"; show.textContent = on ? "Hide" : "Show"; show.setAttribute("aria-label", on ? "Hide password" : "Show password"); });
-    $("#gGoogle")?.addEventListener("click", once(async () => { err.textContent = ""; try { await online.signIn(); await afterSignIn(); } catch (e) { err.textContent = fails(e); } }));
     f.addEventListener("input", (e) => { const x = e.target.closest(".field.bad"); if (x) { x.classList.remove("bad"); err.textContent = ""; } });
     f.addEventListener("submit", once(async () => {
       err.textContent = ""; f.querySelectorAll(".bad").forEach((x) => x.classList.remove("bad"));
@@ -62,8 +58,7 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
   // ---------- 2. create an account ----------
   async function create() {
     return form(back("#/welcome") + steps(1), "Create your account", "",
-      `${google}${or}
-       ${box("fullName", "Your full name", 'autocomplete="name" autocapitalize="words" maxlength="60"')}
+      `${box("fullName", "Your full name", 'autocomplete="name" autocapitalize="words" maxlength="60"')}
        ${box("email", "Email", 'type="email" inputmode="email" autocomplete="email" autocapitalize="off" maxlength="120"')}
        ${secretBox("Password, 8 letters or more", "new-password")}
        <p class="err" role="alert"></p>
@@ -82,8 +77,7 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
   async function signin() {
     const a = await db.get("online", "account");
     return form(back("#/welcome"), "Sign in", "",
-      `${google}${or}
-       ${box("email", "Email", `type="email" inputmode="email" autocomplete="username" autocapitalize="off" maxlength="120" value="${esc(a?.email || "")}"`)}
+      `${box("email", "Email", `type="email" inputmode="email" autocomplete="username" autocapitalize="off" maxlength="120" value="${esc(a?.email || "")}"`)}
        ${secretBox("Password", "current-password")}
        <p class="err" role="alert"></p>
        <button class="btn pri" type="submit">Sign in</button>
@@ -232,7 +226,7 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
     }));
   }
 
-  // coming back from Google, or from a link in an email
+  // coming back from a link in an email
   async function start() {
     if (!online.ready) return;
     await sync.count();

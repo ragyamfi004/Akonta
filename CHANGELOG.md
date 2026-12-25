@@ -4,9 +4,9 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
-### Added (25 Dec): sign-up, sign-in and syncing, switched off until Google sign-in is set up
+### Added (25 Dec): sign-up, sign-in and syncing, switched off until launch day
 - A gold cedi coin welcomes a new shop. The shop's name goes round its rim, with a ring of cloth woven from that name.
-- Everyone creates an account, with Google or with an email and password, then adds their shop, phone number and area. Forgotten passwords are reset by email.
+- Everyone creates an account, with an email and password, then adds their shop, phone number and area. Forgotten passwords are reset by email.
 - Work done without internet goes up later, Home says when everything is synced, and signing in on a new phone brings the whole book back.
 - Two phones can sell from the same stock without internet and both sales count.
 - Settings → Account shows the account and both copies, signs out lost phones, and can delete the account with everything in it.

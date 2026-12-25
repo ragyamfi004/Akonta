@@ -683,7 +683,7 @@ function privacyView() {
       ${online.ready ? `<p><b>In short: your book is kept on this phone and under your Akonta account.</b> Only someone signed in to your account can open it.</p>
       <h2>What your account keeps online</h2>
       <ul><li>Your customers, sales, payments, stock, shop settings and change history are copied to Akonta's database in London (kept by a company called Supabase), so you can get them back if this phone is lost.</li>
-        <li>Your name, email address, phone number, shop name and area. If you use Google, Akonta sees your name and email there and nothing else. Your password is stored scrambled, so nobody can read it.</li>
+        <li>Your name, email address, phone number, shop name and area. Your password is stored scrambled, so nobody can read it.</li>
         <li>No other shop can open your book. The person who runs Akonta's database could, and does so only to fix a problem you report.</li>
         <li>Your PIN and the photos of your stock are never sent.</li>
         <li>Settings → Account → Delete account removes all of it.</li></ul>` : `<p><b>In short: your records stay on this phone.</b> Akonta has no account and no server. Nobody at Akonta can see your customers, sales or payments.</p>`}

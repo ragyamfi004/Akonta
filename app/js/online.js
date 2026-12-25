@@ -1,7 +1,7 @@
 // The only file that talks to Akonta's online database (Supabase). Plain requests, no library.
-// While URL and KEY are empty there is no online copy, no sign-in screen, and Akonta works exactly as it did before.
+// While KEY is empty there is no online copy, no sign-in screen, and Akonta works exactly as it did before.
 // The key here is the "publishable" one: it is meant to be seen, and the database's own rules decide what anyone may do.
-const URL_ = "", KEY = "";
+const URL_ = "https://mtabeqfjlztdclyljccy.supabase.co", KEY = ""; // the key goes in on launch day
 export const ready = !!(URL_ && KEY);
 const SESSION = "akonta-session", VERIFIER = "akonta-verifier";
 
@@ -17,7 +17,7 @@ async function ask(path, { method = "POST", body, token, headers = {} } = {}) {
   finally { clearTimeout(t); }
 }
 
-// ---------- signing in with Google ----------
+// ---------- who is signed in ----------
 const b64 = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const read = () => { try { return JSON.parse(localStorage.getItem(SESSION)); } catch { return null; } };
 const keep = (d) => { const s = { access: d.access_token, refresh: d.refresh_token, until: Date.now() + (d.expires_in - 60) * 1000, user: person(d.user) }; localStorage.setItem(SESSION, JSON.stringify(s)); return s; };
@@ -30,17 +30,10 @@ async function half(why) {
   localStorage.setItem(VERIFIER, `${why}:${secret}`);
   return b64(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret))));
 }
-// Leaves the app for Google's own page. The secret half of the request stays on this phone, so a stolen link is useless.
-export async function signIn() {
-  if (!navigator.onLine) throw problem("No internet", { offline: true });
-  location.assign(`${URL_}/auth/v1/authorize?${new URLSearchParams({ provider: "google", redirect_to: HERE(), code_challenge: await half("google"), code_challenge_method: "s256" })}`);
-  return new Promise(() => {}); // the page is leaving
-}
-
 // ---------- email and password ----------
 const SAY = { invalid_credentials: "That email and password don't match", user_already_exists: "That email already has an account. Sign in instead", email_exists: "That email already has an account. Sign in instead",
   weak_password: "That password is too easy to guess. Make it longer", email_not_confirmed: "Open the link we sent to your email first", email_address_invalid: "That email address doesn't look right",
-  signup_disabled: "New accounts aren't open yet", over_email_send_rate_limit: "Too many emails were sent. Wait a few minutes", over_request_rate_limit: "Too many tries. Wait a few minutes", same_password: "That is already your password" };
+  signup_disabled: "New accounts aren't open yet", over_email_send_rate_limit: "Too many emails were sent. Wait a few minutes", email_address_not_authorized: "Akonta can't send emails yet", over_request_rate_limit: "Too many tries. Wait a few minutes", same_password: "That is already your password" };
 async function auth(path, body, opts) {
   const r = await ask(`/auth/v1/${path}`, { body, ...opts });
   if (r.status >= 500) throw problem("The database is busy", { offline: true });
@@ -57,14 +50,14 @@ export async function signInEmail({ email, password }) { keep(await auth("token?
 export async function forgot(email) { await auth(`recover?redirect_to=${encodeURIComponent(HERE())}`, { email, code_challenge: await half("reset"), code_challenge_method: "s256" }); }
 export async function newPassword(password) { await auth("user", { password }, { method: "PUT", token: await token() }); }
 
-// Back from Google or from a link in an email: null if this wasn't one of those, otherwise { reset } says if a new password is wanted
+// Back from a link in an email: null if this wasn't one of those, otherwise { reset } says if a new password is wanted
 export async function finishSignIn() {
   const q = new URLSearchParams(location.search), code = q.get("code"), [why, secret] = (localStorage.getItem(VERIFIER) || "").split(":");
   if (!code && !q.get("error")) return null;
   history.replaceState(null, "", location.pathname + location.hash);
   if (!secret) return null; // a link somebody else made: this phone never asked to sign in
   localStorage.removeItem(VERIFIER);
-  if (!code) throw problem(why === "google" ? "Google sign-in was stopped" : "That link has expired");
+  if (!code) throw problem("That link has expired");
   const r = await ask("/auth/v1/token?grant_type=pkce", { body: { auth_code: code, code_verifier: secret } });
   if (!r.ok) throw problem("Signing in didn't finish");
   keep(r.data); return { reset: why === "reset" };
