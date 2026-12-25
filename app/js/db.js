@@ -1,7 +1,11 @@
-// Storage on the owner's phone (IndexedDB). Nothing leaves the device.
+// Storage on the owner's phone (IndexedDB). This file never talks to the internet; sync.js does, and only for a signed-in shop.
 // If IndexedDB isn't available (some previews and private modes), it falls back to memory
 // and the app shows a banner saying nothing will be kept.
-const NAME = "akonta", VERSION = 3, STORES = ["customers", "sales", "payments", "settings", "items", "history"];
+import { named } from "./place.js";
+const NAME = named("akonta"), VERSION = 4, STORES = ["customers", "sales", "payments", "settings", "items", "history"];
+// About the online copy, and only for this phone: never in a backup file, and never sent.
+// "online" holds the sign-in and what is being sent; "copied" remembers each record as it was last seen online.
+const OWN = ["online", "copied"];
 let dbp = null, memory = null;
 
 const connect = () => new Promise((resolve, reject) => {
@@ -9,7 +13,7 @@ const connect = () => new Promise((resolve, reject) => {
     try { req = indexedDB.open(NAME, VERSION); } catch (e) { return reject(e); }
     req.onupgradeneeded = () => {
       const db = req.result;
-      for (const s of STORES) if (!db.objectStoreNames.contains(s)) db.createObjectStore(s, { keyPath: "id" });
+      for (const s of [...STORES, ...OWN]) if (!db.objectStoreNames.contains(s)) db.createObjectStore(s, { keyPath: "id" });
     };
     req.onsuccess = () => {
       const db = req.result;
@@ -25,6 +29,11 @@ function open() {
   return (dbp ||= connect().catch(() => new Promise((r) => setTimeout(r, 400)).then(connect)).catch(() => { memory = {}; return null; }));
 }
 
+// Someone to tell whenever the shop's records change (sync.js, so it can send them)
+let listener = null;
+export const onChange = (fn) => { listener = fn; };
+const changed = (stores) => { if (listener && stores.some((s) => STORES.includes(s))) listener(); };
+
 export const persistent = async () => !!(await open());
 
 async function begin(stores, mode) {
@@ -34,6 +43,11 @@ async function begin(stores, mode) {
   catch (e) { if (e.name !== "InvalidStateError") throw e; dbp = null; return start(); } // the connection was closed: open it again
 }
 async function tx(store, mode, fn) {
+  const out = await run(store, mode, fn);
+  if (mode === "readwrite") changed([store]);
+  return out;
+}
+async function run(store, mode, fn) {
   if (!(await open())) {
     memory[store] ||= new Map();
     return fn(null, memory[store]);
@@ -51,6 +65,9 @@ async function tx(store, mode, fn) {
 // Each change is [store, "put", record], [store, "del", id] or [store, "clear"].
 export async function batch(changes) {
   if (!changes.length) return;
+  await saveBatch(changes); changed(changes.map((c) => c[0]));
+}
+async function saveBatch(changes) {
   if (!(await open())) {
     for (const [s, what, v] of changes) { const m = (memory[s] ||= new Map()); what === "put" ? m.set(v.id, v) : what === "del" ? m.delete(v) : m.clear(); }
     return;
@@ -65,6 +82,25 @@ export async function batch(changes) {
   });
 }
 const req2p = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+
+// Reading and writing several lists as one step, so a sale saved at the same moment is never half seen or overwritten.
+// `fn` gets { all, get, put, del } and may only wait for those. It doesn't count as the owner changing something.
+export async function together(stores, mode, fn) {
+  if (!(await open())) {
+    const m = (s) => (memory[s] ||= new Map());
+    return fn({ all: async (s) => [...m(s).values()], get: async (s, id) => m(s).get(id), put: (s, v) => { m(s).set(v.id, v); }, del: (s, id) => { m(s).delete(id); } });
+  }
+  const t = await begin(stores, mode), os = (s) => t.objectStore(s);
+  return new Promise((resolve, reject) => {
+    let out;
+    t.oncomplete = () => resolve(out);
+    t.onabort = t.onerror = () => reject(t.error || new Error("Not saved"));
+    const fail = (e) => { reject(e); try { t.abort(); } catch {} };
+    try {
+      Promise.resolve(fn({ all: (s) => req2p(os(s).getAll()), get: (s, id) => req2p(os(s).get(id)), put: (s, v) => { os(s).put(v); }, del: (s, id) => { os(s).delete(id); } })).then((v) => (out = v), fail);
+    } catch (e) { fail(e); }
+  });
+}
 
 export const all = (store) => tx(store, "readonly", (os, mem) => (mem ? [...mem.values()] : req2p(os.getAll())));
 export const get = (store, id) => tx(store, "readonly", (os, mem) => (mem ? mem.get(id) : req2p(os.get(id))));

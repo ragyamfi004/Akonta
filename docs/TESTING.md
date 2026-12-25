@@ -46,3 +46,12 @@ Every test says in a comment where its hand answer came from.
 - **Screens:** every screen is opened on a phone and a laptop size and checked for page errors before each release.
 
 50 tests and 55 real-use checks pass as of 24 December 2026.
+
+## The database: trying to break in
+
+`pytest tests/database` starts a throwaway PostgreSQL with the real tables and rules from `supabase/migrations/`, then acts as one shop trying to read, change, delete or plant records in another, and as somebody who isn't signed in. It also checks syncing: nothing lost, doubled or half saved, and two phones selling offline both come off the stock. It needs PostgreSQL installed, takes about 2 seconds, and is skipped without it on a laptop but never on GitHub. **Sign-ups stay closed until every one passes, on the practice copy and on the real project.**
+
+## Syncing
+
+- `pytest tests/database/test_two_phones.py` runs the app's own syncing code as two phones against the real tables and rules: no internet, lost replies, both phones selling the last one, undo, restored backups and changing shops.
+- `tests/preview/online.js` is a pretend online database for looking at the screens. Copy `app/` somewhere, put this file over `js/online.js`, and open it.
