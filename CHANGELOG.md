@@ -4,6 +4,9 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Added (25 Dec): the online database, not connected to the app yet
+- Tables for an online copy of each shop's book, with rules that keep every shop's records to itself, and tests that try to break in (`supabase/`, `tests/database/`).
+
 ### Changed (25 Dec)
 - Report a problem goes to Akonta's new email address, ragyamfi003@gmail.com.
 
