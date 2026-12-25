@@ -5,7 +5,7 @@
 const VERSION = "akonta-dev";
 const FONTS = "akonta-fonts"; // kept from one version to the next
 const FILES = ["./", "index.html", "app.css", "coin.svg", "icon-180.png", "icon-192.png", "icon-512.png", "manifest.webmanifest",
-  "js/main.js", "js/db.js", "js/ledger.js", "js/maths.js", "js/rules.js", "js/engines.js", "js/insights.js"];
+  "js/main.js", "js/db.js", "js/lock.js", "js/ledger.js", "js/maths.js", "js/rules.js", "js/engines.js", "js/insights.js"];
 
 // "reload" skips the browser's own saved copies, which can be up to 10 minutes old
 self.addEventListener("install", (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting())));

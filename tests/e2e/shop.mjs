@@ -249,6 +249,31 @@ check("a backup file can't run code in the app", async (page) => {
   await go(page, "#/customer/c1"); eq(await page.locator('#view img[src="x"]').count(), 0, "planted pictures");
   await page.evaluate((h) => { const d = document.createElement("div"); d.innerHTML = h; document.body.append(d); }, x); await page.waitForTimeout(200); eq(await page.evaluate(() => window.bad), 0, "outside code that ran");
 });
+// ---------- backup password ----------
+const saved = async (page, sel) => { const [d] = await Promise.all([page.waitForEvent("download"), page.click(sel)]); return fs.readFileSync(await d.path(), "utf8"); };
+const load = async (page, text) => { await go(page, "#/settings/backup"); await page.setInputFiles("#imp", { name: "b.json", mimeType: "application/json", buffer: Buffer.from(text) }); };
+const PASS = "blue kiosk 42";
+check("backup password: the file can't be read without it, and opens on a new phone with it", async (page) => {
+  await seed(page); const before = await all(page, "sales"); await go(page, "#/settings/backup"); await page.click("#exp");
+  await page.fill("[name=pass]", PASS); await page.fill("[name=again]", PASS + " "); const text = await saved(page, "#tief [type=submit]");
+  ok(!/Kwame|0240000000|Fridge|backupLock/.test(text), "the file shows records"); eq(JSON.parse(text).locked, 1, "locked");
+  await page.waitForTimeout(300); const second = await saved(page, "#exp"); ok(JSON.parse(second).locked === 1 && JSON.parse(second).iv !== JSON.parse(text).iv, "the next backup is locked too, without asking");
+  await load(page, second); await page.waitForSelector("#doRestore"); await page.click("#noRestore"); // this phone opens its own files
+  await page.evaluate(async () => { const db = await import("./js/db.js"); for (const s of ["customers", "sales", "payments"]) await db.clear(s); await db.patchSettings({ backupLock: null, backupOpen: false }); }); await again(page);
+  await load(page, text); await page.waitForSelector("#tief"); await page.fill("[name=pass]", "wrong words"); await page.click("#tief [type=submit]"); await page.waitForFunction(() => /doesn't open/.test(document.querySelector("#tieNote").textContent)); eq((await all(page, "customers")).length, 0, "customers after a wrong password");
+  await page.fill("[name=pass]", PASS); await page.click("#tief [type=submit]"); await page.waitForSelector("#doRestore"); await page.click("#doRestore"); await page.waitForTimeout(400); eq(await all(page, "sales"), before, "sales");
+  ok(await page.evaluate(async () => !!(await (await import("./js/db.js")).settings()).backupLock), "the new phone keeps the password"); await again(page); eq(JSON.parse(await (async () => { await go(page, "#/settings/backup"); return saved(page, "#exp"); })()).locked, 1, "still locked after a restart");
+});
+check("backup password: weak or mismatched ones are refused, and going without still works", async (page) => {
+  await seed(page); await go(page, "#/settings/backup"); await page.click("#exp"); const has = () => page.evaluate(async () => !!(await (await import("./js/db.js")).settings()).backupLock);
+  for (const [a, b] of [["short", "short"], ["12345678", "12345678"], ["aaaaaaaa", "aaaaaaaa"], [PASS, "blue kiosk 43"], ["", ""]]) { await page.fill("[name=pass]", a); await page.fill("[name=again]", b); await page.click("#tief [type=submit]"); await page.waitForTimeout(150); eq(await has(), false, `password set with ${a}/${b}`); }
+  const text = await saved(page, "#tieSkip"); eq(JSON.parse(text).customers.length, 1, "customers in the open file"); await page.waitForTimeout(300); await saved(page, "#exp"); // not asked again
+  await page.click("#tieSet"); await page.evaluate(() => document.querySelector("#sheet").close()); await page.waitForTimeout(200); eq(await has(), false, "set by closing the box");
+});
+check("backup password: a changed or made-up locked file is refused", async (page) => {
+  await seed(page); await go(page, "#/settings/backup"); await page.click("#exp"); await page.fill("[name=pass]", PASS); await page.fill("[name=again]", PASS); const file = JSON.parse(await saved(page, "#tief [type=submit]"));
+  for (const bad of [{ ...file, exportedAt: "2020-01-01T00:00:00Z" }, { ...file, rounds: 1e12 }, { ...file, data: file.data.slice(8) }, { app: "akonta", locked: 1 }]) { await load(page, JSON.stringify(bad)); await page.waitForTimeout(400); eq(await page.locator("#sheet[open]").count(), 0, "a box opened"); ok(/damaged/.test(await page.textContent(".toast, #toast")), "told it is damaged"); }
+});
 check("a backup file never holds the PIN", async (page) => {
   await put(page, "settings", { id: "shop", toured: true, pin: { salt: "00", hash: "11" } }); eq(await page.evaluate(async () => (await (await import("./js/db.js")).exportAll()).settings[0].pin ?? null), null, "pin");
 });
