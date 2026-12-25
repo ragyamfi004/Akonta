@@ -17,7 +17,10 @@ Christmas break build, 22 December 2026 to 4 January 2027. Robert decides what g
 | When | Build |
 | --- | --- |
 | 24 to 27 Dec | Beta with 5 to 10 real shop owners; a native speaker checks the Twi, Ga, Ewe and Hausa reminders; fixes from what they find |
-| 28 to 31 Dec | The database plan (service, sign-in, cost, Data Protection Commission registration) for Robert to approve; then accounts and sync |
+| 26 Dec | A password on backup files, previewed first |
+| 28 Dec | Quantities on a sale (3 bags of rice in one sale), previewed first |
+| 29 to 30 Dec | An Android app from the Akonta we already have, for friends to install and test |
+| 31 Dec | The database plan (service, sign-in, cost, Data Protection Commission registration) for Robert to approve; accounts and sync follow |
 | 1 Jan | Rest |
 | 2 Jan | Design pass across the app |
 | 3 Jan | Polish from shop-owner feedback |
@@ -36,5 +39,7 @@ Christmas break build, 22 December 2026 to 4 January 2027. Robert decides what g
 ## After the break
 
 - 10 shops using it weekly.
+- Android app on the Play Store: Google charges $25 once, and a new personal account usually needs 12 testers for 14 days in a row first.
+- iPhone app later: Apple charges $99 a year and can turn down apps that only wrap a website.
 - Customer accounts and each shop's own page (customers ask to buy on credit, the owner approves), once the database and registration are in place.
 - Check digits for MoMo numbers.
