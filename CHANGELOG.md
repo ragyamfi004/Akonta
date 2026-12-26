@@ -8,6 +8,11 @@ All notable changes to Akonta. Newest first.
 - The testers' version can be put on Vercel, at a web address no other site shares. The addresses on GitHub Pages keep working, and the website and the app stay there.
 - The testers' Privacy page names Vercel when it is opened from there.
 
+### Added (26 Dec): the whole website moves
+- Below the 3D, each part acts out what it says: Ama's notebook is written line by line with the doubtful amounts ringed in red, late payments climb to the top, the reminder types itself, the sum adds up, and the coin rolls in at the end.
+- The coloured bands are laid over each other like pages, and the top bar marks where you are.
+- It adds about 4 KB and no new pictures. Phones set to reduce motion get the complete, still page.
+
 ### Faster (26 Dec)
 - The website shows the gold cedi and the cloth straight away, as a still picture, and swaps in the 3D once it is ready. The still also stays on phones that can't draw 3D.
 - The lettering comes from our own site, in one small file, on the website and in the app. Nothing is fetched from Google any more, and the app opens without waiting for it.
