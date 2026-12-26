@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="../app/coin.svg" type="image/svg+xml">
+<title>Privacy · Akonta</title>
+<meta name="description" content="What Akonta keeps, where it goes, and your rights.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site/reading.css">
+</head>
+<body>
+<header><a class="logo" href="../"><img src="../app/coin.svg" alt="" width="28" height="28">Akonta</a></header>
+<main><h1>Privacy</h1><article id="words"><noscript>This page needs JavaScript. You can also ask for a copy at ragyamfi003@gmail.com.</noscript></article></main>
+<footer><a href="../">Home</a><a href="../terms/">Terms</a><a href="mailto:ragyamfi003@gmail.com">Contact</a></footer>
+<script type="module">
+// the same words the app shows (app/js/legal.js)
+import { privacyText } from "../app/js/legal.js";
+document.getElementById("words").innerHTML = privacyText();
+</script>
+</body>
+</html>

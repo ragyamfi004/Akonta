@@ -3,9 +3,9 @@
   /* "Ghana gold" (Robert chose it 22 Dec 2026, replacing violet): warm black, gold for actions, forest green and kente red,
      so money reads as gold, late reads as red, and the covers are colour, not the interface */
   --bg:#0b0906;--s1:#14110c;--s2:#1d1912;--s3:#28221a;--s4:#342c21;
-  --mat:rgba(29,25,18,.82);--matb:rgba(247,241,230,.08);
+  --mat:rgba(29,25,18,.95);--matb:rgba(247,241,230,.08);
   --line:rgba(247,241,230,.09);--line2:rgba(247,241,230,.05);
-  --ink:#f7f1e6;--ink2:rgba(247,241,230,.72);--mut:rgba(247,241,230,.48);
+  --ink:#f7f1e6;--ink2:rgba(247,241,230,.72);--mut:rgba(247,241,230,.54);
   --acc:#f2c14e;--acc2:#e3a92b;--deep:#0e4d36;--orchid:#2f9e6e;--accInk:#1a1206;
   --accSoft:color-mix(in srgb,var(--acc2) 16%,transparent);
   --red:#e8604a;--gold:#f2c14e;--green:#47c08a;--bubble:#0e4d36;--bubbleInk:#f7f1e6;
@@ -17,8 +17,8 @@
 }
 :root[data-theme=light]{
   --bg:#fbf8f1;--s1:#f4efe4;--s2:#efe8da;--s3:#e5dccb;--s4:#d6cab4;--mat:rgba(251,248,241,.84);--matb:rgba(29,24,17,.08);
-  --line:rgba(29,24,17,.09);--line2:rgba(29,24,17,.05);--ink:#1d1811;--ink2:rgba(29,24,17,.72);--mut:rgba(29,24,17,.5);
-  --acc:#9a6a0c;--acc2:#e0a526;--deep:#cfe8da;--orchid:#2f9e6e;--accInk:#1a1206;--red:#c4412c;--gold:#9a6a0c;--green:#1f8a5b;--bubble:#dcefe3;--bubbleInk:#1d1811;
+  --line:rgba(29,24,17,.09);--line2:rgba(29,24,17,.05);--ink:#1d1811;--ink2:rgba(29,24,17,.72);--mut:rgba(29,24,17,.68);
+  --acc:#80570a;--acc2:#e0a526;--deep:#cfe8da;--orchid:#2f9e6e;--accInk:#1a1206;--red:#a83322;--gold:#80570a;--green:#176b46;--bubble:#dcefe3;--bubbleInk:#1d1811;
   --sh:0 18px 40px -22px rgba(29,24,17,.35);--sh2:0 30px 70px -28px rgba(29,24,17,.4);color-scheme:light}
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -454,7 +454,7 @@ a.recov{border-left-color:var(--gold);text-decoration:none;margin-bottom:4px}a.r
 .prose{max-width:680px}
 .prose h2{font-size:17px;margin:20px 0 6px}
 .prose p,.prose li{font-size:14.5px;line-height:1.6;color:var(--ink2)}
-.prose b{color:var(--ink)}
+.prose b{color:var(--ink)}.prose a,.gcheck a{text-decoration:underline;text-underline-offset:3px}
 .prose ul{padding-left:20px}.prose li{margin-bottom:6px}
 .field textarea{width:100%;background:none;border:0;color:var(--ink);font:inherit;font-size:16px;resize:vertical;outline:none;padding:2px 0}
 /* shop health report: paper look on screen and when printed */

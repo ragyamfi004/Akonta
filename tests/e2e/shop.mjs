@@ -51,6 +51,9 @@ const dep = { id: "p0", saleId: "s1", customerId: "c1", amount: 200, paidOn: DAY
 const seed = async (page, more) => { await put(page, "customers", kwame); await put(page, "sales", fridge(more)); await put(page, "payments", dep); await again(page); };
 
 // ---------- records are not lost or miscounted ----------
+check("privacy and terms open, and name who to write to", async (page) => {
+  for (const h of ["privacy", "terms"]) { await go(page, `#/${h}`); ok((await page.textContent(".prose")).includes("Robert Adjei Gyamfi") && await page.$('.prose a[href^="mailto:"]'), h); }
+});
 check("double tap on Save sale records one sale", async (page) => {
   await toStep3(page, "Ama", "Kettle", "100", "150"); await page.click('[data-how="full"]'); await twice(page, "#save"); await page.waitForTimeout(500);
   eq([(await all(page, "sales")).length, (await all(page, "customers")).length, (await all(page, "payments")).length], [1, 1, 1], "sales, customers, payments");

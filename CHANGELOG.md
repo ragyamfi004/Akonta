@@ -4,6 +4,17 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Added (26 Dec): privacy, terms and consent
+- Privacy and Terms pages on the website and in the app (Settings → Terms), written once in `app/js/legal.js`. They name who runs Akonta, the other companies a phone contacts, and people's rights under Act 843.
+- Creating an account needs a clear "I agree", and the date of the terms is saved with it. The forms say what phone numbers are used for.
+- The website shows Privacy, Terms and Contact links.
+
+### Changed (26 Dec)
+- Website claims that no longer matched the app, or had no source we could find, are corrected.
+- Small text is easier to read, mostly in the light look, and sales on a customer's page read out fully in screen readers.
+- The backup picture search asks only for pictures a business may use.
+- Sample customers have numbers that no mobile phone in Ghana uses, so a test reminder can't reach a stranger.
+
 ### Added (25 Dec): sign-up, sign-in and syncing, for invited testers only
 - A gold cedi coin welcomes a new shop. The shop's name goes round its rim, with a ring of cloth woven from that name.
 - Everyone creates an account, with an email and password, then adds their shop, phone number and area. Forgotten passwords are reset by email.

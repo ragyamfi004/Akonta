@@ -1,6 +1,7 @@
 // Signing up, signing in and the online copy: the gold coin and the screens around it.
 // main.js hands over the few helpers these screens share with the rest of the app.
 import { coin, coinSide, spin } from "./coin.js";
+import { TERMS_DATE } from "./legal.js";
 
 const TICK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4.5 4.5L19 7"/></svg>`;
 const ROWS = [["customers", "Customers"], ["sales", "Sales"], ["payments", "Payments"], ["items", "Stock items"]];
@@ -56,23 +57,26 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
   const mountWelcome = () => { const c = $(".coin3"); if (c) spin(c); };
 
   // ---------- 2. create an account ----------
+  let typed = {}; // the name and email, kept while the terms are being read (never the password)
   async function create() {
     return form(back("#/welcome") + steps(1), "Create your account", "",
-      `${box("fullName", "Your full name", 'autocomplete="name" autocapitalize="words" maxlength="60"')}
-       ${box("email", "Email", 'type="email" inputmode="email" autocomplete="email" autocapitalize="off" maxlength="120"')}
+      `${box("fullName", "Your full name", `autocomplete="name" autocapitalize="words" maxlength="60" value="${esc(typed.fullName || "")}"`)}
+       ${box("email", "Email", `type="email" inputmode="email" autocomplete="email" autocapitalize="off" maxlength="120" value="${esc(typed.email || "")}"`)}
        ${secretBox("Password, 8 letters or more", "new-password")}
+       <label class="gcheck"><span>I agree to the <a href="#/terms">terms</a> and <a href="#/privacy">privacy page</a><small>Your details are used only to run your account, and are kept online in London</small></span><span class="switch"><input type="checkbox" name="agree" role="switch"><i aria-hidden="true"></i></span></label>
        <p class="err" role="alert"></p>
        ${online.testing ? `<p class="gnote"><b>This is the testers' version.</b> Use a made-up shop and made-up customers, not real people's details.</p>` : ""}
        <button class="btn pri" type="submit">Continue</button>
        <p class="fine">Already have an account? <a href="#/welcome/signin">Sign in</a></p>`);
   }
-  const mountCreate = () => wire(async (f, stop) => {
+  const mountCreate = () => { const g = $("#gForm"); g?.addEventListener("input", () => { typed = { fullName: g.fullName.value, email: g.email.value }; }); wire(async (f, stop) => {
     const name = tidy(f.fullName.value); if (!name) stop("fullName", "Type your name");
     const email = emailOf(f, stop), password = f.password.value;
     if (password.length < 8) stop("password", "Use at least 8 letters or numbers in your password");
-    if (!(await online.signUp({ name, email, password }))) { sentTo = email; sentWhy = "open"; location.hash = "#/welcome/email"; return true; }
-    await afterSignIn(); return true;
-  }, "Creating your account…");
+    if (!f.agree.checked) { f.agree.focus(); throw { message: "Read the terms and privacy page, then switch on “I agree”", own: true }; }
+    if (!(await online.signUp({ name, email, password, terms: TERMS_DATE }))) { sentTo = email; sentWhy = "open"; location.hash = "#/welcome/email"; return true; }
+    typed = {}; await afterSignIn(); return true;
+  }, "Creating your account…"); };
 
   // ---------- 3. sign in ----------
   async function signin() {
@@ -119,6 +123,7 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
        ${box("phone", "Phone number", `type="tel" inputmode="tel" autocomplete="tel" maxlength="20" value="${esc(s.phone || s.momo)}"`)}
        ${box("area", "Town or area", `autocomplete="address-level2" autocapitalize="words" maxlength="60" value="${esc(s.area || "")}"`)}
        <p class="err" role="alert"></p>
+       <p class="fine">Your number is saved with your account and shown as your MoMo number in reminders. You can change it in Settings.</p>
        <button class="btn pri" type="submit">Finish</button>
        <p class="fine">Signed in as ${esc(online.who().email)}. <button type="button" id="gOther">Not you?</button></p>`);
   }

@@ -1,6 +1,7 @@
 // Akonta app: a tiny hash router and one function per screen. Plain JS, no framework (decision 4).
 import * as db from "./db.js";
 import * as lock from "./lock.js";
+import { CONTACT, privacyText, termsText } from "./legal.js";
 import { instalmentPlan, lowestSafePrice, profitCheck, roundMoney } from "./maths.js";
 import { overview, customerState, saleState, todayISO, addDays, daysBetween, waNumber, parseAmount as num } from "./ledger.js";
 import { suggestTone } from "./rules.js";
@@ -477,6 +478,7 @@ async function customerSheet(existing, after) {
       <label class="field"><span>Area (optional)</span><input name="area" value="${esc(c.area)}" placeholder="Madina"></label>
       <label class="field"><span>Reminder language</span><select name="lang">${LANGS.map(([k, v]) => `<option value="${k}" ${lang === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
       <label class="field"><span>Note (optional)</span><input name="note" value="${esc(c.note)}" placeholder="Works at the market, pays on Fridays"></label>
+      <p class="hint">Ask before you save someone's number. Use it only for their account with you.</p>
       <p class="err" id="cerr"></p>
       <button class="btn pri" type="submit">Save</button>
     </form>`, (el) => {
@@ -535,7 +537,7 @@ async function customer(id) {
       ${checks}
     </div><div>
       <div class="h"><h2>All sales</h2><span class="meta">${sales.length}</span></div>
-      <div class="tracks plain">${sales.map((st) => `<div class="track tap ${st.balance > 0.004 ? "" : "is-done"}" role="button" tabindex="0" data-sale="${esc(st.sale.id)}" aria-label="Edit ${esc(goods(st.sale))}"><span class="no">${st.balance > 0.004 ? "₵" : "✓"}</span><span class="t"><b>${esc(goods(st.sale))}</b><small>sold ${nice(st.sale.soldOn)} · ${st.balance > 0.004 ? ghs(st.balance) + " left" : "paid up"}</small></span><span class="amt num">${ghs(st.sale.price)}</span></div>`).join("")}</div>
+      <div class="tracks plain">${sales.map((st) => `<div class="track tap ${st.balance > 0.004 ? "" : "is-done"}" role="button" tabindex="0" data-sale="${esc(st.sale.id)}" aria-description="Edit this sale"><span class="no">${st.balance > 0.004 ? "₵" : "✓"}</span><span class="t"><b>${esc(goods(st.sale))}</b><small>sold ${nice(st.sale.soldOn)} · ${st.balance > 0.004 ? ghs(st.balance) + " left" : "paid up"}</small></span><span class="amt num">${ghs(st.sale.price)}</span></div>`).join("")}</div>
       <a class="pillbtn wide" style="margin-top:12px" href="#/sale/new?c=${esc(c.id)}">${ico("plus")} New sale for ${esc(c.name.split(" ")[0])}</a>
     </div></div>`;
 }
@@ -746,35 +748,15 @@ async function reportView() {
 function mountReport() { $("#printBtn")?.addEventListener("click", () => print()); }
 
 // ---------- privacy, and reporting a problem ----------
-function privacyView() {
-  return `<div class="top"><a class="iconbtn" href="#/settings" aria-label="Back to settings">${ico("back")}</a><h1>Privacy</h1></div>
-    <article class="prose">
-      ${online.ready ? `<p><b>In short: your book is kept on this phone and under your Akonta account.</b> Only someone signed in to your account can open it.</p>
-      <h2>What your account keeps online</h2>
-      <ul><li>Your customers, sales, payments, stock, shop settings and change history are copied to Akonta's database in London (kept by a company called Supabase), so you can get them back if this phone is lost.</li>
-        <li>Your name, email address, phone number, shop name and area. Your password is stored scrambled, so nobody can read it.</li>
-        <li>No other shop can open your book. The person who runs Akonta's database could, and does so only to fix a problem you report.</li>
-        <li>Your PIN and the photos of your stock are never sent.</li>
-        <li>Settings → Account → Delete account removes all of it.</li></ul>` : `<p><b>In short: your records stay on this phone.</b> Akonta has no account and no server. Nobody at Akonta can see your customers, sales or payments.</p>`}
-      <h2>What Akonta keeps</h2>
-      <ul><li>Customers: name, phone number, area, note and reminder language.</li><li>Sales, payment plans and payments.</li><li>Stock items and their photos.</li><li>Your settings, your PIN (only as a scrambled code, never the PIN itself) and the change history.</li></ul>
-      <h2>Where it goes</h2>
-      <ul><li><b>Nowhere, ${online.ready ? "apart from your account" : "unless you send it"}.</b> Everything else is stored inside this phone's browser.</li>
-        <li><b>Reminders</b> open WhatsApp with the message ready. You choose to press send, and WhatsApp's own privacy rules apply from there.</li>
-        <li><b>Backups</b> are files you save or share. With a backup password, only someone who knows it can open them. Without one, anyone who has the file can read your book.</li>
-        <li><b>Find online</b> (stock photos) sends only the item's name to the Wikimedia Commons picture search, or to Openverse if that one is busy. Nothing about your customers is sent.</li></ul>
-      <h2>Your customers' information</h2>
-      <p>You are looking after other people's details. Ask before you save a customer's number, use it only for their account with you, and delete customers you no longer deal with.</p>
-      <h2>Deleting</h2>
-      <p>Settings → Data → Delete everything removes every record from this phone. Uninstalling Akonta or clearing the browser's data does the same, so save a backup first.</p>
-      <h2>Keeping it safe</h2>
-      <p>Turn on the PIN lock in Settings. The PIN keeps other people out of the app, but it doesn't encrypt the phone's storage, so also keep your phone itself locked.</p>
-      <p class="hint">Last updated 23 December 2026.</p>
-    </article>`;
-}
+const reading = (title, text) => `<div class="top"><a class="iconbtn" href="#/settings" aria-label="Back to settings">${ico("back")}</a><h1>${title}</h1></div><article class="prose">${text}</article>`;
+const privacyView = () => reading("Privacy", privacyText({ accounts: online.ready }));
+const termsView = () => reading("Terms", termsText({ accounts: online.ready }));
+// both can be read before signing in: then Back goes to where the person was
+const mountReading = async () => { if (await account.locked()) { $(".top .iconbtn").href = readFrom; document.body.classList.add("reading"); } };
+let readFrom = "#/welcome";
 // Who receives problem reports on WhatsApp (international format, e.g. "233241234567"). Empty: WhatsApp asks which chat.
 const SUPPORT_WA = "";     // the owner's WhatsApp number, country code first with no + (e.g. 233241234567)
-const SUPPORT_EMAIL = "ragyamfi003@gmail.com";  // the support email address
+const SUPPORT_EMAIL = CONTACT;  // the support email address
 function reportProblemSheet() {
   openSheet(`<h2 id="sheetTitle">Report a problem</h2>
     <form id="rpf" class="stack" novalidate>
@@ -1504,8 +1486,9 @@ async function fromCommons(term) {
     return { thumb: secure(x.thumburl), title: p.title.replace(/^File:|\.\w+$/g, ""), credit: [plain(m.Artist?.value), plain(m.LicenseShortName?.value), "Wikimedia Commons"].filter(Boolean).join(", ") };
   });
 }
+// only pictures a business may use and shrink
 async function fromOpenverse(term) {
-  const d = await askFor(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(term)}&page_size=12&mature=false`);
+  const d = await askFor(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(term)}&page_size=12&mature=false&license_type=commercial,modification`);
   return (d.results || []).filter((x) => x.thumbnail).map((x) => ({ thumb: secure(x.thumbnail), title: x.title || term,
     credit: `${x.creator ? x.creator + ", " : ""}${String(x.license || "").toUpperCase() === "CC0" ? "CC0" : "CC " + String(x.license || "").toUpperCase()} ${x.license_version || ""}`.trim() }));
 }
@@ -1662,6 +1645,7 @@ async function settingsView(open) {
     <div class="list setlist" style="margin-top:14px"><button class="li" type="button" id="tourRow"><span class="av" style="background:var(--s3)">${ico("search")}</span><span class="t"><b>Show me around</b><small>A one-minute tour for anyone new in the shop</small></span><span class="a chev" aria-hidden="true">›</span></button>
       <a class="li" href="#/history"><span class="av" style="background:var(--s3)">${ico("clock")}</span><span class="t"><b>Change history</b><small>Every sale, payment and change, with the time</small></span><span class="a chev" aria-hidden="true">›</span></a>
       <a class="li" href="#/privacy"><span class="av" style="background:var(--s3)">${ico("lock")}</span><span class="t"><b>Privacy</b><small>What Akonta keeps, and where</small></span><span class="a chev" aria-hidden="true">›</span></a>
+      <a class="li" href="#/terms"><span class="av" style="background:var(--s3)">${ico("edit")}</span><span class="t"><b>Terms</b><small>The rules for using Akonta</small></span><span class="a chev" aria-hidden="true">›</span></a>
       <button class="li" type="button" id="reportBtn"><span class="av" style="background:var(--s3)">${ico("wa")}</span><span class="t"><b>Report a problem</b><small>Tell us what went wrong, by email</small></span><span class="a chev" aria-hidden="true">›</span></button></div>`;
   return `<div class="top"><a class="iconbtn" href="#/settings" aria-label="Back to settings">${ico("back")}</a><h1>${g[2]}</h1></div>
     <form id="setf" novalidate>${G[open]}</form>`;
@@ -1766,8 +1750,9 @@ async function loadSample() {
   for (const r of await db.all("customers")) r.sample && !real.some((s) => s.customerId === r.id) ? changes.push(["customers", "del", r.id]) : kept.customers.push(r);
   for (const r of await db.all("items")) r.sample && !real.some((s) => s.itemId === r.id) ? changes.push(["items", "del", r.id]) : kept.items.push(r);
   const t = todayISO(), d = (n) => addDays(t, n);
-  const people = [["Kwame Mensah", "0241234567", "Madina"], ["Efua Asante", "0209876543", "Adenta"], ["Yaw Boateng", "0551112222", "Madina"], ["Abena Owusu", "0273334444", "Legon"],
-    ["Ama Serwaa", "0245556666", "Dome"], ["Kofi Asare", "0207778888", "Adenta"]];
+  // 021 is not a mobile prefix in Ghana, so a sample reminder can't reach a real person
+  const people = [["Kwame Mensah", "0210000001", "Madina"], ["Efua Asante", "0210000002", "Adenta"], ["Yaw Boateng", "0210000003", "Madina"], ["Abena Owusu", "0210000004", "Legon"],
+    ["Ama Serwaa", "0210000005", "Dome"], ["Kofi Asare", "0210000006", "Adenta"]];
   const ids = [];
   for (const [name, phone, area] of people) { const have = kept.customers.find((c) => sameName(c.name, name)); if (have) { ids.push(have.id); continue; } const id = db.uid(); ids.push(id); add("customers", { id, name, phone, area, createdAt: Date.now(), sample: true }); }
   const mk = (ci, item, cost, price, deposit, soldOffset, count, paidRows, lateBy = 0) => {
@@ -1848,7 +1833,8 @@ const routes = [
   [/^#\/settings(?:\/(\w+))?$/, "settings", (m) => settingsView(m[1]), mountSettings],
   [/^#\/history$/, "settings", () => historyView(), null],
   [/^#\/report$/, "insights", () => reportView(), mountReport],
-  [/^#\/privacy$/, "open", () => privacyView(), async () => { if (await account.locked()) { $(".top .iconbtn").href = "#/welcome"; document.body.classList.add("reading"); } }],
+  [/^#\/privacy$/, "open", () => privacyView(), mountReading],
+  [/^#\/terms$/, "open", () => termsView(), mountReading],
 ];
 // The screen someone is on, kept so that a phone that closes Akonta in the background can bring them back to it
 const BACK_WITHIN = 30 * 60000;
@@ -1880,7 +1866,7 @@ async function render() {
   }
   if (mine !== turn || !html) return; // an empty page means: go to another one instead
   shownDay = todayISO(); keepPlace();
-  const changed = hash !== lastRoute; lastRoute = hash;
+  const changed = hash !== lastRoute; if (route[1] === "gate") readFrom = hash; lastRoute = hash;
   const swap = () => { document.body.classList.toggle("gated", route[1] === "gate"); document.body.classList.remove("reading"); view.innerHTML = `<div class="${changed ? "view" : ""}">${html}</div>`; view.dataset.screen = hash.startsWith("#/customer/") ? "album" : route[1]; };
   // smooth page change where the browser supports it (cheap: the browser does the animation)
   if (changed && document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
