@@ -1,5 +1,6 @@
 // The words of the Privacy and Terms pages. The app and the website both show these, so they can never say different things.
 // If Akonta starts keeping or sending anything new, change this file in the same release.
+import { HOST } from "./place.js";
 export const CONTACT = "ragyamfi003@gmail.com";
 export const TERMS_DATE = "2026-12-26"; // saved with each new account, so it is clear which terms were agreed to
 const UPDATED = "26 December 2026";
@@ -27,7 +28,7 @@ export const privacyText = ({ accounts = false } = {}) => `
     <li><b>Report a problem</b> opens your email app with your message and your phone's app details. No customer records are added.</li></ul>
   <h2>Other companies your phone contacts</h2>
   <p>Like every website, these see your phone's internet address when it connects to them. None of them gets your records.</p>
-  <ul><li><b>GitHub</b> stores the website and the app, and sends them to your phone.</li>
+  <ul><li><b>${HOST}</b> stores ${HOST === "GitHub" ? "the website and the app, and sends them" : "this version of the app, and sends it"} to your phone.</li>
     <li><b>Find online</b> (stock photos) sends only the item's name to the Wikimedia Commons picture search, or to Openverse if that one is busy.</li></ul>
   <h2>Cookies</h2>
   <p>Akonta uses no cookies, no adverts and no visitor tracking. The app saves only what it needs to work: your book${accounts ? ", your sign-in" : ""} and the page you were on.</p>
