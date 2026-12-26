@@ -28,7 +28,6 @@ export const privacyText = ({ accounts = false } = {}) => `
   <h2>Other companies your phone contacts</h2>
   <p>Like every website, these see your phone's internet address when it connects to them. None of them gets your records.</p>
   <ul><li><b>GitHub</b> stores the website and the app, and sends them to your phone.</li>
-    <li><b>Google Fonts</b> sends the lettering, the first time you open them.</li>
     <li><b>Find online</b> (stock photos) sends only the item's name to the Wikimedia Commons picture search, or to Openverse if that one is busy.</li></ul>
   <h2>Cookies</h2>
   <p>Akonta uses no cookies, no adverts and no visitor tracking. The app saves only what it needs to work: your book${accounts ? ", your sign-in" : ""} and the page you were on.</p>

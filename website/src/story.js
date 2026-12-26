@@ -7,20 +7,12 @@ import { roundedRect, coinTexture } from "./scene.js";
 import { drawCloth } from "../../app/js/cloth.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const smooth = (t) => t * t * (3 - 2 * t);
-// scroll progress 0..1 -> position between beats 0..1, holding still for a while on each beat
-export function beatPos(p) {
-  const hold = 0.25;
-  if (p < hold) return 0;
-  if (p < 1 - hold) return smooth((p - hold) / (1 - 2 * hold));
-  return 1;
-}
 // pick the two keyframes around beat position b (one keyframe per beat) and how far between them we are
 const pick = (b, k) => { const i = Math.max(0, Math.min(k.length - 2, Math.floor(b))); return [k[i], k[i + 1], Math.max(0, Math.min(1, b - i))]; };
 const num = (b, k) => { const [x, y, t] = pick(b, k); return x + (y - x) * t; };
 const vec = (b, k, out) => { const [x, y, t] = pick(b, k); return out.copy(x).lerp(y, t); };
 
-export function mountStory(canvas, { screen, beat, onFrame, onFail } = {}) {
+export function mountStory(canvas, { screen, beat, onFail } = {}) {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2, alpha: true, powerPreference: "high-performance" }); }
   catch (e) { onFail && onFail(e); return () => {}; }
@@ -89,7 +81,9 @@ export function mountStory(canvas, { screen, beat, onFrame, onFail } = {}) {
   phone.add(new THREE.Mesh(pg, new THREE.MeshStandardMaterial({ color: 0x1d1912, metalness: 0.85, roughness: 0.25 })));
   const sg = new THREE.ShapeGeometry(roundedRect(W - 0.16, H - 0.16, 0.28), 24), uv = sg.attributes.uv, sp = sg.attributes.position;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, sp.getX(i) / (W - 0.16) + 0.5, sp.getY(i) / (H - 0.16) + 0.5);
-  const screenTex = new THREE.Texture(screen); screenTex.colorSpace = THREE.SRGBColorSpace; screenTex.anisotropy = 4; screenTex.needsUpdate = true;
+  const screenTex = new THREE.Texture(); screenTex.colorSpace = THREE.SRGBColorSpace; screenTex.anisotropy = 4;
+  // the phone comes later on the page, so nothing waits for its picture
+  screen.decode().then(() => { screenTex.image = screen; screenTex.needsUpdate = true; if (!running) frame(0); }).catch(() => {});
   const scr = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false }));
   scr.position.z = D / 2 + 0.065; phone.add(scr); world.add(phone);
 
@@ -157,8 +151,6 @@ export function mountStory(canvas, { screen, beat, onFrame, onFail } = {}) {
       c.rotation.set(1.1 + Math.sin(t * 0.5 + u.ph) * 0.3, t * 0.6 + u.ph, 0.3);
     }
     renderer.render(scene, camera);
-
-    if (onFrame) onFrame({ beat: b });
   }
   // When nobody scrolls or moves the mouse for 1.5 s, only the gentle drift is left, so draw every other frame.
   // If frames still come slowly, lower the pixel budget one step (at most twice).

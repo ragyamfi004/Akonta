@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const { chromium } = createRequire(import.meta.url)("playwright");
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json" };
 // a tiny web server that can be made slow, broken, or serve a changed file; each worker has its own
 const live = (s) => s.replace("akonta-dev\";", "akonta-test\";"); // like the deployed site, where the version is filled in
 async function serve() {
@@ -354,6 +354,17 @@ check("website: the price check gives the app's own answers", async (page) => {
   await page.fill("#try [name=months]", "0"); await page.fill("#try [name=price]", "1667.50"); eq(await says(), "GH₵1,667.50 works. You keep GH₵217.50.", "paid now"); await page.fill("#try [name=cost]", "abc"); eq(await says(), "Type what you paid.", "not a number");
 });
 
+check("website: the cedi shows as a picture until the 3D is ready, and nothing comes from other sites", async (page) => {
+  const away = []; page.on("request", (r) => { if (/^http/.test(r.url()) && !r.url().startsWith(new URL("/", page.url()).origin)) away.push(r.url()); });
+  await page.route("**/hero.js", (r) => r.abort()); await site(page); await page.waitForFunction(() => document.querySelector(".poster img").naturalWidth > 0);
+  const gap = () => page.evaluate(() => { const c = document.querySelector("#cap").getBoundingClientRect().bottom, m = getComputedStyle(document.querySelector(".poster")).clipPath.match(/[\d.]+/); return Math.round(Number(m[0]) - c); });
+  eq(await gap(), 14, "space between the words and the cloth"); eq(away, [], "other sites");
+});
+check("website: every picture on the page is there", async (page) => {
+  await site(page); eq(await page.evaluate(async () => { const bad = []; for (const i of document.images) { i.loading = "eager"; await i.decode().catch(() => bad.push(i.src)); } return bad; }), [], "missing");
+});
+check("the app's lettering is its own", async (page) => { ok(await page.evaluate(async () => { await document.fonts.ready; return [...document.fonts].some((f) => f.family === "Archivo" && f.status === "loaded"); }), "Archivo didn't load"); });
+
 // ---------- run ----------
 const only = process.argv[2], browser = await chromium.launch(), todo = checks.filter((x) => !only || x.name.includes(only)), total = todo.length;
 let bad = 0;
@@ -362,7 +373,6 @@ async function worker() {
   for (let c; (c = todo.shift());) {
     Object.assign(net, { delay: 0, status: 0, swap: {} });
     const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true, serviceWorkers: c.opts.sw ? "allow" : "block" });
-    await ctx.route(/fonts\.g/, (r) => r.abort());
     const page = await ctx.newPage(), errors = []; page.on("pageerror", (e) => errors.push(e.message)); page.setDefaultTimeout(4000);
     try {
       await page.goto(url + "?notour"); await page.waitForSelector("#view h1"); await page.waitForTimeout(150);

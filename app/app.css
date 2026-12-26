@@ -1,4 +1,5 @@
 /* Akonta app. Look: a shop's account book and its cloth, dark first, Ghana gold colours. See docs/DESIGN_SYSTEM.md */
+@font-face{font-family:Archivo;src:url(archivo.woff2) format("woff2");font-weight:400 800;font-stretch:100% 112%;font-display:swap}
 :root{
   /* "Ghana gold" (Robert chose it 22 Dec 2026, replacing violet): warm black, gold for actions, forest green and kente red,
      so money reads as gold, late reads as red, and the covers are colour, not the interface */

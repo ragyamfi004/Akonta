@@ -1,5 +1,6 @@
 // The two things a visitor can try on the website itself. Kept apart from the 3D so they work straight away, and without it.
 import { edge } from "../../app/js/cloth.js";
+import { scrollBeat } from "./beats.js";
 import { lowestSafePrice, profitCheck, waitingCost, roundMoney } from "../../app/js/maths.js";
 const $ = (id) => document.getElementById(id);
 const tidy = (s) => s.trim().replace(/\s+/g, " ").slice(0, 60);
@@ -36,3 +37,25 @@ function sum() {
   v.textContent = real < 0 ? `At GH₵${whole(price)} you lose GH₵${whole(roundMoney(-real))}.` : real >= cost * target - 0.005 ? `GH₵${whole(price)} works. You keep GH₵${whole(roundMoney(real))}.` : `At GH₵${whole(price)} you keep only GH₵${whole(roundMoney(real))}.`;
 }
 f.addEventListener("input", sum); f.addEventListener("submit", (e) => e.preventDefault()); sum();
+
+// 3. The words over the 3D: each beat's text fades and slides in near its beat, and only the visible one takes clicks
+const copies = [...document.querySelectorAll(".beat-copy")], beat = scrollBeat();
+let lastB = -1;
+function words() {
+  const b = beat(); if (Math.abs(b - lastB) < 0.002) return; // nothing moved: leave the page alone
+  lastB = b;
+  copies.forEach((el, i) => {
+    const w = Math.max(0, 1 - Math.abs(b - i) * 2.2);
+    el.style.opacity = w.toFixed(3); el.style.transform = `translateY(${((b - i) * -40).toFixed(1)}px)`;
+    el.inert = w < 0.5; el.setAttribute("aria-hidden", w < 0.5 ? "true" : "false");
+  });
+}
+addEventListener("scroll", words, { passive: true }); addEventListener("resize", words); words();
+// phones: the still picture of the cloth starts right below the first words, as the 3D's does
+const pin = document.querySelector(".pin"), cut = () => pin.style.setProperty("--cut", `${pin.querySelector(".beat-copy").offsetTop + $("cap").offsetTop + $("cap").offsetHeight + 14}px`);
+new ResizeObserver(cut).observe($("cap")); addEventListener("resize", cut);
+
+// 4. The 3D is the biggest download, so it comes last, after the words, lettering and pictures
+const load3d = () => { const s = document.createElement("script"); s.type = "module"; s.src = new URL("hero.js", import.meta.url).href; document.head.append(s); };
+const soon = () => ("requestIdleCallback" in window ? requestIdleCallback(load3d, { timeout: 1500 }) : setTimeout(load3d, 200));
+if (document.readyState === "complete") soon(); else addEventListener("load", soon, { once: true });
