@@ -1,4 +1,5 @@
 // Akonta app: a tiny hash router and one function per screen. Plain JS, no framework (decision 4).
+import { cover, edge } from "./cloth.js";
 import * as db from "./db.js";
 import * as lock from "./lock.js";
 import { CONTACT, privacyText, termsText } from "./legal.js";
@@ -22,37 +23,10 @@ const daysLate = (n) => `${n} day${n === 1 ? "" : "s"} late`;
 const ico = (n) => `<svg class="ico"><use href="#i-${n}"/></svg>`;
 const initials = (n) => String(n || "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 const nice = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-// Every customer gets their own "album artwork": a soft mesh of three colours picked from their name
-const ART = [ // woven covers: flat cloth colours (base, band, thread), no gradients
-  ["#1f8a5b", "#f2c14e", "#0b0906"], ["#c43d28", "#f2c14e", "#0b0906"], ["#e3a92b", "#0e4d36", "#c43d28"], ["#0e4d36", "#e3a92b", "#f7f1e6"],
-  ["#2a2219", "#e3a92b", "#1f8a5b"], ["#a8321f", "#0e4d36", "#f2c14e"], ["#f2c14e", "#2a2219", "#c43d28"], ["#174f3a", "#f7f1e6", "#e3a92b"], ["#5a2a14", "#f2c14e", "#1f8a5b"]];
-const hashOf = (name) => { let h = 0; for (const ch of String(name)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
-// Each customer's cover is a small woven cloth: flat colour, bands and blocks picked from their name. No gradients.
-const light = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 150; };
-const weave = (name) => {
-  const h = hashOf(name), [a, b, c] = ART[h % ART.length], kind = (h >> 4) % 3, k = (h >> 7) % 4;
-  let g = "";
-  if (kind === 0) { // bands across the top, like strip cloth
-    g = `<rect y="0" width="100" height="${18 + k * 3}" fill="${b}"/><rect y="${22 + k * 3}" width="100" height="5" fill="${c}"/><rect y="${31 + k * 3}" width="100" height="9" fill="${b}"/>`
-      + [0, 1, 2, 3, 4].map((i) => `<rect x="${i * 22 + 4}" y="${4 + k}" width="10" height="10" fill="${c}"/>`).join("");
-  } else if (kind === 1) { // blocks in the top right, like a kente square
-    g = `<rect x="46" y="0" width="54" height="54" fill="${b}"/><rect x="46" y="0" width="27" height="27" fill="${c}"/><rect x="73" y="27" width="27" height="27" fill="${c}"/>`
-      + `<rect x="0" y="58" width="100" height="4" fill="${b}"/><rect x="${10 + k * 6}" y="0" width="4" height="100" fill="${c}" opacity=".9"/>`;
-  } else { // rings from one corner
-    g = [70, 54, 38, 22].map((r, i) => `<circle cx="100" cy="0" r="${r + k * 2}" fill="${i % 2 ? a : (i === 0 ? b : c)}"/>`).join("");
-  }
-  const svg = encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'>${g.replace(/"/g, "'")}</svg>`).replace(/'/g, "%27");
-  return { bg: `${a} url('data:image/svg+xml,${svg}') center/cover`, ink: light(a) ? "#14110c" : "#fff" };
-};
-const grad = (name) => weave(name).bg;
-// the same cloth as a long narrow strip: the edge of a page
-const strip = (name) => {
-  const h = hashOf(name), [a, b, c] = ART[h % ART.length].map((x) => (x === "#f7f1e6" ? "#2a2219" : x)), k = (h >> 7) % 4; // cream would look like a hole on the light page
-  const g = `<rect width='132' height='12' fill='${a}'/><rect width='${30 + k * 4}' height='12' fill='${b}'/><rect x='6' y='3' width='6' height='6' fill='${c}'/><rect x='18' y='3' width='6' height='6' fill='${c}'/><rect x='${56 + k * 4}' width='4' height='12' fill='${b}'/><rect x='${64 + k * 4}' width='12' height='12' fill='${c}'/><rect x='${80 + k * 4}' width='4' height='12' fill='${b}'/>`;
-  return `${a} url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='132' height='12'>${g}</svg>`).replace(/'/g, "%27")}")`;
-};
-const cloth = (name) => `<div class="cloth" style='background:${strip(name)}' aria-hidden="true"></div>`;
-const artTile = (name, cls = "") => { const w = weave(name); return `<span class="art ${cls}" style="background:${w.bg};--artInk:${w.ink}" aria-hidden="true"><i>${esc(initials(name))}</i></span>`; };
+// Every customer and item has a cover: their own cloth, woven from the name (see cloth.js)
+const grad = (name) => { const c = cover(name, true); return `${c.bg};color:${c.ink}`; };
+const cloth = (name) => `<div class="cloth" style="background:${edge(name)}" aria-hidden="true"></div>`;
+const artTile = (name, cls = "") => { const w = cover(name, cls === "sm"); return `<span class="art ${cls}" style="background:${w.bg};--artInk:${w.ink}" aria-hidden="true"><i>${esc(initials(name))}</i></span>`; };
 const statusWord = (c) => c.status === "late" ? `<span class="late">${daysLate(c.daysLate)}</span>` : c.status === "due" ? `<span class="dueC">Due ${nice(c.worst.next.due)}</span>` : c.status === "paid" ? `<span class="okC">Paid up</span>` : `<span class="okC">On track</span>`;
 
 // The one celebration in the app: the gold cedi coin flips once when a payment is recorded.
@@ -262,7 +236,7 @@ async function saveBackup() {
 }
 // The backup password. The backup is drawn as the shop's own account book: bound in its woven cloth, and tied shut with
 // a gold band and the cedi coin once the password is good.
-const book = (s, tied) => `<div class="tbook" data-tied="${tied}" aria-hidden="true"><span class="tcloth" style="background:${weave(s.shopName || "Akonta").bg}"></span><span class="tlabel"><b>${esc(s.shopName || "Akonta")}</b><i></i><i></i></span><span class="tband"></span><img class="tcoin" src="coin.svg" alt=""></div>`;
+const book = (s, tied) => `<div class="tbook" data-tied="${tied}" aria-hidden="true"><span class="tcloth" style="background:${cover(s.shopName || "Akonta").bg}"></span><span class="tlabel"><b>${esc(s.shopName || "Akonta")}</b><i></i><i></i></span><span class="tband"></span><img class="tcoin" src="coin.svg" alt=""></div>`;
 const passLine = (name, label, auto) => `<label class="tline-in"><span>${label}</span><input name="${name}" type="password" autocomplete="${auto}" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="100"></label>`;
 const showWords = (el, f) => $("#tShow", el).addEventListener("click", (e) => { const on = e.target.getAttribute("aria-pressed") !== "true"; e.target.setAttribute("aria-pressed", on); e.target.textContent = on ? "Hide" : "Show"; f.querySelectorAll("input").forEach((i) => { i.type = on ? "text" : "password"; }); });
 // opens a sheet and waits for an answer; closing it any other way answers null
@@ -396,7 +370,7 @@ async function home() {
   const head = `<header class="lt"><div><small class="eyebrow">${dateLine}</small><h1>Today</h1></div>${await account.homeLine()}</header>`;
   if (!data.customers.length) {
     return `${head}
-      <section class="feature empty-feature"><small class="eyebrow">Akwaaba${name}</small><h2>Your debt book is empty</h2><p>Record a sale on credit and Akonta keeps every payment, tells you who to chase, and checks your price.</p>
+      <section class="feature empty-feature">${cloth(s.shopName || "Akonta")}<small class="eyebrow">Akwaaba${name || (s.shopName ? ", " + esc(s.shopName) : "")}</small><h2>Your debt book is empty</h2><p>Record a sale on credit and Akonta keeps every payment, tells you who to chase, and checks your price.</p>
         <div class="pills"><a class="pillbtn pri" href="#/sale/new?fresh">${ico("plus")} New sale</a><button class="pillbtn" id="sample">Try a sample shop</button><button class="pillbtn" id="tourBtn">Show me around</button></div></section>`;
   }
   const states = data.customers.map((c) => customerState(c, data.sales, data.payments, data.today));
@@ -1778,7 +1752,7 @@ async function loadSample() {
 async function upNext(hash) {
   const bar = $("#upnext"); if (!bar) return;
   const hide = () => { bar.hidden = true; document.body.classList.remove("has-upnext"); };
-  if (!/^#\/?$|^#\/customers$/.test(hash)) { hide(); return; }
+  if (hash !== "#/customers") { hide(); return; } // Home already starts with who to chase
   const data = await load(), c = overview(data, data.today).chase[0];
   if (!c) { hide(); return; }
   const late = c.status === "late";
@@ -1906,6 +1880,11 @@ function startSyncing() {
 (async () => {
   backToPlace();
   applyTheme((await db.settings()).theme);
+  // a shop name typed on the website comes along, once, into a book that is still empty (it never leaves this phone)
+  try {
+    const typed = !named("") && localStorage.getItem("akonta-shop-name");
+    if (typed) { localStorage.removeItem("akonta-shop-name"); if (!(await db.settings()).shopName && !(await db.all("customers")).length) await db.patchSettings({ shopName: tidy(typed).slice(0, 60) }); }
+  } catch {}
   if ((await db.settings()).pin) lockNow();
   if (!(await db.persistent())) $("#banner").innerHTML = `<div class="banner">${inPreview ? "Preview mode: this browser can't save data here, so nothing is kept after you close it." : "Akonta can't save on this phone right now, so nothing you record will be kept. Close it, free some space, then open it again."}</div>`;
   await db.repair().catch(() => {});

@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { roundedRect, coinTexture } from "./scene.js";
+import { drawCloth } from "../../app/js/cloth.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -51,6 +52,37 @@ export function mountStory(canvas, { screen, beat, onFrame, onFail } = {}) {
   const stroke = new THREE.Mesh(new THREE.BoxGeometry(0.3, 5, 0.94), gold); stroke.rotation.z = -0.12; stroke.position.x = 0.1; cedi.add(stroke);
   world.add(cedi);
 
+  // the shop's own cloth, hanging behind the gold. Typing a name weaves a new one over it, row by row
+  const CW = 70, CH = 60, PX = small ? 8 : 12, clothCanvas = document.createElement("canvas"); clothCanvas.width = CW * PX; clothCanvas.height = CH * PX;
+  const cg2 = clothCanvas.getContext("2d"), clothTex = new THREE.CanvasTexture(clothCanvas); clothTex.colorSpace = THREE.SRGBColorSpace; clothTex.anisotropy = 8;
+  const clothGeo = new THREE.PlaneGeometry(10.5, 9, small ? 28 : 48, small ? 16 : 26), flat = clothGeo.attributes.position.array.slice();
+  const clothMesh = new THREE.Mesh(clothGeo, new THREE.MeshStandardMaterial({ map: clothTex, color: 0xb4b4b4, toneMapped: false, roughness: 0.95, metalness: 0, envMapIntensity: 0.12, side: THREE.DoubleSide }));
+  // the cloth starts where the words end, with a clean cut edge: x from the left on wide screens, y from the bottom on phones
+  const cut = { value: new THREE.Vector2(0, 1e6) };
+  clothMesh.material.onBeforeCompile = (sh) => { sh.uniforms.cut = cut; sh.fragmentShader = "uniform vec2 cut;\n" + sh.fragmentShader.replace("#include <clipping_planes_fragment>", "if (gl_FragCoord.x < cut.x || gl_FragCoord.y > cut.y) discard;\n#include <clipping_planes_fragment>"); };
+  world.add(clothMesh);
+  let weaving = null;
+  function weave(name, now = false) {
+    weaving = { name, row: 0 };
+    if (now || reduced) { drawCloth(cg2, name, { cols: CW, rows: CH, s: PX }); clothTex.needsUpdate = true; weaving = null; }
+  }
+  function weaveOn(dt) {
+    if (!weaving) return;
+    const to = Math.min(CH, weaving.row + Math.max(1, Math.round(dt * 75)));
+    drawCloth(cg2, weaving.name, { cols: CW, rows: CH, from: weaving.row, to, s: PX });
+    if (to < CH) { cg2.fillStyle = "#f3ead7"; cg2.fillRect(0, to * PX, CW * PX, PX / 2); } // the thread being laid
+    clothTex.needsUpdate = true; weaving.row = to; if (to >= CH) weaving = null;
+  }
+  // folds: long soft waves running down the cloth, a little stronger toward the free edge
+  function drape(time) {
+    const a = clothGeo.attributes.position.array;
+    for (let i = 0; i < a.length; i += 3) {
+      const x = flat[i], y = flat[i + 1], down = (4.5 - y) / 9;
+      a[i + 2] = (Math.sin(x * 1.5 + y * 0.18 + time * 0.55) * 0.2 + Math.sin(x * 0.7 - time * 0.4 + y * 0.35) * 0.24) * (0.45 + down);
+    }
+    clothGeo.attributes.position.needsUpdate = true; clothGeo.computeVertexNormals();
+  }
+
   // phone showing a real picture of the app
   const phone = new THREE.Group(), W = 2.05, H = 4.25, D = 0.22;
   const pg = new THREE.ExtrudeGeometry(roundedRect(W, H, 0.34), { depth: D, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 6, curveSegments: 24 }); pg.translate(0, 0, -D / 2);
@@ -68,12 +100,13 @@ export function mountStory(canvas, { screen, beat, onFrame, onFail } = {}) {
   const coinGroup = new THREE.Group(); world.add(coinGroup);
   const coins = coinSpots.map(([x, y, z], i) => { const m = new THREE.Mesh(coinGeo, [edge, face, face]); m.userData = { x, y, z, ph: i * 1.3 }; coinGroup.add(m); return m; });
 
-  // poses per beat: 0 the gold cedi, 1 the phone and the cedi together
+  // poses per beat: 0 the gold cedi on the cloth, 1 the phone and the cedi together
   const P = {
     cam: [V(0.4, 0.8, 5.2), V(0.3, 1.6, 13.5)], look: [V(0.6, 0.6, -2.6), V(0.3, -0.2, -1)],
     cedi: [V(0.6, 0.6, -2.6), V(3.2, 0.5, -2)], cediS: [0.8, 0.8], cediRy: [-0.45, -0.6],
     phone: [V(-0.4, -9, 0.6), V(-0.5, 0.05, 0.6)], phoneRy: [0.9, 0.3],
     coins: [V(0, -9, 0), V(0, 0, 0)],
+    cloth: [V(2.1, 0.6, -5.2), V(2.6, 0.6, -5.6)],
   };
   const look = V(0, 0, 0);
 
@@ -89,6 +122,11 @@ export function mountStory(canvas, { screen, beat, onFrame, onFail } = {}) {
     // desktop: push the scene right so the words on the left stay clear; phone: push it down below the words
     if (portrait) camera.setViewOffset(w, h, 0, -h * 0.17, w, h); else camera.setViewOffset(w, h, -w * 0.19, 0, w, h);
     camera.updateProjectionMatrix();
+    const words = canvas.closest(".pin")?.querySelector(".shop"), pr = renderer.getPixelRatio();
+    if (words) {
+      const c = canvas.getBoundingClientRect(), a = words.getBoundingClientRect(), z = (words.parentElement.querySelector("small") || words).getBoundingClientRect();
+      cut.value.set(portrait ? 0 : (a.right - c.left + 30) * pr, portrait ? (c.bottom - z.bottom - 14) * pr : 1e6);
+    }
   }
   const ro = new ResizeObserver(() => { resize(); frame(0); }); ro.observe(canvas);
 
@@ -108,6 +146,7 @@ export function mountStory(canvas, { screen, beat, onFrame, onFail } = {}) {
     cedi.scale.setScalar(num(b, P.cediS) * sk * (portrait ? 1 - 0.3 * first : 1)); if (portrait) cedi.position.y -= first * 0.9;
     cedi.rotation.set(0.1 + cur.y * 0.25, num(b, P.cediRy) + Math.sin(t * 0.3) * 0.15 + cur.x * 0.5, 0);
 
+    vec(b, P.cloth, clothMesh.position); clothMesh.position.x *= sx; if (!reduced || dt === 0) drape(t); weaveOn(dt);
     vec(b, P.phone, phone.position); phone.position.x *= sx; phone.position.y += Math.sin(t * 0.8) * 0.05;
     phone.rotation.set(0.04 + cur.y * 0.12, num(b, P.phoneRy) + cur.x * 0.3, 0); phone.scale.setScalar(portrait ? 1.12 : 1.18);
 
@@ -148,6 +187,8 @@ export function mountStory(canvas, { screen, beat, onFrame, onFail } = {}) {
 
   // Warm-up before the first scroll: the browser prepares every shader and picture only when it first draws them,
   // which made the first seconds of scrolling stutter. Draw every pose once now, with nothing hidden, so it's all ready.
+  weave(document.documentElement.dataset.shop || "Akonta", true);
+  addEventListener("shopname", (e) => { weave(e.detail); if (!running) frame(0); });
   resize();
   const culled = [];
   scene.traverse((o) => {

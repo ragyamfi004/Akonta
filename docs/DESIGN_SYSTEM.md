@@ -38,10 +38,10 @@
 Robert's bar: Akonta is for established business people, so it must never look like a generic template. No purple. No gradient glows.
 
 - **Flat surfaces only.** No colour fades or glows anywhere; depth comes from layering and thin lines.
-- **Woven covers.** Each customer's cover is a flat "cloth" (bands, blocks or rings) generated from their name (`weave()` in `app/js/main.js`), in gold, forest green, kente red and brown. Inspired by strip cloth, not copied from any real pattern.
+- **Woven covers.** Each customer's cover is a cloth woven from their name, thread by thread (`cover()` in `app/js/cloth.js`): strips side by side, each changing between plain weave and one of six stepped patterns, with a plain hem for the initials. Gold, forest green, kente red, black, brown and cream only. Built the way strip cloth is, but the patterns are Akonta's own and carry no traditional name.
 - **The ledger page.** The Today card, the website's notebook card and its closing call are debt-book pages: faint ruled lines and a red margin line. Price checks get a coloured margin: red loss, gold thin, green good.
 - **Ledger numbers.** A total has two lines under it, as in an account book. Lists are ruled lines on the page, not boxes.
-- **The hem.** A narrow strip of the shop's or customer's own cloth (`strip()` in `app/js/main.js`) edges the Home page, the customer page and the website.
+- **The hem.** A narrow strip of the shop's or customer's own cloth (`edge()` in `app/js/cloth.js`) edges the Home page, the customer page and the website.
 - **The tied book.** A backup is drawn as the shop's own account book, bound in its cloth. The band pulls across as the password is typed, and the cedi coin closes it. Passwords are written on ledger lines.
 - **The coin moment.** The gold cedi coin flips once when a payment is recorded (skipped for reduced motion). It is the only celebration in the app.
 
@@ -56,4 +56,4 @@ These are the signs of a template. Leave them out of anything new:
 
 ## The website
 
-Flat fields of Ghana colour that run edge to edge: paper for Ama's notebook, then green, gold and brown for the jobs Akonta does, each with a real picture of the app. The sum behind GH₵1,750 is worked out in full, and matches what the app says. The 3D cedi is solid gold, and draws only while the top of the page is on screen. When the app's screens change, take the pictures in `assets/site/` again.
+Flat fields of Ghana colour that run edge to edge: paper for Ama's notebook, then green, gold and brown for the jobs Akonta does, each with a real picture of the app. The sum behind GH₵1,750 is worked out in full, and matches what the app says. The 3D cedi is solid gold and stands in front of a hanging cloth. Typing a shop's name weaves that shop's own cloth, row by row, and the app opens with the name already filled in. The price check runs `app/js/maths.js`, the same code as the app (`website/src/page.js`, which works without 3D). The cloth ends in a straight cut beside the words, never a fade. The 3D is drawn only while the top of the page is on screen. When the app's screens change, take the pictures in `assets/site/` again.

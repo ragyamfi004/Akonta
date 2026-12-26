@@ -66,7 +66,7 @@ a{color:inherit;text-decoration:none}
 
 .art i{position:absolute;left:9%;bottom:7%;font:800 clamp(18px,28%,64px)/1 Archivo;font-style:normal;color:rgba(255,255,255,.9);letter-spacing:-.02em;text-shadow:0 2px 14px rgba(0,0,0,.25)}
 .art.sm{width:44px;height:44px;border-radius:var(--r1);flex:none}.art.sm i{font-size:15px;left:7px;bottom:5px}
-.art.xl{border-radius:var(--r3)}.art.xl i{font-size:64px}
+.art.xl i{font-size:48px;bottom:9%}
 
 /* feature (hero) */
 .feature{position:relative;border-radius:var(--r4);padding:20px;overflow:hidden;isolation:isolate;margin-top:14px;display:flex;align-items:center;gap:16px;min-height:200px;box-shadow:inset 0 0 0 1px var(--line)}
@@ -119,7 +119,6 @@ a{color:inherit;text-decoration:none}
 /* album cards, shelves and grids */
 .album{display:block;min-width:0;perspective:800px;cursor:pointer;position:relative}
 .album .art{transform:rotateX(var(--rx,0)) rotateY(var(--ry,0));transition:transform .5s var(--ease),box-shadow .3s}
-.album:hover .art{box-shadow:0 22px 40px -18px rgba(0,0,0,.95),inset 0 0 0 1px rgba(255,255,255,.1)}
 .album:active .art{transform:scale(.97)}
 .album b{display:block;font-size:13.5px;font-weight:500;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .album small{display:block;font-size:12.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -142,7 +141,7 @@ a{color:inherit;text-decoration:none}
 .navrow{display:flex;justify-content:space-between;margin:6px 0 8px}
 .albumhead{display:flex;flex-direction:column;align-items:center;text-align:center;gap:16px}
 .bigart{width:min(64vw,260px);perspective:900px}
-.bigart .art{transform:rotateX(var(--rx,0)) rotateY(var(--ry,0));transition:transform .5s var(--ease);box-shadow:0 30px 60px -24px rgba(0,0,0,.95),inset 0 0 0 1px rgba(255,255,255,.08)}
+.bigart .art{transform:rotateX(var(--rx,0)) rotateY(var(--ry,0));transition:transform .5s var(--ease);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
 .ah-copy{width:100%}
 .albumhead h1{font-size:26px;font-weight:800;margin:2px 0 2px}
 .albumhead .sub{margin:0;color:var(--ink2);font-size:14px}
@@ -334,7 +333,8 @@ h1,h2,.lt h1{letter-spacing:-.02em;font-stretch:112%}
 /* the summary is a page of the account book: a line for each figure, and the total with two lines under it */
 .feature.ledger{display:block;min-height:0;padding:0 18px 20px 40px;border-radius:var(--r3);background:var(--s1);box-shadow:inset 0 0 0 1px var(--line)}
 .feature.ledger::before{z-index:0}
-.cloth{height:12px;background-size:auto 12px!important}
+.cloth{height:16px}
+.empty-feature .cloth{margin:-20px -20px 20px -40px;position:relative;z-index:1}
 .feature.ledger .cloth{margin:0 -18px 0 -40px;position:relative;z-index:1}
 .feature.ledger .eyebrow{padding-top:16px}
 .feature.ledger .big{font-size:clamp(38px,13vw,58px);white-space:nowrap;margin:4px 0 14px}
@@ -366,6 +366,7 @@ h1,h2,.lt h1{letter-spacing:-.02em;font-stretch:112%}
 @media (min-width:900px){.setgrid{display:grid;grid-template-columns:1fr 1fr;column-gap:22px;align-items:start}}
 .setlist .li{color:inherit;text-decoration:none}.setlist .chev{font-size:22px;color:var(--mut)}
 .setgroup{margin-top:14px}
+.av[style*="data:image/png"]{place-items:end start;padding:0 0 3px 4px}
 .li .av[style*="--s3"]{color:var(--acc);background:none!important;width:26px;justify-items:start}.li .av[style*="--s3"] .ico{width:22px;height:22px}
 /* on/off switch */
 .switch{position:relative;flex:none;width:50px;height:30px}

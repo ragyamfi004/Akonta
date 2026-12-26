@@ -8,6 +8,9 @@ All notable changes to Akonta. Newest first.
 - One typeface, Archivo, on the app and the website. Nearly square corners, ruled lines in place of boxes, solid bars in place of frosted glass.
 - Home shows the amount owed as a page of the account book, hemmed with the shop's own cloth. Late, due and collected are lines on it.
 - The website is rebuilt in flat green, gold, brown and paper, with real pictures of the app and the full sum behind a safe price. The 3D cedi is solid gold.
+- Every shop's and customer's cloth is now woven thread by thread, with stepped patterns and a hem.
+- On the website you can type your shop's name and watch its cloth being woven, and check the price of something you sell with the app's own maths. The name stays in your browser and is waiting in the app when you open it.
+- "Up next" shows on Customers only, because Home already lists who to chase first.
 - Pages turn forward and back, and the amount owed rolls over when it changes.
 
 ### Fixed (26 Dec)

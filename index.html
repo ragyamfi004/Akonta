@@ -31,7 +31,7 @@ p{margin:0}
 
 /* the bar at the top, hemmed with cloth */
 .nav{position:fixed;inset:0 0 auto;z-index:40;background:rgba(11,9,6,.99)} /* a hair see-through: some browsers cut the 3D short behind a solid bar */
-.nav::after{content:"";display:block;height:8px;background:var(--cloth) 0 0/auto 8px}
+.nav::after{content:"";display:block;height:14px;background:var(--cloth) 0 0/auto 14px}
 .nav .wrap{display:flex;align-items:center;gap:28px;height:60px}
 .logo{display:flex;align-items:center;gap:10px;font-weight:750;font-stretch:112%;font-size:20px;text-decoration:none;margin-right:auto}
 .nav a:not(.logo){text-decoration:none;font-size:16px;padding:10px 0}.nav a:not(.logo):hover{text-decoration:underline}
@@ -45,7 +45,12 @@ p{margin:0}
 .beat-copy{position:absolute;left:24px;top:50%;translate:0 -46%;width:min(520px,44vw);will-change:opacity,transform}
 .beat-copy:not(:first-child){opacity:0;width:min(370px,34vw)}.beat-copy h2{font-size:clamp(31px,3.3vw,44px)}.beat-copy *{pointer-events:auto}
 .beat-copy p{font-size:clamp(18px,1.6vw,21px);color:var(--soft);margin:22px 0 30px;max-width:30em}
-.beat-copy small{display:block;margin-top:16px;font-size:15px;color:var(--soft)}
+.beat-copy small{display:block;margin-top:14px;font-size:15px;color:var(--soft)}
+.shop{display:flex;gap:8px;max-width:500px}
+.shop input,.try input[inputmode]{width:100%;min-width:0;min-height:54px;padding:0 16px;border:0;border-bottom:3px solid var(--gold);border-radius:6px 6px 0 0;background:var(--ink);color:var(--dark);font:600 18px Archivo,system-ui,sans-serif}
+.shop input::placeholder{color:#7a6e5b;font-weight:500}.shop input:focus-visible{outline-offset:2px;outline-color:var(--gold)}
+.shop .btn{flex:none;padding-inline:20px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.beat-copy small{min-height:3em}
 .fallback{display:none}.no-webgl #hero3d{display:none}
 .no-webgl .fallback{display:block;position:absolute;right:8%;top:50%;width:270px;translate:0 -46%;border-radius:14px}
 
@@ -70,9 +75,16 @@ p{margin:0}
 .g{background:var(--green)}.y{background:var(--gold);color:var(--dark)}.b{background:var(--brown)}
 
 /* the sum behind the price */
-.sum{padding:100px 0;border-top:8px solid;border-image:var(--cloth) 12 0 0 0/8px 0 0 0 round}
+.sum{padding:0 0 100px}.sum .wrap{padding-top:92px}
 .sum .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:72px;align-items:start}
 .sum p{color:var(--soft);margin-top:20px;max-width:32em}
+.sum .verdict{margin:0 0 26px;font-size:clamp(23px,2.5vw,32px);font-weight:700;line-height:1.15;color:var(--ink);min-height:2.3em;max-width:none}.sum .from{font-size:15px;margin-top:26px}
+.verdict .bad{color:#f0735e}.verdict .ok{color:#5cc795}
+.try{display:grid;grid-template-columns:1fr 1fr;gap:22px 16px;margin-top:34px}.try label{font-size:16px;color:var(--soft);min-width:0}.try .w{grid-column:1/-1}
+.try input{display:block;margin-top:8px}.try output{float:right;color:var(--ink);font-weight:650}
+.try input[type=range]{width:100%;height:44px;margin-top:0;appearance:none;-webkit-appearance:none;background:none;cursor:pointer}
+.try input::-webkit-slider-runnable-track{height:14px;background:var(--cloth) 0 0/auto 14px}.try input::-moz-range-track{height:14px;background:var(--cloth) 0 0/auto 14px}
+.try input::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;margin-top:-10px;border-radius:50%;border:4px solid var(--black);background:var(--gold)}.try input::-moz-range-thumb{width:28px;height:28px;border-radius:50%;border:4px solid var(--black);background:var(--gold)}
 .sum dl{margin:0;font-size:19px}
 .sum dl div{display:flex;justify-content:space-between;gap:20px;padding:13px 0;border-top:1px solid var(--line)}
 .sum dt{color:var(--soft)}.sum dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -100,7 +112,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px 28px;flex-wrap:
   .book{margin-top:32px}.book li{grid-template-columns:minmax(0,1fr) auto}.book p{grid-column:1/-1}
   .job .wrap,.sum .wrap,.start .wrap{grid-template-columns:minmax(0,1fr);gap:0;min-height:0}
   .job .wrap{padding-top:60px}.job:nth-of-type(even) .wrap>div{order:0}.job img{margin-top:36px;width:min(340px,100%)}
-  .sum,.start,.last{padding:64px 0}.sum dl,.start dl{margin-top:36px}
+  .start,.last{padding:64px 0}.sum{padding-bottom:64px}.sum .wrap{padding-top:56px}.sum dl,.start dl{margin-top:36px}
   .last .wrap{flex-direction:column;align-items:flex-start;gap:20px}.last img{width:120px;height:120px;margin-left:0}
 }
 @media (max-width:860px),(max-aspect-ratio:23/20){.beat-copy,.beat-copy:not(:first-child){top:92px;translate:none;width:min(560px,calc(100% - 48px))}.beat-copy p{margin:16px 0 22px}}
@@ -111,7 +123,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px 28px;flex-wrap:
 <a class="skip" href="#main">Skip to content</a>
 <nav class="nav" aria-label="Main">
   <div class="wrap"><a class="logo" href="#top"><img src="app/coin.svg" alt="" width="30" height="30">Akonta</a>
-  <a href="#story">Why</a><a href="#features">What it does</a><a href="#maths">The sum</a><a href="#how">Starting</a><a class="go" href="app/">Open the app</a></div>
+  <a href="#story">Why</a><a href="#features">What it does</a><a href="#maths">Try a price</a><a href="#how">Starting</a><a class="go" href="app/">Open the app</a></div>
 </nav>
 
 <main id="main">
@@ -122,8 +134,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px 28px;flex-wrap:
       <div class="beat-copy">
         <h1>Know who owes you. Price every sale right.</h1>
         <p>Akonta is the debt book for shops that sell on credit. It remembers every payment, writes the WhatsApp reminder, and checks your price before you sell.</p>
-        <a class="btn" href="app/">Open Akonta, free</a>
-        <small>Made in Ghana. No sign-up, and it works with no data.</small>
+        <form class="shop" id="shopform"><label class="sr" for="shop">Your shop's name</label><input id="shop" placeholder="Your shop's name" maxlength="60" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"><a class="btn" href="app/">Open Akonta</a></form>
+        <small id="cap" role="status">Every shop gets its own cloth, woven from its name.</small>
       </div>
       <div class="beat-copy">
         <h2>Every customer and every cedi, on one page</h2>
@@ -175,16 +187,23 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px 28px;flex-wrap:
 
 <section class="sum" id="maths">
   <div class="wrap">
-    <div><h2>Where GH₵1,750 comes from</h2>
-      <p>Abena wants a Samsung A15 and will pay over four months, with no deposit. This is the sum Akonta does while you type.</p>
-      <p>The rest of the app works the same way. Payment plans, forecasts, reorder levels and credit rules come from five maths courses at the University of Ghana, and each is tested against answers worked by hand.</p></div>
+    <div><h2>Try it with something you sell</h2>
+      <p>Every price in Akonta goes through this sum while you type, because money that comes late is worth less than money today.</p>
+      <form class="try" id="try" autocomplete="off">
+        <label>What you paid<input name="cost" inputmode="decimal" value="1450" maxlength="10"></label>
+        <label>Your price<input name="price" inputmode="decimal" value="1600" maxlength="10"></label>
+        <label class="w">Paying over <output id="monthsOut">4 months</output><input name="months" type="range" min="0" max="12" value="4"></label>
+        <label class="w">Profit you want <output id="profitOut">15%</output><input name="profit" type="range" min="0" max="60" step="5" value="15"></label>
+      </form></div>
+    <div><p class="verdict"><span id="verdict" aria-live="polite">At GH₵1,600 you keep only GH₵110.</span></p>
     <dl>
-      <div><dt>What you paid</dt><dd>GH₵1,450.00</dd></div>
-      <div><dt>The 15% profit you want</dt><dd>+ 217.50</dd></div>
-      <div><dt>Waiting for the money, at 12% a year</dt><dd>+ 41.69</dd></div>
-      <div><dt>Together</dt><dd>1,709.19</dd></div>
-      <div class="tot"><dt>Lowest safe price, rounded up to the next 50</dt><dd>1,750</dd></div>
+      <div><dt>What you paid</dt><dd id="sCost">GH₵1,450.00</dd></div>
+      <div><dt id="pLabel">The 15% profit you want</dt><dd id="sProfit">+ 217.50</dd></div>
+      <div><dt id="wLabel">Waiting up to 4 months for the money, at 12% a year</dt><dd id="sWait">+ 41.69</dd></div>
+      <div><dt>Together</dt><dd id="sAll">1,709.19</dd></div>
+      <div class="tot"><dt>Lowest safe price, rounded up</dt><dd id="sSafe">GH₵1,750</dd></div>
     </dl>
+    <p class="from">The rest of the app works the same way. Payment plans, forecasts, reorder levels and credit rules come from five maths courses at the University of Ghana, and each is tested against answers worked by hand.</p></div>
   </div>
 </section>
 
@@ -212,6 +231,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px 28px;flex-wrap:
 
 <footer><div class="wrap"><span class="flogo"><img src="app/coin.svg" alt="" width="22" height="22">© 2026 Akonta · Built in Accra by Robert Adjei Gyamfi</span><span class="flinks"><a href="privacy/">Privacy</a><a href="terms/">Terms</a><a href="mailto:ragyamfi003@gmail.com">Contact</a></span><span>Estimates, not financial advice</span></div></footer>
 
+<script type="module" src="assets/site/page.js"></script>
 <script type="module" src="assets/site/hero.js"></script>
 </body>
 </html>
