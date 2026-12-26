@@ -54,6 +54,10 @@ const seed = async (page, more) => { await put(page, "customers", kwame); await 
 check("privacy and terms open, and name who to write to", async (page) => {
   for (const h of ["privacy", "terms"]) { await go(page, `#/${h}`); ok((await page.textContent(".prose")).includes("Robert Adjei Gyamfi") && await page.$('.prose a[href^="mailto:"]'), h); }
 });
+check("the amount owed reads right after its figures roll over", async (page) => {
+  await seed(page); const was = await page.textContent("#owed"); await go(page, "#/customer/c1"); await page.click("#pay"); await page.fill("#sheet [name=amount]", "25"); await page.click("#sheet [type=submit]"); await page.waitForTimeout(500);
+  await go(page, "#/"); eq([was, await page.textContent("#owed"), await page.locator("#owed .roll").count() > 0], ["800", "775", true], "owed before, after, rolled");
+});
 check("double tap on Save sale records one sale", async (page) => {
   await toStep3(page, "Ama", "Kettle", "100", "150"); await page.click('[data-how="full"]'); await twice(page, "#save"); await page.waitForTimeout(500);
   eq([(await all(page, "sales")).length, (await all(page, "customers")).length, (await all(page, "payments")).length], [1, 1, 1], "sales, customers, payments");

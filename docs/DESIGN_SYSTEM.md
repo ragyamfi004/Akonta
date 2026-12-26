@@ -1,28 +1,28 @@
 # Design system
 
-> Status: **ledger and cloth, in Ghana gold**, chosen by Robert on 22 December 2026: no purple, no gradients, no glows. It grew out of the Apple Music-inspired layout. Tokens live at the top of `app/app.css`; the "Ledger and cloth" section below is the current rule set.
+> Status: **ledger and cloth, in Ghana gold**, chosen by Robert on 22 December 2026: no purple, no gradients, no glows. On 26 December everything that still looked like a template was taken out (see "What we don't use"). Tokens live at the top of `app/app.css`; the "Ledger and cloth" section below is the current rule set.
 
 ## Direction
 
 - **Dark first:** true black background, charcoal and graphite layers, soft white text, muted grey metadata. A light look is available in Settings.
 - **Colours: "Ghana gold"** (Robert chose it 22 Dec, replacing violet because violet on black looked generic). Warm black `#0b0906`, gold for actions `#e3a92b` / `#f2c14e`, forest green `#0e4d36` / `#2f9e6e`, kente red `#e8604a` only for late money. The interface stays neutral; colour comes from the customer covers (gold, green and red sets in `ART`). The logo is a gold cedi coin (`app/coin.svg`).
 - **Artwork:** every customer gets their own generated "album artwork" (a three-colour mesh from their name, with initials). It appears on cards, lists, the home stack and the customer page.
-- **Type:** Inter (closest open font to Apple's), large bold page titles (34–40 px), small uppercase eyebrows, tabular numbers.
-- **Materials:** translucent blurred bars for the tab bar, sidebar and "Up next"; soft shadows; thin 1 px borders.
+- **Type:** Archivo everywhere, a little wide for titles, like a shop's painted sign. Figures are all one width, so amounts line up.
+- **Materials:** paper, ink lines and cloth. Bars are solid and sit on the edge of the screen. Corners are nearly square (3 to 8 px).
 
 ## Screen layouts
 
-- **Home ("Today"):** large title, search, a feature card with the amount owed and a fanned 3D stack of the customers to chase, pill quick actions, "Chase first" as a numbered track list with Remind or Paid on each row, this month's numbers, then a shelf of customer artwork.
+- **Home ("Today"):** title, search, then a page of the account book: the amount owed with two lines under it, and a line each for late, due this week and came in this week. One bar of four quick actions, "Chase first" with Remind or Paid on each row, this month's figures, then the customers' covers.
 - **Customers:** an artwork grid, like an album library.
-- **Customer:** an album page. Big artwork, name, amount left, Remind and Record payment pills, payments listed like tracks, all sales beside them on computers.
-- **Up next:** a mini-player bar with the most urgent customer and a one-tap Remind or Pay.
+- **Customer:** an album page. Big artwork, name, amount left, Remind and Record payment buttons, payments listed like tracks, all sales beside them on computers.
+- **Up next:** a bar above the tabs with the most urgent customer and a one-tap Remind or Pay.
 - **New sale:** three steps (who and what, price with the price check, how they pay).
-- **Computers:** translucent sidebar, two columns, centred pop-ups, scaling on big monitors.
+- **Computers:** sidebar, two columns, centred pop-ups, scaling on big monitors.
 
 ## Depth and motion
 
-- CSS 3D only inside the app (fanned artwork stack, artwork that tilts toward the pointer on computers), so it stays fast on 4 GB machines and cheap phones. Real WebGL 3D lives on the website.
-- Page changes use the browser's View Transitions where supported; lists fade in one after another; buttons scale on press. All motion is off with "reduce motion".
+- CSS 3D only inside the app (artwork that tilts toward the pointer on computers), so it stays fast on 4 GB machines and cheap phones. Real WebGL 3D lives on the website.
+- Opening a page turns the book forward, going back turns it back, and changing tab doesn't slide. When the amount owed changes, only the figures that are different roll over. A box that needs fixing shakes once. Lists don't fade in. All motion is off with "reduce motion".
 
 ## Rules that already hold
 
@@ -31,7 +31,6 @@
 - **Answer first, working on tap.** Every calculated number has a "Why?".
 - **Plain words.** "People owe you", not "Accounts receivable".
 - **Tap targets at least 44 px;** works at 360 px wide.
-- **Fonts:** Plus Jakarta Sans for numbers and headings, Inter for text.
 - **Ghana colours** (green, gold, red, black) carry meaning: green is money in, gold is due soon, red is late.
 
 ## Ledger and cloth (22 Dec 2026)
@@ -41,6 +40,20 @@ Robert's bar: Akonta is for established business people, so it must never look l
 - **Flat surfaces only.** No colour fades or glows anywhere; depth comes from layering and thin lines.
 - **Woven covers.** Each customer's cover is a flat "cloth" (bands, blocks or rings) generated from their name (`weave()` in `app/js/main.js`), in gold, forest green, kente red and brown. Inspired by strip cloth, not copied from any real pattern.
 - **The ledger page.** The Today card, the website's notebook card and its closing call are debt-book pages: faint ruled lines and a red margin line. Price checks get a coloured margin: red loss, gold thin, green good.
-- **Ledger numbers.** Money is set in Geist Mono so figures line up like an account book; headings in Geist, the website's family.
+- **Ledger numbers.** A total has two lines under it, as in an account book. Lists are ruled lines on the page, not boxes.
+- **The hem.** A narrow strip of the shop's or customer's own cloth (`strip()` in `app/js/main.js`) edges the Home page, the customer page and the website.
 - **The tied book.** A backup is drawn as the shop's own account book, bound in its cloth. The band pulls across as the password is typed, and the cedi coin closes it. Passwords are written on ledger lines.
 - **The coin moment.** The gold cedi coin flips once when a payment is recorded (skipped for reduced motion). It is the only celebration in the app.
+
+## What we don't use (26 Dec 2026)
+
+These are the signs of a template. Leave them out of anything new:
+
+- Pill buttons, badges and chips used as decoration; small capital labels above titles; 01, 02, 03 on things that aren't steps.
+- Grids of matching rounded cards; icons in little square tiles; a coloured line down the side of a card.
+- Frosted glass, floating bars, a second colour inside a headline, unlabelled squiggle charts, things fading in as you scroll.
+- Typewriter-style type for ordinary figures.
+
+## The website
+
+Flat fields of Ghana colour that run edge to edge: paper for Ama's notebook, then green, gold and brown for the jobs Akonta does, each with a real picture of the app. The sum behind GH₵1,750 is worked out in full, and matches what the app says. The 3D cedi is solid gold, and draws only while the top of the page is on screen. When the app's screens change, take the pictures in `assets/site/` again.

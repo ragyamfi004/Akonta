@@ -4,6 +4,15 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Changed (26 Dec): nothing that looks like a template
+- One typeface, Archivo, on the app and the website. Nearly square corners, ruled lines in place of boxes, solid bars in place of frosted glass.
+- Home shows the amount owed as a page of the account book, hemmed with the shop's own cloth. Late, due and collected are lines on it.
+- The website is rebuilt in flat green, gold, brown and paper, with real pictures of the app and the full sum behind a safe price. The 3D cedi is solid gold.
+- Pages turn forward and back, and the amount owed rolls over when it changes.
+
+### Fixed (26 Dec)
+- In the shop health report on a phone, the late and owed amounts no longer run into each other.
+
 ### Security (26 Dec)
 - The website runs only its own code, like the app already did.
 - Only the pages visitors need are put online. Tests, database files and notes stay in the repository.
