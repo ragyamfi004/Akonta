@@ -46,8 +46,8 @@ async function auth(path, body, opts) {
   return r.data;
 }
 // true when the account is open, false when the owner must first open the link sent to their email
-export async function signUp({ name, email, password }) {
-  const d = await auth(`signup?redirect_to=${encodeURIComponent(HERE())}`, { email, password, data: { full_name: name }, code_challenge: await half("email"), code_challenge_method: "s256" });
+export async function signUp({ name, email, password, terms }) {
+  const d = await auth(`signup?redirect_to=${encodeURIComponent(HERE())}`, { email, password, data: { full_name: name, terms_agreed: terms }, code_challenge: await half("email"), code_challenge_method: "s256" });
   if (!d.access_token) return false;
   localStorage.removeItem(VERIFIER); keep(d); return true;
 }
