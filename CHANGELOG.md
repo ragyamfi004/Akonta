@@ -4,6 +4,10 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Ready for Vercel (26 Dec)
+- The testers' version can be put on Vercel, at a web address no other site shares. The addresses on GitHub Pages keep working, and the website and the app stay there.
+- The testers' Privacy page names Vercel when it is opened from there.
+
 ### Added (26 Dec): the whole website moves
 - Below the 3D, each part acts out what it says: Ama's notebook is written line by line with the doubtful amounts ringed in red, late payments climb to the top, the reminder types itself, the sum adds up, and the coin rolls in at the end.
 - The coloured bands are laid over each other like pages, and the top bar marks where you are.

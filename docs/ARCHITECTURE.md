@@ -139,3 +139,5 @@ flowchart LR
     B -- pass --> C[GitHub Pages publishes]
     B -- fail --> D[Stays on the last good version]
 ```
+
+The testers' version can also be served from Vercel, which gives it a web address of its own. (Every site on `ragyamfi004.github.io` shares one browser storage.) Vercel reads `vercel.json` and runs `website/build-vercel.sh` on each push to `main`; it publishes only `/testers/`, not the website or the app, and ignores other branches. Vercel does not wait for the tests, so merge only when they pass. Its free plan is for personal, non-commercial use: move to a paid plan or another host before Akonta earns money.
