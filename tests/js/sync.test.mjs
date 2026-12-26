@@ -56,6 +56,13 @@ check("two phones selling without internet both count", async () => {
   const { a, b } = await pair(); await sell(a, "s2", 3); await sell(b, "s3", 2); await a.go(); await b.go(); await a.go();
   assert.equal((await a.get("items", "i1")).qty, 5); await same(a, b);
 });
+check("several units on one sale: both phones come off the shelf, and the sale keeps its count", async () => {
+  const { a, b } = await pair();
+  const many = async (p, id, n) => { const it = await p.get("items", "i1"); await p.db.batch([["sales", "put", sale(id, { itemId: "i1", count: n, took: n, price: 360 * n })], ["items", "put", { ...it, qty: it.qty - n }]]); };
+  a.net.up = b.net.up = false; await many(a, "s2", 3); await many(b, "s3", 4); await a.go(); await b.go();
+  a.net.up = b.net.up = true; await a.go(); await b.go(); await a.go();
+  assert.equal((await b.get("items", "i1")).qty, 3); assert.deepEqual([(await b.get("sales", "s2")).count, (await a.get("sales", "s3")).took, (await a.get("sales", "s3")).price], [3, 4, 1440]); await same(a, b);
+});
 check("a count typed in is sent as the difference", async () => {
   const { a, b } = await pair(); await a.put("items", rice(30)); await sell(b, "s2", 1); await b.go(); await a.go(); await b.go();
   assert.equal((await b.get("items", "i1")).qty, 29); await same(a, b);

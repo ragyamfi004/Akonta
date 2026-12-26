@@ -43,6 +43,7 @@ Robert's bar: Akonta is for established business people, so it must never look l
 - **Ledger numbers.** A total has two lines under it, as in an account book. Lists are ruled lines on the page, not boxes.
 - **The hem.** A narrow strip of the shop's or customer's own cloth (`edge()` in `app/js/cloth.js`) edges the Home page, the customer page and the website.
 - **The tied book.** A backup is drawn as the shop's own account book, bound in its cloth. The band pulls across as the password is typed, and the cedi coin closes it. Passwords are written on ledger lines.
+- **Tally marks.** How many were sold is counted on a ledger line in market tally marks, and the total is written like the foot of an account: dotted leader, double gold underline.
 - **The coin moment.** The gold cedi coin flips once when a payment is recorded (skipped for reduced motion). It is the only celebration in the app.
 
 ## What we don't use (26 Dec 2026)

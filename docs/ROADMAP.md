@@ -18,8 +18,9 @@ Christmas break build, 22 December 2026 to 4 January 2027. Robert decides what g
 | --- | --- |
 | 24 to 27 Dec | Beta with 5 to 10 real shop owners; a native speaker checks the Twi, Ga, Ewe and Hausa reminders; fixes from what they find |
 | 26 Dec | A password on backup files, previewed first |
-| 28 Dec | Quantities on a sale (3 bags of rice in one sale), previewed first |
-| 29 to 31 Dec | The online database: Robert approves the plan (service, sign-in, cost, Data Protection Commission registration), then accounts and sync, with each shop only able to read its own records |
+| 26 Dec | Quantities on a sale (3 bags of rice in one sale): built and approved |
+| 25 Dec | The online database: accounts and syncing, with each shop only able to read its own records. On at /testers/ for invited testers with made-up shops; the app itself is unchanged |
+| 29 to 31 Dec | Accounts and syncing tried on real phones, and what the testers find is fixed. Before real shops join: Data Protection Commission registration, and email sending for confirming addresses and resetting passwords |
 | 1 Jan | Rest |
 | 2 Jan | An Android app from the Akonta we already have, for friends to install and test, once the database works |
 | 3 Jan | Design pass, and polish from shop-owner feedback |

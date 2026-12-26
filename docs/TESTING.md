@@ -45,7 +45,7 @@ Every test says in a comment where its hand answer came from.
 - **Real use:** `node tests/e2e/shop.mjs` uses the app on a phone-sized screen and tries to break it: double taps, odd amounts, a full phone, damaged records, no data, slow data and new versions. It needs Playwright, takes about 30 seconds and isn't part of `pytest`, so run it before each release.
 - **Screens:** every screen is opened on a phone and a laptop size and checked for page errors before each release.
 
-50 tests and 52 real-use checks pass as of 24 December 2026.
+50 tests and 65 real-use checks pass as of 26 December 2026.
 
 ## The database: trying to break in
 

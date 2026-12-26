@@ -58,6 +58,7 @@ All notable changes to Akonta. Newest first.
 - Tables for an online copy of each shop's book, with rules that keep every shop's records to itself, and tests that try to break in (`supabase/`, `tests/database/`).
 
 ### Added (25 Dec)
+- Quantities: a sale can be for more than one, such as 3 bags of rice. Type the price of one; the total, the profit check, the payments and Stock follow. Sold-lately and reorder figures count every unit.
 - Backup files can be tied shut with a password, so only someone who knows it can read them. Akonta offers it at the first backup and in Settings → Backup. Files saved before still open.
 
 ### Changed (25 Dec)
