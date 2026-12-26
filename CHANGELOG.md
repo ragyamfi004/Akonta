@@ -4,6 +4,11 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Faster (26 Dec)
+- The website shows the gold cedi and the cloth straight away, as a still picture, and swaps in the 3D once it is ready. The still also stays on phones that can't draw 3D.
+- The lettering comes from our own site, in one small file, on the website and in the app. Nothing is fetched from Google any more, and the app opens without waiting for it.
+- Pictures are about half the size, and the app fetches all its parts at once on the first visit.
+
 ### Changed (26 Dec): nothing that looks like a template
 - One typeface, Archivo, on the app and the website. Nearly square corners, ruled lines in place of boxes, solid bars in place of frosted glass.
 - Home shows the amount owed as a page of the account book, hemmed with the shop's own cloth. Late, due and collected are lines on it.

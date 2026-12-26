@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <!-- only this website's own code may run here, and the page may only talk to the places listed -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="app/coin.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="app/icon-180.png">
 <title>Akonta: know who owes you, price every sale right</title>
 <meta name="description" content="Akonta is a free, offline debt book for Ghanaian shops that sell on credit. It tracks who owes what, sends polite WhatsApp reminders and checks every price.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..112,400..800&display=swap" rel="stylesheet">
+<link rel="preload" href="app/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+@font-face{font-family:Archivo;src:url(app/archivo.woff2) format("woff2");font-weight:400 800;font-stretch:100% 112%;font-display:swap}
 /* Akonta's website: the same account book and cloth as the app. Flat Ghana colours, one typeface, ruled lines. */
 :root{--black:#0b0906;--ink:#f7f1e6;--soft:#d8cfbf;--gold:#e3a92b;--green:#0e4d36;--brown:#5a2a14;--red:#b8351f;--paper:#f3ead7;--dark:#1d1811;
   --line:rgba(247,241,230,.16);--rule:rgba(29,24,17,.2);--cloth:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27132%27%20height%3D%2712%27%3E%3Crect%20width%3D%27132%27%20height%3D%2712%27%20fill%3D%27%230e4d36%27/%3E%3Crect%20width%3D%2734%27%20height%3D%2712%27%20fill%3D%27%23e3a92b%27/%3E%3Crect%20x%3D%276%27%20y%3D%273%27%20width%3D%276%27%20height%3D%276%27%20fill%3D%27%23c43d28%27/%3E%3Crect%20x%3D%2720%27%20y%3D%273%27%20width%3D%276%27%20height%3D%276%27%20fill%3D%27%23c43d28%27/%3E%3Crect%20x%3D%2760%27%20width%3D%274%27%20height%3D%2712%27%20fill%3D%27%23e3a92b%27/%3E%3Crect%20x%3D%2768%27%20width%3D%2712%27%20height%3D%2712%27%20fill%3D%27%23c43d28%27/%3E%3Crect%20x%3D%2784%27%20width%3D%274%27%20height%3D%2712%27%20fill%3D%27%23e3a92b%27/%3E%3C/svg%3E")}
@@ -51,8 +51,10 @@ p{margin:0}
 .shop input::placeholder{color:#7a6e5b;font-weight:500}.shop input:focus-visible{outline-offset:2px;outline-color:var(--gold)}
 .shop .btn{flex:none;padding-inline:20px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .beat-copy small{min-height:3em}
-.fallback{display:none}.no-webgl #hero3d{display:none}
-.no-webgl .fallback{display:block;position:absolute;right:8%;top:50%;width:270px;translate:0 -46%;border-radius:14px}
+/* a still of the 3D's first moment, in the very same place, shown until the 3D is ready (and for good on phones without it) */
+.poster{position:absolute;inset:0;clip-path:inset(0 0 0 calc(max(24px,50% - 566px) + min(500px,44vw) + 30px))}
+.poster img{position:absolute;top:0;left:69%;height:100%;width:auto;max-width:none;translate:-50%}
+#hero3d{visibility:hidden}.live #hero3d{visibility:visible}.live .poster{display:none}
 
 /* Ama's notebook: a real page, dark ink on paper, with what goes wrong written beside each line */
 .paper{background:var(--paper);color:var(--dark);position:relative;padding:92px 0 84px}
@@ -70,7 +72,7 @@ p{margin:0}
 .job{overflow:clip}
 .job .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:72px;align-items:center;min-height:600px}
 .job p{font-size:19px;margin-top:20px;max-width:27em}
-.job img{width:min(420px,100%);height:auto;border-radius:10px 10px 0 0;align-self:end;justify-self:center;margin-top:64px}
+.job img{background:#14110c;width:min(420px,100%);height:auto;border-radius:10px 10px 0 0;align-self:end;justify-self:center;margin-top:64px}
 .job:nth-of-type(even) .wrap>div{order:2}
 .g{background:var(--green)}.y{background:var(--gold);color:var(--dark)}.b{background:var(--brown)}
 
@@ -107,7 +109,6 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px 28px;flex-wrap:
 
 @media (max-width:860px){
   .nav a:not(.logo):not(.go){display:none}
-  .no-webgl .fallback{right:auto;left:24px;top:auto;bottom:-120px;translate:none;width:230px}
   .paper{padding:64px 0 56px}.paper .wrap{padding-left:44px}.paper .wrap::before{left:24px;top:-64px;bottom:-56px}
   .book{margin-top:32px}.book li{grid-template-columns:minmax(0,1fr) auto}.book p{grid-column:1/-1}
   .job .wrap,.sum .wrap,.start .wrap{grid-template-columns:minmax(0,1fr);gap:0;min-height:0}
@@ -115,7 +116,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px 28px;flex-wrap:
   .start,.last{padding:64px 0}.sum{padding-bottom:64px}.sum .wrap{padding-top:56px}.sum dl,.start dl{margin-top:36px}
   .last .wrap{flex-direction:column;align-items:flex-start;gap:20px}.last img{width:120px;height:120px;margin-left:0}
 }
-@media (max-width:860px),(max-aspect-ratio:23/20){.beat-copy,.beat-copy:not(:first-child){top:92px;translate:none;width:min(560px,calc(100% - 48px))}.beat-copy p{margin:16px 0 22px}}
+@media (max-width:860px),(max-aspect-ratio:23/20){.beat-copy,.beat-copy:not(:first-child){top:92px;translate:none;width:min(560px,calc(100% - 48px))}.beat-copy p{margin:16px 0 22px}
+  .poster{clip-path:inset(var(--cut,0px) 0 0 0)}.poster img{left:50%}html:not(.live) .beat-copy:first-child::before{content:"";position:absolute;inset:-100px -100vw -14px;background:var(--black);z-index:-1}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
@@ -129,7 +131,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px 28px;flex-wrap:
 <main id="main">
 <header class="hero" id="top">
   <div class="pin">
-    <div class="bg3d" aria-hidden="true"><canvas id="hero3d" data-screen="assets/site/home.jpg"></canvas><img class="fallback" src="assets/site/home.jpg" alt=""></div>
+    <div class="bg3d" aria-hidden="true"><canvas id="hero3d" data-screen="assets/site/home.webp"></canvas><picture class="poster"><source media="(max-width:600px) and (max-aspect-ratio:7/10)" srcset="assets/site/hero-phone.webp"><source media="(max-width:860px),(max-aspect-ratio:23/20)" srcset="assets/site/hero-tablet.webp"><img src="assets/site/hero-wide.webp" alt="" fetchpriority="high"></picture></div>
     <div class="wrap">
       <div class="beat-copy">
         <h1>Know who owes you. Price every sale right.</h1>
@@ -162,25 +164,25 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px 28px;flex-wrap:
   <article class="job g">
     <div class="wrap">
       <div><h2>It tells you who to call before you open</h2><p>Late payments rise to the top, with the amount and the days. Tap a name to see everything that customer has bought and paid.</p></div>
-      <img src="assets/site/today.jpg" width="780" height="1020" loading="lazy" alt="Akonta's Chase first list: Ama is 19 days late with GH₵100, Kwame is 9 days late with GH₵300, each with a Remind button">
+      <img src="assets/site/today.webp" width="780" height="1020" loading="lazy" alt="Akonta's Chase first list: Ama is 19 days late with GH₵100, Kwame is 9 days late with GH₵300, each with a Remind button">
     </div>
   </article>
   <article class="job y">
     <div class="wrap">
       <div><h2>It checks the price while you type it</h2><p>Akonta counts what you paid, the profit you want and the months you'll wait. If the price is too low, it gives you one that is safe.</p></div>
-      <img src="assets/site/price.jpg" width="780" height="1020" loading="lazy" alt="Setting a price in Akonta: GH₵1,600 for a phone that cost GH₵1,450 is below target, so it says to try GH₵1,750">
+      <img src="assets/site/price.webp" width="780" height="1020" loading="lazy" alt="Setting a price in Akonta: GH₵1,600 for a phone that cost GH₵1,450 is below target, so it says to try GH₵1,750">
     </div>
   </article>
   <article class="job b">
     <div class="wrap">
       <div><h2>It writes the message you've been putting off</h2><p>Pick how it should sound and WhatsApp opens with the words ready. Akonta charges nothing for it, and nothing is sent until you press send.</p></div>
-      <img src="assets/site/remind.jpg" width="780" height="1020" loading="lazy" alt="A firm reminder to Kwame, ready to open in WhatsApp">
+      <img src="assets/site/remind.webp" width="780" height="1020" loading="lazy" alt="A firm reminder to Kwame, ready to open in WhatsApp">
     </div>
   </article>
   <article class="job g">
     <div class="wrap">
       <div><h2>It adds up at the counter</h2><p>Tap what they're buying, type what they gave you, and read out the change. Akonta also tells you what is running low and roughly what you'll sell next week.</p></div>
-      <img src="assets/site/till.jpg" width="780" height="1020" loading="lazy" alt="Total and change in Akonta: four items come to GH₵380, and GH₵400 given means GH₵20 change">
+      <img src="assets/site/till.webp" width="780" height="1020" loading="lazy" alt="Total and change in Akonta: four items come to GH₵380, and GH₵400 given means GH₵20 change">
     </div>
   </article>
 </section>
@@ -232,6 +234,5 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px 28px;flex-wrap:
 <footer><div class="wrap"><span class="flogo"><img src="app/coin.svg" alt="" width="22" height="22">© 2026 Akonta · Built in Accra by Robert Adjei Gyamfi</span><span class="flinks"><a href="privacy/">Privacy</a><a href="terms/">Terms</a><a href="mailto:ragyamfi003@gmail.com">Contact</a></span><span>Estimates, not financial advice</span></div></footer>
 
 <script type="module" src="assets/site/page.js"></script>
-<script type="module" src="assets/site/hero.js"></script>
 </body>
 </html>

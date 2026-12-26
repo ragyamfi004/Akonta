@@ -1,3 +1,4 @@
+@font-face{font-family:Archivo;src:url(../../app/archivo.woff2) format("woff2");font-weight:400 800;font-stretch:100% 112%;font-display:swap}
 /* The website's reading pages: Privacy and Terms. Same colours as the home page. */
 body{margin:0;background:#0b0906;color:#d8cfbf;font:16px/1.65 Archivo,system-ui,sans-serif}
 header,main,footer{width:min(680px,calc(100% - 40px));margin:0 auto}

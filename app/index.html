@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- only Akonta's own code may run here, and the page may only talk to the places listed -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://upload.wikimedia.org https://api.openverse.org; connect-src 'self' https://mtabeqfjlztdclyljccy.supabase.co https://commons.wikimedia.org https://upload.wikimedia.org https://api.openverse.org https://fonts.googleapis.com https://fonts.gstatic.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://upload.wikimedia.org https://api.openverse.org; connect-src 'self' https://mtabeqfjlztdclyljccy.supabase.co https://commons.wikimedia.org https://upload.wikimedia.org https://api.openverse.org; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0906">
@@ -12,9 +12,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="coin.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..112,400..800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="app.css">
+<!-- fetch every part at once, not one after another -->
+<link rel="modulepreload" href="js/main.js"><link rel="modulepreload" href="js/legal.js"><link rel="modulepreload" href="js/db.js"><link rel="modulepreload" href="js/lock.js"><link rel="modulepreload" href="js/ledger.js"><link rel="modulepreload" href="js/maths.js"><link rel="modulepreload" href="js/rules.js"><link rel="modulepreload" href="js/engines.js"><link rel="modulepreload" href="js/insights.js"><link rel="modulepreload" href="js/coin.js"><link rel="modulepreload" href="js/cloth.js"><link rel="modulepreload" href="js/online.js"><link rel="modulepreload" href="js/place.js"><link rel="modulepreload" href="js/sync.js"><link rel="modulepreload" href="js/account.js">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
