@@ -10,353 +10,228 @@
 <title>Akonta: know who owes you, price every sale right</title>
 <meta name="description" content="Akonta is a free, offline debt book for Ghanaian shops that sell on credit. It tracks who owes what, sends polite WhatsApp reminders and checks every price.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..112,400..800&display=swap" rel="stylesheet">
 <style>
-:root{
-  --bg:#0b0906;--s1:#14110c;--s2:#1d1912;--s3:#28221a;
-  --line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.12);
-  --ink:#f7f1e6;--ink2:#d8cfbf;--mut:#a39886;
-  --violet:#e3a92b;--violet2:#f2c14e;--lav:#f7d68a; /* Ghana gold (names kept from the violet version) */
-  --r1:10px;--r2:16px;--r3:24px;
-  --e1:0 1px 0 rgba(255,255,255,.04) inset,0 10px 30px -12px rgba(0,0,0,.6);
-  --e2:0 1px 0 rgba(255,255,255,.06) inset,0 30px 60px -24px rgba(0,0,0,.8);
-  --ease:cubic-bezier(.2,.7,.1,1);--fast:160ms;--mid:420ms;--slow:900ms;
-  --mono:"Geist Mono",ui-monospace,monospace;
-}
+/* Akonta's website: the same account book and cloth as the app. Flat Ghana colours, one typeface, ruled lines. */
+:root{--black:#0b0906;--ink:#f7f1e6;--soft:#d8cfbf;--gold:#e3a92b;--green:#0e4d36;--brown:#5a2a14;--red:#b8351f;--paper:#f3ead7;--dark:#1d1811;
+  --line:rgba(247,241,230,.16);--rule:rgba(29,24,17,.2);--cloth:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27132%27%20height%3D%2712%27%3E%3Crect%20width%3D%27132%27%20height%3D%2712%27%20fill%3D%27%230e4d36%27/%3E%3Crect%20width%3D%2734%27%20height%3D%2712%27%20fill%3D%27%23e3a92b%27/%3E%3Crect%20x%3D%276%27%20y%3D%273%27%20width%3D%276%27%20height%3D%276%27%20fill%3D%27%23c43d28%27/%3E%3Crect%20x%3D%2720%27%20y%3D%273%27%20width%3D%276%27%20height%3D%276%27%20fill%3D%27%23c43d28%27/%3E%3Crect%20x%3D%2760%27%20width%3D%274%27%20height%3D%2712%27%20fill%3D%27%23e3a92b%27/%3E%3Crect%20x%3D%2768%27%20width%3D%2712%27%20height%3D%2712%27%20fill%3D%27%23c43d28%27/%3E%3Crect%20x%3D%2784%27%20width%3D%274%27%20height%3D%2712%27%20fill%3D%27%23e3a92b%27/%3E%3C/svg%3E")}
 *{box-sizing:border-box}
-html{scroll-behavior:smooth;overflow-x:clip}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Geist,Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
-a{color:inherit}
+html{scroll-behavior:smooth;scroll-padding-top:76px;overflow-x:clip}
+body{margin:0;background:var(--black);color:var(--ink);font:17px/1.55 Archivo,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+img{display:block;max-width:100%}a{color:inherit;text-underline-offset:4px}
 ::selection{background:#e3a92b66}
-.wrap{max-width:1200px;margin:0 auto;padding:0 24px}
-.num{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
-:focus-visible{outline:2px solid var(--lav);outline-offset:3px;border-radius:8px}
-.skip{position:absolute;left:-999px;top:8px;background:var(--violet);color:#1a1206;padding:8px 12px;border-radius:8px;z-index:50}
-.skip:focus{left:8px}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+h1,h2{font-weight:750;font-stretch:112%;letter-spacing:-.025em;line-height:1.04;margin:0;text-wrap:balance}
+h1{font-size:clamp(38px,5.2vw,70px)}h2{font-size:clamp(31px,4vw,52px)}
+p{margin:0}
+.skip{position:absolute;left:-999px;top:8px;background:var(--gold);color:var(--dark);padding:10px 14px;z-index:50}.skip:focus{left:8px}
+.btn{display:inline-flex;align-items:center;min-height:54px;padding:0 24px;border-radius:6px;background:var(--gold);color:var(--dark);font-weight:650;font-size:17px;text-decoration:none}
+.btn:hover{background:#f2c14e}.btn:active{transform:translateY(1px)}
 
-/* nav */
-.nav{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:40;width:min(1120px,calc(100% - 28px));display:flex;align-items:center;gap:18px;padding:10px 12px 10px 18px;border-radius:999px;background:rgba(20,17,12,.62);border:1px solid var(--line);backdrop-filter:blur(16px) saturate(140%);-webkit-backdrop-filter:blur(16px) saturate(140%)}
-.logo{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.02em;text-decoration:none}
-.mark{width:28px;height:28px;border-radius:8px;background:url(app/coin.svg) center/cover;box-shadow:0 0 0 1px rgba(255,255,255,.08)}
-.links{display:flex;gap:4px;margin-left:12px}
-.links a{font-size:14px;color:var(--ink2);text-decoration:none;padding:6px 12px;border-radius:999px;transition:background var(--fast),color var(--fast)}
-.links a:hover{background:rgba(255,255,255,.06);color:var(--ink)}
-.nav .cta{margin-left:auto}
-.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;font:600 15px Geist,sans-serif;text-decoration:none;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--ink);cursor:pointer;transition:transform var(--fast) var(--ease),background var(--fast),box-shadow var(--mid) var(--ease)}
-.btn:hover{background:rgba(255,255,255,.08)}
-.btn:active{transform:scale(.97)}
-.btn.p{background:#e3a92b;border-color:transparent;color:#1a1206;box-shadow:0 1px 0 rgba(255,255,255,.25) inset}
-.btn.p:hover{background:#f2c14e;box-shadow:0 1px 0 rgba(255,255,255,.3) inset}
-.btn svg{width:16px;height:16px;transition:transform var(--fast) var(--ease)}
-.btn:hover svg{transform:translateX(3px)}
+/* the bar at the top, hemmed with cloth */
+.nav{position:fixed;inset:0 0 auto;z-index:40;background:rgba(11,9,6,.99)} /* a hair see-through: some browsers cut the 3D short behind a solid bar */
+.nav::after{content:"";display:block;height:14px;background:var(--cloth) 0 0/auto 14px}
+.nav .wrap{display:flex;align-items:center;gap:28px;height:60px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:750;font-stretch:112%;font-size:20px;text-decoration:none;margin-right:auto}
+.nav a:not(.logo){text-decoration:none;font-size:16px;padding:10px 0}.nav a:not(.logo):hover{text-decoration:underline}
+.nav .go{font-weight:650;color:var(--gold)}
 
 /* hero: a tall block; the 3D stays pinned while you scroll through two beats */
-.hero{position:relative;height:230svh;isolation:isolate}
+.hero{position:relative;height:230svh}
 .pin{position:sticky;top:0;height:100svh;overflow:clip}
-.pin::before{content:"";position:absolute;inset:0;z-index:-1;background:none}
-/* the 3D lives behind the whole page; --dim darkens it under the sections so the words stay readable */
-.bg3d{position:fixed;inset:0;z-index:0;--dim:0}
-.bg3d::after{content:"";position:absolute;inset:0;background:#0b0906;opacity:var(--dim);pointer-events:none}
-main,footer{position:relative;z-index:1}
-#hero3d{position:absolute;inset:0;width:100%;height:100%;display:block}
-.pin::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(11,9,6,.82) 0%,rgba(11,9,6,.55) 30%,transparent 52%)}
-.copywrap{z-index:1}.scrollhint{z-index:1}
-.copywrap{position:relative;height:100%;pointer-events:none}
-.beat-copy{position:absolute;left:24px;top:50%;margin-top:-190px;max-width:540px;will-change:opacity,transform}
-.beat-copy:not(:first-child){margin-top:-110px;opacity:0}
-.beat-copy *{pointer-events:auto}
-.beat-copy h2{margin:16px 0}
-.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--lav);border:1px solid rgba(247,214,138,.2);background:rgba(227,169,43,.08);padding:5px 12px 5px 6px;border-radius:999px}
-.eyebrow b{font-weight:600;background:var(--violet);color:#1a1206;border-radius:999px;padding:1px 8px;font-size:12px}
-h1{font-size:clamp(38px,4.6vw,64px);line-height:1.02;letter-spacing:-.045em;margin:22px 0 18px;font-weight:700}
-.grad{color:#f2c14e}
-.lead{font-size:clamp(17px,1.6vw,20px);color:var(--ink2);max-width:520px;margin:0 0 30px}
-.ctas{display:flex;gap:12px;flex-wrap:wrap}
-.facts{display:flex;gap:22px;margin-top:34px;color:var(--mut);font-size:14px;flex-wrap:wrap}
-.facts span{display:flex;align-items:center;gap:8px}
-.facts i{width:6px;height:6px;border-radius:50%;background:var(--lav)}
-.scrollhint{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;font:500 11px var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--mut)}
-.scrollhint i{width:1px;height:34px;background:linear-gradient(var(--lav),transparent);animation:hint 2s var(--ease) infinite}
-@keyframes hint{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
-.fallback{display:none;position:absolute;inset:0;place-items:center;padding-left:40%}
-.no-webgl #hero3d{display:none}.no-webgl .fallback{display:grid}
-.fallback .ph{width:240px;height:490px;border-radius:40px;background:#1d1912;border:1px solid var(--line2);box-shadow:var(--e2);transform:rotateY(-14deg) rotateX(4deg)}
+.bg3d,#hero3d{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pin .wrap{position:relative;height:100%;pointer-events:none}
+.beat-copy{position:absolute;left:24px;top:50%;translate:0 -46%;width:min(520px,44vw);will-change:opacity,transform}
+.beat-copy:not(:first-child){opacity:0;width:min(370px,34vw)}.beat-copy h2{font-size:clamp(31px,3.3vw,44px)}.beat-copy *{pointer-events:auto}
+.beat-copy p{font-size:clamp(18px,1.6vw,21px);color:var(--soft);margin:22px 0 30px;max-width:30em}
+.beat-copy small{display:block;margin-top:14px;font-size:15px;color:var(--soft)}
+.shop{display:flex;gap:8px;max-width:500px}
+.shop input,.try input[inputmode]{width:100%;min-width:0;min-height:54px;padding:0 16px;border:0;border-bottom:3px solid var(--gold);border-radius:6px 6px 0 0;background:var(--ink);color:var(--dark);font:600 18px Archivo,system-ui,sans-serif}
+.shop input::placeholder{color:#7a6e5b;font-weight:500}.shop input:focus-visible{outline-offset:2px;outline-color:var(--gold)}
+.shop .btn{flex:none;padding-inline:20px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.beat-copy small{min-height:3em}
+.fallback{display:none}.no-webgl #hero3d{display:none}
+.no-webgl .fallback{display:block;position:absolute;right:8%;top:50%;width:270px;translate:0 -46%;border-radius:14px}
 
-/* sections */
-section{position:relative;padding:104px 0}
-.kick{font:600 12px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--lav)}
-h2{font-size:clamp(32px,4.2vw,54px);line-height:1.05;letter-spacing:-.04em;margin:16px 0 16px;font-weight:700;max-width:780px}
-h2 em{font-style:normal;color:var(--mut)}
-.sub{color:var(--ink2);font-size:18px;max-width:640px;margin:0}
+/* Ama's notebook: a real page, dark ink on paper, with what goes wrong written beside each line */
+.paper{background:var(--paper);color:var(--dark);position:relative;padding:92px 0 84px}
+.paper .wrap{padding-left:72px;position:relative}
+.paper .wrap::before{content:"";position:absolute;left:44px;top:-92px;bottom:-84px;width:2px;background:rgba(184,53,31,.55)}
+.paper h2{max-width:17em}
+.book{list-style:none;margin:52px 0 0;padding:0;border-bottom:4px double var(--dark)}
+.book li{display:grid;grid-template-columns:minmax(0,1fr) 7em minmax(0,1.15fr);gap:4px 40px;align-items:baseline;padding:16px 0 13px;border-top:1px solid var(--rule)}
+.book b{font-size:clamp(20px,2vw,25px);font-weight:600}
+.book .n{text-align:right;font-variant-numeric:tabular-nums}
+.book p{color:#544a3b;max-width:32em}.book strong{color:var(--dark)}
+.size{margin-top:34px;max-width:46em;color:#544a3b}
 
-/* story */
-.story{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center;margin-top:56px}
-.note{position:relative;padding:28px;border-radius:var(--r3);background:var(--s1) repeating-linear-gradient(180deg,transparent 0 31px,var(--line) 31px 32px);border:1px solid var(--line);box-shadow:var(--e2)}
-.note .line{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px dashed var(--line2);font-size:15px;color:var(--ink2)}
-.note .line:last-child{border-bottom:0}
-.note .line s{color:var(--mut)}
-.note .line b{font-family:var(--mono);font-weight:500}
-.note .scrib{position:absolute;right:20px;top:-14px;font:600 12px var(--mono);background:#3b1f1f;color:#ffb4a8;border:1px solid #5a2a2a;border-radius:999px;padding:4px 10px}
-.beats{display:grid;gap:22px}
-.beat{display:grid;grid-template-columns:44px 1fr;gap:16px}
-.beat .n{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--s2);border:1px solid var(--line);font:600 14px var(--mono);color:var(--lav)}
-.beat h3{margin:2px 0 4px;font-size:18px;letter-spacing:-.01em}
-.beat p{margin:0;color:var(--ink2);font-size:15.5px}
+/* the shop's day: one flat field of colour for each job, with a real picture of the app doing it */
+.job{overflow:clip}
+.job .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:72px;align-items:center;min-height:600px}
+.job p{font-size:19px;margin-top:20px;max-width:27em}
+.job img{width:min(420px,100%);height:auto;border-radius:10px 10px 0 0;align-self:end;justify-self:center;margin-top:64px}
+.job:nth-of-type(even) .wrap>div{order:2}
+.g{background:var(--green)}.y{background:var(--gold);color:var(--dark)}.b{background:var(--brown)}
 
-/* stats */
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;margin-top:64px;background:var(--line);border:1px solid var(--line);border-radius:var(--r3);overflow:hidden}
-.stat{background:var(--s1);padding:28px}
-.stat b{display:block;font:600 clamp(30px,3.4vw,44px)/1 var(--mono);letter-spacing:-.03em}
-.stat span{color:var(--mut);font-size:14px}
-.stat small{display:block;color:var(--mut);font-size:12px;margin-top:8px}
+/* the sum behind the price */
+.sum{padding:0 0 100px}.sum .wrap{padding-top:92px}
+.sum .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:72px;align-items:start}
+.sum p{color:var(--soft);margin-top:20px;max-width:32em}
+.sum .verdict{margin:0 0 26px;font-size:clamp(23px,2.5vw,32px);font-weight:700;line-height:1.15;color:var(--ink);min-height:2.3em;max-width:none}.sum .from{font-size:15px;margin-top:26px}
+.verdict .bad{color:#f0735e}.verdict .ok{color:#5cc795}
+.try{display:grid;grid-template-columns:1fr 1fr;gap:22px 16px;margin-top:34px}.try label{font-size:16px;color:var(--soft);min-width:0}.try .w{grid-column:1/-1}
+.try input{display:block;margin-top:8px}.try output{float:right;color:var(--ink);font-weight:650}
+.try input[type=range]{width:100%;height:44px;margin-top:0;appearance:none;-webkit-appearance:none;background:none;cursor:pointer}
+.try input::-webkit-slider-runnable-track{height:14px;background:var(--cloth) 0 0/auto 14px}.try input::-moz-range-track{height:14px;background:var(--cloth) 0 0/auto 14px}
+.try input::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;margin-top:-10px;border-radius:50%;border:4px solid var(--black);background:var(--gold)}.try input::-moz-range-thumb{width:28px;height:28px;border-radius:50%;border:4px solid var(--black);background:var(--gold)}
+.sum dl{margin:0;font-size:19px}
+.sum dl div{display:flex;justify-content:space-between;gap:20px;padding:13px 0;border-top:1px solid var(--line)}
+.sum dt{color:var(--soft)}.sum dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sum .tot{border-top:2px solid var(--ink);align-items:baseline}.sum .tot dt{color:var(--ink)}
+.sum .tot dd{font-size:clamp(34px,4.4vw,54px);font-weight:750;line-height:1.1;border-bottom:5px double var(--gold)}
 
-/* bento */
-.bento{display:grid;grid-template-columns:repeat(6,1fr);gap:16px;margin-top:56px;perspective:1400px}
-.card{position:relative;grid-column:span 2;min-height:250px;padding:26px;border-radius:var(--r3);background:var(--s1);border:1px solid var(--line);box-shadow:var(--e1);overflow:hidden;transform-style:preserve-3d;transition:transform var(--mid) var(--ease),border-color var(--mid)}
-.card:hover{border-color:var(--line2)}
-.card::after{content:"";position:absolute;inset:0;pointer-events:none;background:none;opacity:0;transition:opacity var(--mid)}
-.card:hover::after{opacity:1}
-.card.w3{grid-column:span 3}.card.w4{grid-column:span 4}
-.card h3{margin:0 0 6px;font-size:20px;letter-spacing:-.02em}
-.card p{margin:0;color:var(--ink2);font-size:15px;max-width:420px}
-.card .tag{font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin-bottom:14px;display:block}
-.card .viz{margin-top:22px}
-.rows .r{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.025);border:1px solid var(--line);margin-bottom:8px;font-size:14px}
-.rows .r .d{width:8px;height:8px;border-radius:50%}
-.rows .r span{flex:1;color:var(--ink2)}
-.rows .r b{font:500 14px var(--mono)}
-.pricebar{position:relative;height:10px;border-radius:99px;background:linear-gradient(90deg,#3a1d2a 0 25%,#3a3420 25% 45%,#3a2f12 45%);margin:26px 0 10px}
-.pricebar i{position:absolute;top:-8px;width:3px;height:26px;border-radius:2px;background:#f7f1e6}
-.pricebar em{position:absolute;top:-36px;transform:translateX(-50%);font:600 13px var(--mono);font-style:normal;color:var(--lav);white-space:nowrap}
-.scale{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}
-.bubble{background:#1d3b2c;color:#e7fff1;border-radius:16px 16px 4px 16px;padding:12px 14px;font-size:14px;max-width:340px;margin-left:auto;box-shadow:var(--e1)}
-.tones{display:flex;gap:6px;margin-bottom:12px}
-.tones span{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--line2);color:var(--ink2)}
-.tones .on{background:var(--violet);border-color:var(--violet);color:#1a1206}
-.off{display:flex;align-items:center;gap:14px}
-.off .ring{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:var(--s2);border:1px solid rgba(247,214,138,.25)}
-.spark{width:100%;height:80px}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chips span{font-size:13px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.03);border:1px solid var(--line);color:var(--ink2)}
+/* starting, and the last word */
+.start{background:var(--green);padding:96px 0}
+.start .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:72px}
+.start dl{margin:0}.start dt{font-size:21px;font-weight:650}.start dd{margin:4px 0 22px;padding-bottom:22px;border-bottom:1px solid var(--line);color:#dfe9df}
+.start dd:last-child{border:0;margin:0;padding:0}
+.last{background:var(--gold);color:var(--dark);padding:88px 0}
+.last .wrap{display:flex;align-items:center;gap:56px}
+.last img{width:190px;height:190px;flex:none;border-radius:50%;clip-path:circle(37.5%);scale:1.33}
+.last p{font-size:19px;margin:16px 0 28px;max-width:30em}
+.last .btn{background:var(--dark);color:var(--ink)}.last .btn:hover{background:#2f271b}
+footer{padding:34px 0;font-size:15px;color:var(--soft)}
+footer .wrap{display:flex;justify-content:space-between;gap:16px 28px;flex-wrap:wrap}
+.flinks{display:inline-flex;gap:22px}.flogo{display:inline-flex;align-items:center;gap:10px}
 
-/* maths */
-.maths{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:56px}
-.eng{padding:22px;border-radius:var(--r2);background:var(--s1);border:1px solid var(--line);transition:transform var(--mid) var(--ease),border-color var(--mid),background var(--mid)}
-.eng:hover{transform:translateY(-4px);border-color:rgba(247,214,138,.25);background:var(--s2)}
-.eng code{font:600 12px var(--mono);color:var(--lav)}
-.eng h3{font-size:17px;margin:12px 0 4px;letter-spacing:-.01em}
-.eng p{margin:0;font-size:14px;color:var(--ink2)}
-.eng small{display:block;margin-top:14px;font:500 12px var(--mono);color:var(--mut)}
-
-/* steps */
-.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:56px;counter-reset:s}
-.step{padding:26px;border-radius:var(--r3);border:1px solid var(--line);background:var(--s1)}
-.step::before{counter-increment:s;content:"0" counter(s);font:600 13px var(--mono);color:var(--lav)}
-.step h3{margin:14px 0 6px;font-size:19px;letter-spacing:-.02em}
-.step p{margin:0;color:var(--ink2);font-size:15px}
-
-/* trust */
-.trust{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:48px}
-.t{padding:22px 0;border-top:1px solid var(--line2)}
-.t h3{margin:0 0 6px;font-size:17px}
-.t p{margin:0;color:var(--ink2);font-size:15px}
-
-/* final cta */
-.final{position:relative;margin:40px auto 0;padding:80px 32px;border-radius:32px;text-align:center;overflow:hidden;background:var(--s1) repeating-linear-gradient(180deg,transparent 0 31px,var(--line) 31px 32px);border:1px solid var(--line);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
-.final h2{margin:16px auto;max-width:700px}
-.final .sub{margin:0 auto 28px}
-footer{padding:48px 0 40px;color:var(--mut);font-size:14px}
-.flinks{display:inline-flex;gap:20px}.flinks a{color:var(--ink2);text-underline-offset:3px;padding:4px 0}
-.flogo{display:inline-flex;align-items:center;gap:10px}.flogo img{border-radius:6px}
-.bigmark{display:block;width:96px;height:96px;margin:0 auto 22px;border-radius:24px;box-shadow:0 18px 40px -20px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.08)}
-footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:28px}
-
-/* reveal */
-.rv{opacity:0;transform:translateY(24px);transition:opacity var(--slow) var(--ease),transform var(--slow) var(--ease)}
-.rv.in{opacity:1;transform:none}
-@media (prefers-reduced-motion:reduce){.scrollhint i{animation:none}.rv{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}.card,.eng,.btn{transition:none}}
-
-/* responsive */
-@media (max-width:980px){
-  .hgrid{grid-template-columns:1fr}
-  .beat-copy,.beat-copy:not(:first-child){top:92px;margin-top:0;right:24px}
-  .fallback{padding:40vh 0 0}
-  .beat-copy .facts{display:none}
-  .pin::after{background:linear-gradient(180deg,rgba(11,9,6,.85) 0%,rgba(11,9,6,.6) 40%,transparent 60%)}
-  .beat-copy .lead{margin-bottom:20px}
-  .story{grid-template-columns:1fr}
-  .bento{grid-template-columns:1fr 1fr}
-  .card,.card.w3,.card.w4{grid-column:span 2}
-  .maths{grid-template-columns:1fr 1fr}
-  .steps,.trust{grid-template-columns:1fr}
-  .links{display:none}
+@media (max-width:860px){
+  .nav a:not(.logo):not(.go){display:none}
+  .no-webgl .fallback{right:auto;left:24px;top:auto;bottom:-120px;translate:none;width:230px}
+  .paper{padding:64px 0 56px}.paper .wrap{padding-left:44px}.paper .wrap::before{left:24px;top:-64px;bottom:-56px}
+  .book{margin-top:32px}.book li{grid-template-columns:minmax(0,1fr) auto}.book p{grid-column:1/-1}
+  .job .wrap,.sum .wrap,.start .wrap{grid-template-columns:minmax(0,1fr);gap:0;min-height:0}
+  .job .wrap{padding-top:60px}.job:nth-of-type(even) .wrap>div{order:0}.job img{margin-top:36px;width:min(340px,100%)}
+  .start,.last{padding:64px 0}.sum{padding-bottom:64px}.sum .wrap{padding-top:56px}.sum dl,.start dl{margin-top:36px}
+  .last .wrap{flex-direction:column;align-items:flex-start;gap:20px}.last img{width:120px;height:120px;margin-left:0}
 }
-@media (max-width:600px){
-  section{padding:80px 0}
-  .stats{grid-template-columns:1fr}
-  .maths{grid-template-columns:1fr}
-  .nav{padding-left:14px}
-  .nav .cta .long{display:none}
-  .final{padding:56px 20px}
-}
-/* ledger pages: the notebook card and the closing call get the red margin line, like the app's Today card */
-.note::before,.final::before{content:"";position:absolute;left:22px;top:0;bottom:0;width:1px;background:rgba(232,96,74,.5);pointer-events:none}
-.note{padding-left:44px}
+@media (max-width:860px),(max-aspect-ratio:23/20){.beat-copy,.beat-copy:not(:first-child){top:92px;translate:none;width:min(560px,calc(100% - 48px))}.beat-copy p{margin:16px 0 22px}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <nav class="nav" aria-label="Main">
-  <a class="logo" href="#top"><span class="mark" aria-hidden="true"></span>Akonta</a>
-  <div class="links"><a href="#story">Why</a><a href="#features">Features</a><a href="#maths">The maths</a><a href="#how">How it works</a></div>
-  <a class="btn p cta" href="#start">Try free<span class="long">beta</span></a>
+  <div class="wrap"><a class="logo" href="#top"><img src="app/coin.svg" alt="" width="30" height="30">Akonta</a>
+  <a href="#story">Why</a><a href="#features">What it does</a><a href="#maths">Try a price</a><a href="#how">Starting</a><a class="go" href="app/">Open the app</a></div>
 </nav>
-
-<div class="bg3d" aria-hidden="true">
-  <canvas id="hero3d"></canvas>
-  <div class="fallback"><div class="ph"></div></div>
-</div>
 
 <main id="main">
 <header class="hero" id="top">
   <div class="pin">
-    <div class="wrap copywrap">
+    <div class="bg3d" aria-hidden="true"><canvas id="hero3d" data-screen="assets/site/home.jpg"></canvas><img class="fallback" src="assets/site/home.jpg" alt=""></div>
+    <div class="wrap">
       <div class="beat-copy">
-        <span class="eyebrow"><b>Free</b>Works with no data · Made in Ghana</span>
-        <h1><span style="white-space:nowrap">Know who owes you.</span><br><span class="grad">Price every sale right.</span></h1>
-        <p class="lead">Akonta is the debt book for shops that sell on credit. It remembers every payment, sends polite WhatsApp reminders, and checks your price before you sell.</p>
-        <div class="ctas">
-          <a class="btn p" href="#start">Try the free beta <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
-          <a class="btn" href="#features">See what it does</a>
-        </div>
-        <div class="facts"><span><i></i>Records stay on your phone</span><span><i></i>No sign-up</span><span><i></i>Checks your price before you sell</span></div>
+        <h1>Know who owes you. Price every sale right.</h1>
+        <p>Akonta is the debt book for shops that sell on credit. It remembers every payment, writes the WhatsApp reminder, and checks your price before you sell.</p>
+        <form class="shop" id="shopform"><label class="sr" for="shop">Your shop's name</label><input id="shop" placeholder="Your shop's name" maxlength="60" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"><a class="btn" href="app/">Open Akonta</a></form>
+        <small id="cap" role="status">Every shop gets its own cloth, woven from its name.</small>
       </div>
       <div class="beat-copy">
-        <span class="kick">02 · Who owes you</span>
-        <h2>Every customer.<br><span class="grad">Every cedi.</span></h2>
-        <p class="lead">See who is late, who pays tomorrow, and send a polite WhatsApp reminder in one tap.</p>
+        <h2>Every customer and every cedi, on one page</h2>
+        <p>See who is late and who pays tomorrow, then remind them in one tap.</p>
       </div>
     </div>
-    <div class="scrollhint" aria-hidden="true"><i></i>Scroll</div>
   </div>
 </header>
 
-<section id="story">
+<section class="paper" id="story">
   <div class="wrap">
-    <span class="kick rv">The problem</span>
-    <h2 class="rv">Ama's notebook says 12 people owe her. <em>It doesn't say who to call first.</em></h2>
-    <div class="story">
-      <div class="note rv" aria-label="A page from a shop's credit notebook">
-        <span class="scrib">page 14, coffee stain</span>
-        <div class="line"><span>Kwame · Tecno Spark</span><b>600?</b></div>
-        <div class="line"><span>Efua · fridge</span><b>250</b></div>
-        <div class="line"><span><s>Yaw · earbuds</s> paid?</span><b>120</b></div>
-        <div class="line"><span>Abena · A15 · price ok??</span><b>1,600</b></div>
-        <div class="line"><span>Total (I think)</span><b>4,8??</b></div>
-      </div>
-      <div class="beats">
-        <div class="beat rv"><span class="n">01</span><div><h3>Money gets forgotten</h3><p>Small debts slip through the pages, and late payments only get noticed when cash runs short.</p></div></div>
-        <div class="beat rv"><span class="n">02</span><div><h3>Chasing feels awkward</h3><p>Nobody wants to fall out with a good customer over GH₵300, so the message never gets sent.</p></div></div>
-        <div class="beat rv"><span class="n">03</span><div><h3>Credit hides losses</h3><p>A phone sold on four months' credit at a thin margin can lose money once the wait is counted.</p></div></div>
-      </div>
-    </div>
-    <div class="stats rv">
-      <div class="stat"><b>~85%</b><span>of Ghana's workers are employed by micro, small and medium businesses</span><small>GIZ, 2023</small></div>
-      <div class="stat"><b>~70%</b><span>of Ghana's economy (GDP) comes from those businesses</span><small>ISSER 2021, via GIZ</small></div>
-      <div class="stat"><b>GH₵4.54trn</b><span>moved by mobile money in 2025, up 50.8%</span><small>Bank of Ghana, via MyJoyOnline</small></div>
-    </div>
+    <h2>Ama's notebook says 12 people owe her. It doesn't say who to call first.</h2>
+    <ul class="book" aria-label="A page from a shop's credit notebook, with what goes wrong on each line">
+      <li><b>Kwame, Tecno Spark</b><b class="n">600?</b><p><strong>Money gets forgotten.</strong> Small debts slip through the pages, and a late payment only shows when cash runs short.</p></li>
+      <li><b>Efua, fridge</b><b class="n">250</b><p><strong>Chasing feels awkward.</strong> Nobody wants to fall out with a good customer over GH₵250, so the message never gets sent.</p></li>
+      <li><b>Abena, A15. Price ok??</b><b class="n">1,600</b><p><strong>Credit hides losses.</strong> A phone sold over four months at a thin margin can lose money once the wait is counted.</p></li>
+      <li><b>Total (I think)</b><b class="n">4,8??</b><p></p></li>
+    </ul>
+    <p class="size">Ama's shop is made up, but shops like it are most of the country's work: micro, small and medium businesses employ about 85% of Ghana's workers (GIZ, 2023) and bring in about 70% of its GDP (ISSER 2021, via GIZ).</p>
   </div>
 </section>
 
-<section id="features">
-  <div class="wrap">
-    <span class="kick rv">What it does</span>
-    <h2 class="rv">Everything a credit seller needs. <em>Nothing they don't.</em></h2>
-    <div class="bento">
-      <article class="card w4 rv" data-tilt>
-        <span class="tag">Debt book</span><h3>Who to chase today, sorted for you</h3><p>Late payments rise to the top, so you know who to call before you open the shop.</p>
-        <div class="viz rows">
-          <div class="r"><i class="d" style="background:#e8604a"></i><span>Kwame Mensah · 9 days late</span><b class="num">GH₵ 600</b></div>
-          <div class="r"><i class="d" style="background:#f2c14e"></i><span>Efua Asante · due tomorrow</span><b class="num">GH₵ 250</b></div>
-          <div class="r"><i class="d" style="background:#47c08a"></i><span>Yaw Boateng · on time</span><b class="num">GH₵ 120</b></div>
-        </div>
-      </article>
-      <article class="card rv" data-tilt>
-        <span class="tag">Offline</span><h3>No data? No problem.</h3><p>It runs fully on the phone. Your records stay there unless you send them.</p>
-        <div class="viz off"><span class="ring"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#f7d68a" stroke-width="1.8" stroke-linecap="round"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><path d="M12 20h.01M3 3l18 18"/></svg></span><span class="num" style="color:var(--ink2);font-size:14px">0 records sent<br>to any server</span></div>
-      </article>
-      <article class="card w3 rv" data-tilt>
-        <span class="tag">Price check</span><h3>“Try GH₵1,700 to stay safe”</h3><p>While you type a price, Akonta counts your cost, your margin and the months you'll wait, and tells you the lowest safe price.</p>
-        <div class="viz"><div class="pricebar"><i style="left:56%"></i><em style="left:56%">GH₵1,700</em></div><div class="scale"><span>Loss</span><span>Thin</span><span>Healthy</span></div></div>
-      </article>
-      <article class="card w3 rv" data-tilt>
-        <span class="tag">Reminders</span><h3>Polite, in one tap</h3><p>Pick a tone and WhatsApp opens with the message ready. Akonta charges nothing for it.</p>
-        <div class="viz"><div class="tones"><span class="on">Friendly</span><span>Firm</span><span>Final</span><span>Twi</span></div><div class="bubble">Hi Kwame 👋 just a reminder that GH₵300 for the Tecno Spark was due on 13 Dec. Thank you! – Ama's Phones</div></div>
-      </article>
-      <article class="card rv" data-tilt>
-        <span class="tag">Forecast</span><h3>Next month, roughly</h3><p>Likely sales from your own history.</p>
-        <svg class="viz spark" viewBox="0 0 300 80" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="sg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f2c14e" stop-opacity=".4"/><stop offset="1" stop-color="#f2c14e" stop-opacity="0"/></linearGradient></defs><path d="M0 62 L40 56 L80 60 L120 44 L160 48 L200 32 L240 34" fill="none" stroke="#f2c14e" stroke-width="2.5"/><path d="M240 34 L300 20" stroke="#f7d68a" stroke-width="2.5" stroke-dasharray="5 5"/><path d="M0 62 L40 56 L80 60 L120 44 L160 48 L200 32 L240 34 V80 H0Z" fill="url(#sg)"/></svg>
-      </article>
-      <article class="card rv" data-tilt>
-        <span class="tag">Till</span><h3>Tap, total, change</h3><p>Tap what they're buying and Akonta adds it up, then tells you the change to give.</p>
-        <div class="viz chips"><span>Total GH₵405</span><span>Gave GH₵500</span><span>Change GH₵95</span></div>
-      </article>
-      <article class="card rv" data-tilt>
-        <span class="tag">Reorder</span><h3>Before you run out</h3><p>When and how much stock to buy, so cash isn't stuck on shelves.</p>
-        <div class="viz chips"><span>8 chargers by Fri</span><span>2 A15s next week</span></div>
-      </article>
+<section id="features" aria-label="What Akonta does">
+  <article class="job g">
+    <div class="wrap">
+      <div><h2>It tells you who to call before you open</h2><p>Late payments rise to the top, with the amount and the days. Tap a name to see everything that customer has bought and paid.</p></div>
+      <img src="assets/site/today.jpg" width="780" height="1020" loading="lazy" alt="Akonta's Chase first list: Ama is 19 days late with GH₵100, Kwame is 9 days late with GH₵300, each with a Remind button">
     </div>
+  </article>
+  <article class="job y">
+    <div class="wrap">
+      <div><h2>It checks the price while you type it</h2><p>Akonta counts what you paid, the profit you want and the months you'll wait. If the price is too low, it gives you one that is safe.</p></div>
+      <img src="assets/site/price.jpg" width="780" height="1020" loading="lazy" alt="Setting a price in Akonta: GH₵1,600 for a phone that cost GH₵1,450 is below target, so it says to try GH₵1,750">
+    </div>
+  </article>
+  <article class="job b">
+    <div class="wrap">
+      <div><h2>It writes the message you've been putting off</h2><p>Pick how it should sound and WhatsApp opens with the words ready. Akonta charges nothing for it, and nothing is sent until you press send.</p></div>
+      <img src="assets/site/remind.jpg" width="780" height="1020" loading="lazy" alt="A firm reminder to Kwame, ready to open in WhatsApp">
+    </div>
+  </article>
+  <article class="job g">
+    <div class="wrap">
+      <div><h2>It adds up at the counter</h2><p>Tap what they're buying, type what they gave you, and read out the change. Akonta also tells you what is running low and roughly what you'll sell next week.</p></div>
+      <img src="assets/site/till.jpg" width="780" height="1020" loading="lazy" alt="Total and change in Akonta: four items come to GH₵380, and GH₵400 given means GH₵20 change">
+    </div>
+  </article>
+</section>
+
+<section class="sum" id="maths">
+  <div class="wrap">
+    <div><h2>Try it with something you sell</h2>
+      <p>Every price in Akonta goes through this sum while you type, because money that comes late is worth less than money today.</p>
+      <form class="try" id="try" autocomplete="off">
+        <label>What you paid<input name="cost" inputmode="decimal" value="1450" maxlength="10"></label>
+        <label>Your price<input name="price" inputmode="decimal" value="1600" maxlength="10"></label>
+        <label class="w">Paying over <output id="monthsOut">4 months</output><input name="months" type="range" min="0" max="12" value="4"></label>
+        <label class="w">Profit you want <output id="profitOut">15%</output><input name="profit" type="range" min="0" max="60" step="5" value="15"></label>
+      </form></div>
+    <div><p class="verdict"><span id="verdict" aria-live="polite">At GH₵1,600 you keep only GH₵110.</span></p>
+    <dl>
+      <div><dt>What you paid</dt><dd id="sCost">GH₵1,450.00</dd></div>
+      <div><dt id="pLabel">The 15% profit you want</dt><dd id="sProfit">+ 217.50</dd></div>
+      <div><dt id="wLabel">Waiting up to 4 months for the money, at 12% a year</dt><dd id="sWait">+ 41.69</dd></div>
+      <div><dt>Together</dt><dd id="sAll">1,709.19</dd></div>
+      <div class="tot"><dt>Lowest safe price, rounded up</dt><dd id="sSafe">GH₵1,750</dd></div>
+    </dl>
+    <p class="from">The rest of the app works the same way. Payment plans, forecasts, reorder levels and credit rules come from five maths courses at the University of Ghana, and each is tested against answers worked by hand.</p></div>
   </div>
 </section>
 
-<section id="maths">
+<section class="start" id="how">
   <div class="wrap">
-    <span class="kick rv">Under the hood</span>
-    <h2 class="rv">Five university maths courses, <em>one honest engine.</em></h2>
-    <p class="sub rv">The maths behind your payment plans and your lowest safe price. Each engine is tested against answers worked by hand.</p>
-    <div class="maths">
-      <div class="eng rv"><code>finance</code><h3>Instalment plans</h3><p>Schedules, late interest, true cost.</p><small>MATH 363 · annuities</small></div>
-      <div class="eng rv"><code>solvers</code><h3>Exact answers</h3><p>Rates with no formula, to a guaranteed accuracy.</p><small>MATH 353 · bisection</small></div>
-      <div class="eng rv"><code>stock</code><h3>Best price</h3><p>Lowest safe price and reorder levels.</p><small>MATH 355 · optimisation</small></div>
-      <div class="eng rv"><code>forecast</code><h3>Patterns</h3><p>Sales ahead, reliable and risky payers.</p><small>MATH 351 · least squares</small></div>
-      <div class="eng rv"><code>routes</code><h3>Rules and paths</h3><p>Reminder tones, credit rules, change to give.</p><small>MATH 359 · graphs, logic</small></div>
-    </div>
+    <h2>Ready before your first customer walks in</h2>
+    <dl>
+      <dt>Open it in your browser</dt><dd>There is no app store and no sign-up. Add it to your home screen and it works offline from then on.</dd>
+      <dt>Your records stay on your phone</dt><dd>They go nowhere unless you send them. Back them up to a file whenever you like.</dd>
+      <dt>It never touches your money</dt><dd>Akonta calculates, records and reminds. Payments stay between you and your customer.</dd>
+      <dt>The debt book is free</dt><dd>Extras like backup across phones come later.</dd>
+    </dl>
   </div>
 </section>
 
-<section id="how">
+<section class="last" id="start">
   <div class="wrap">
-    <span class="kick rv">How it works</span>
-    <h2 class="rv">Up and running before your first customer arrives.</h2>
-    <div class="steps">
-      <div class="step rv"><h3>Open the link</h3><p>No app store and no sign-up. Add it to your home screen, and it works offline from then on.</p></div>
-      <div class="step rv"><h3>Record a sale</h3><p>Customer, item, price and how they'll pay. About 20 seconds, with the price checked as you type.</p></div>
-      <div class="step rv"><h3>Let it remind you</h3><p>Each morning, see who to chase and send a friendly nudge in one tap.</p></div>
-    </div>
-    <div class="trust">
-      <div class="t rv"><h3>Your data stays yours</h3><p>Records live on your phone. Back them up to a file whenever you like.</p></div>
-      <div class="t rv"><h3>It never touches your money</h3><p>Akonta calculates, records and reminds. Payments stay between you and your customer.</p></div>
-      <div class="t rv"><h3>Free to start</h3><p>The debt book is free. Extras like backup across phones come later.</p></div>
-    </div>
-  </div>
-</section>
-
-<section id="start" style="padding-top:40px">
-  <div class="wrap">
-    <div class="final rv">
-      <img class="bigmark" src="app/coin.svg" alt="" width="96" height="96">
-      <span class="kick">Beta · from 28 December</span>
-      <h2>Stop guessing who owes you.</h2>
-      <p class="sub">Join the first shops trying Akonta in Accra. It's free, and it opens in your phone's browser.</p>
-      <div class="ctas" style="justify-content:center"><a class="btn p" href="app/">Open the Akonta app <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a></div>
-    </div>
+    <img src="app/coin.svg" alt="" width="190" height="190">
+    <div><h2>Stop guessing who owes you</h2>
+      <p>The beta opens to the first shops in Accra on 28 December. It's free and runs in your phone's browser.</p>
+      <a class="btn" href="app/">Open Akonta</a></div>
   </div>
 </section>
 </main>
 
 <footer><div class="wrap"><span class="flogo"><img src="app/coin.svg" alt="" width="22" height="22">© 2026 Akonta · Built in Accra by Robert Adjei Gyamfi</span><span class="flinks"><a href="privacy/">Privacy</a><a href="terms/">Terms</a><a href="mailto:ragyamfi003@gmail.com">Contact</a></span><span>Estimates, not financial advice</span></div></footer>
 
-<script type="module" src="assets/site/hero.js"></script>
 <script type="module" src="assets/site/page.js"></script>
+<script type="module" src="assets/site/hero.js"></script>
 </body>
 </html>
