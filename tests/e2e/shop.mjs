@@ -54,6 +54,10 @@ const seed = async (page, more) => { await put(page, "customers", kwame); await 
 check("privacy and terms open, and name who to write to", async (page) => {
   for (const h of ["privacy", "terms"]) { await go(page, `#/${h}`); ok((await page.textContent(".prose")).includes("Robert Adjei Gyamfi") && await page.$('.prose a[href^="mailto:"]'), h); }
 });
+check("the amount owed reads right after its figures roll over", async (page) => {
+  await seed(page); const was = await page.textContent("#owed"); await go(page, "#/customer/c1"); await page.click("#pay"); await page.fill("#sheet [name=amount]", "25"); await page.click("#sheet [type=submit]"); await page.waitForTimeout(500);
+  await go(page, "#/"); eq([was, await page.textContent("#owed"), await page.locator("#owed .roll").count() > 0], ["800", "775", true], "owed before, after, rolled");
+});
 check("double tap on Save sale records one sale", async (page) => {
   await toStep3(page, "Ama", "Kettle", "100", "150"); await page.click('[data-how="full"]'); await twice(page, "#save"); await page.waitForTimeout(500);
   eq([(await all(page, "sales")).length, (await all(page, "customers")).length, (await all(page, "payments")).length], [1, 1, 1], "sales, customers, payments");
@@ -355,6 +359,25 @@ check("a new version doesn't wipe a sale being typed", async (page, ctx, net) =>
   await ready(page); await go(page, "#/sale/new?fresh"); await page.fill("[name=customerName]", "Ama"); newVersion(net); await page.evaluate(async () => { (await navigator.serviceWorker.getRegistration()).update(); }); await page.waitForTimeout(2500);
   eq(await page.inputValue("[name=customerName]"), "Ama", "customer"); await go(page, "#/"); await page.waitForFunction(() => window.__next, null, { timeout: 5000 });
 }, { sw: true });
+
+// ---------- the website ----------
+const site = async (page) => { await page.goto(new URL("/", page.url()).href); await page.waitForFunction(() => document.documentElement.dataset.shop); };
+const hem = (page) => page.evaluate(() => document.documentElement.style.getPropertyValue("--cloth"));
+check("website: a shop's name weaves its own cloth and is waiting in the app", async (page) => {
+  await site(page); const ours = await hem(page); await page.fill("#shop", "  Adwoa   <b>Provisions "); await page.waitForTimeout(400);
+  ok((await hem(page)) !== ours, "the cloth didn't change"); ok((await page.innerText("#cap")).includes("Adwoa <b>Provisions"), "caption"); ok(!page.url().includes("Adwoa"), "the name is in the address");
+  await page.click("#shopform .btn"); await page.waitForSelector("#view h1"); await page.waitForTimeout(400);
+  eq((await all(page, "settings"))[0].shopName, "Adwoa <b>Provisions", "shop name"); eq(await page.evaluate(() => localStorage.getItem("akonta-shop-name")), null, "left behind");
+});
+check("website: a name typed there never replaces the shop's own", async (page) => {
+  await page.evaluate(async () => { await (await import("./js/db.js")).patchSettings({ shopName: "Ama's Phones" }); localStorage.setItem("akonta-shop-name", "Someone else"); });
+  await again(page); eq((await all(page, "settings"))[0].shopName, "Ama's Phones", "shop name");
+});
+check("website: the price check gives the app's own answers", async (page) => {
+  await site(page); eq(await page.innerText("#sSafe"), "GH₵1,750", "safe price"); const says = () => page.innerText("#verdict");
+  await page.fill("#try [name=price]", "1750"); eq(await says(), "GH₵1,750 works. You keep GH₵256.25.", "a safe price"); await page.fill("#try [name=price]", "1450"); eq(await says(), "At GH₵1,450 you lose GH₵36.25.", "a loss");
+  await page.fill("#try [name=months]", "0"); await page.fill("#try [name=price]", "1667.50"); eq(await says(), "GH₵1,667.50 works. You keep GH₵217.50.", "paid now"); await page.fill("#try [name=cost]", "abc"); eq(await says(), "Type what you paid.", "not a number");
+});
 
 // ---------- run ----------
 const only = process.argv[2], browser = await chromium.launch(), todo = checks.filter((x) => !only || x.name.includes(only)), total = todo.length;

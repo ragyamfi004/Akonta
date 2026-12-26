@@ -1,5 +1,5 @@
 /* The website's reading pages: Privacy and Terms. Same colours as the home page. */
-body{margin:0;background:#0b0906;color:#d8cfbf;font:16px/1.65 Geist,system-ui,sans-serif}
+body{margin:0;background:#0b0906;color:#d8cfbf;font:16px/1.65 Archivo,system-ui,sans-serif}
 header,main,footer{width:min(680px,calc(100% - 40px));margin:0 auto}
 header{padding:28px 0}
 .logo{display:inline-flex;align-items:center;gap:10px;color:#f7f1e6;font-weight:700;text-decoration:none}.logo img{border-radius:8px}

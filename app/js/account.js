@@ -2,6 +2,7 @@
 // main.js hands over the few helpers these screens share with the rest of the app.
 import { coin, coinSide, spin } from "./coin.js";
 import { TERMS_DATE } from "./legal.js";
+import { weakness } from "./lock.js";
 
 const TICK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4.5 4.5L19 7"/></svg>`;
 const ROWS = [["customers", "Customers"], ["sales", "Sales"], ["payments", "Payments"], ["items", "Stock items"]];
@@ -73,6 +74,7 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
     const name = tidy(f.fullName.value); if (!name) stop("fullName", "Type your name");
     const email = emailOf(f, stop), password = f.password.value;
     if (password.length < 8) stop("password", "Use at least 8 letters or numbers in your password");
+    if (weakness(password, [name, email, email.split("@")[0]])) stop("password", "That password is too easy to guess. Don't use your name, your email or a run like 12345678");
     if (!f.agree.checked) { f.agree.focus(); throw { message: "Read the terms and privacy page, then switch on “I agree”", own: true }; }
     if (!(await online.signUp({ name, email, password, terms: TERMS_DATE }))) { sentTo = email; sentWhy = "open"; location.hash = "#/welcome/email"; return true; }
     typed = {}; await afterSignIn(); return true;
@@ -102,7 +104,7 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
     sentWhy === "reset" ? `If ${esc(sentTo)} has an account, a link to choose a new password is on its way.` : `We sent a link to ${esc(sentTo)}. Open it on this phone to finish creating your account.`,
     `<p class="err" role="alert"></p><p class="fine">Nothing after a few minutes? Look in your spam folder.</p>`);
   const passwordView = async () => !online.who() ? (location.hash = "#/welcome", "") : form("", "Choose a new password", "", `${secretBox("New password, 8 letters or more", "new-password")}<p class="err" role="alert"></p><button class="btn pri" type="submit">Save password</button>`);
-  const mountPassword = () => wire(async (f, stop) => { if (f.password.value.length < 8) stop("password", "Use at least 8 letters or numbers in your password"); await online.newPassword(f.password.value); toast("Your password is changed"); await afterSignIn(); return true; }, "Saving…");
+  const mountPassword = () => wire(async (f, stop) => { if (f.password.value.length < 8) stop("password", "Use at least 8 letters or numbers in your password");if (weakness(f.password.value, [online.who()?.name, online.who()?.email])) stop("password", "That password is too easy to guess"); await online.newPassword(f.password.value); toast("Your password is changed"); await afterSignIn(); return true; }, "Saving…");
 
   // signed in: does this person already have a shop?
   async function afterSignIn() {

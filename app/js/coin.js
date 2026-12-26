@@ -25,7 +25,7 @@ function cloth(name) {
 export function coinSide({ name = "", words = "" }) {
   const id = ++made, w = tidy(words || name || "Akonta").toUpperCase() + "  ·  ", n = Math.max(1, Math.round(50 / w.length)), text = w.repeat(n);
   return `<svg viewBox="0 0 400 400" aria-hidden="true"><circle cx="200" cy="200" r="200" fill="${PALE}"/><circle cx="200" cy="200" r="194" fill="${GOLD}"/>
-    <path id="r${id}" d="M200 364.500a164.500 164.500 0 1 1 .1 0" fill="none"/><text fill="${INK}" font-family="Geist,Inter,sans-serif" font-weight="600" font-size="${text.length > 62 ? 15 : 18}" xml:space="preserve"><textPath href="#r${id}" textLength="1030" lengthAdjust="spacing">${esc(text)}</textPath></text>
+    <path id="r${id}" d="M200 364.500a164.500 164.500 0 1 1 .1 0" fill="none"/><text fill="${INK}" font-family="Archivo,sans-serif" font-weight="600" font-size="${text.length > 62 ? 15 : 18}" xml:space="preserve"><textPath href="#r${id}" textLength="1030" lengthAdjust="spacing">${esc(text)}</textPath></text>
     ${cloth(name || "Akonta")}
     <g transform="translate(-35 -34) scale(1.17)" fill="none" stroke="${INK}" stroke-width="25"><path d="M239.500 166A48 52 0 1 0 239.500 234"/><path d="M203 118V282" stroke-width="17"/></g></svg>`;
 }

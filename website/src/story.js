@@ -1,9 +1,10 @@
 // Akonta hero: one 3D world that the camera moves through as you scroll.
-// Beat 0: the glass cedi.  Beat 1: phone + customer cards + cedi, balanced. (The profit landscape was taken out: it made phones lag.)
+// Beat 0: the gold cedi.  Beat 1: the phone, large, with the cedi behind it. (The profit landscape was taken out: it made phones lag.)
 // Each object has one pose per beat; scroll progress blends between them. Renders only while the hero is on screen.
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { roundedRect, drawScreen, coinTexture } from "./scene.js";
+import { roundedRect, coinTexture } from "./scene.js";
+import { drawCloth } from "../../app/js/cloth.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -19,25 +20,7 @@ const pick = (b, k) => { const i = Math.max(0, Math.min(k.length - 2, Math.floor
 const num = (b, k) => { const [x, y, t] = pick(b, k); return x + (y - x) * t; };
 const vec = (b, k, out) => { const [x, y, t] = pick(b, k); return out.copy(x).lerp(y, t); };
 
-
-// name, amount, status, status colour, woven cover (base, band, thread) as in the app
-const PEOPLE = [["Kwame M.", "GH₵600", "9 days late", "#e8604a", ["#1f8a5b", "#f2c14e", "#0b0906"]], ["Efua A.", "GH₵250", "Pays tomorrow", "#f2c14e", ["#c43d28", "#f2c14e", "#0b0906"]], ["Yaw B.", "GH₵120", "Due Friday", "#d8cfbf", ["#5a2a14", "#f2c14e", "#1f8a5b"]], ["Abena O.", "GH₵1,300", "On track", "#47c08a", ["#e3a92b", "#0e4d36", "#c43d28"]]];
-
-function cardTexture([name, amount, status, col, [a, b, o]], font) {
-  const c = document.createElement("canvas"); c.width = 600; c.height = 220; const g = c.getContext("2d");
-  g.fillStyle = "rgba(29,25,18,.94)"; g.beginPath(); g.roundRect(2, 2, 596, 216, 40); g.fill();
-  g.strokeStyle = "rgba(255,255,255,.16)"; g.lineWidth = 3; g.stroke();
-  if (col === "#e8604a") { g.fillStyle = col; g.fillRect(22, 30, 6, 160); } // late: a red margin mark, not a glow
-  g.save(); g.beginPath(); g.roundRect(40, 66, 88, 88, 18); g.clip(); g.fillStyle = a; g.fillRect(40, 66, 88, 88);
-  g.fillStyle = b; g.fillRect(40, 66, 88, 18); g.fillRect(40, 92, 88, 8); g.fillStyle = o; g.fillRect(40, 85, 88, 5); g.restore();
-  g.fillStyle = "#fff"; g.font = `800 34px ${font}`; g.font = `800 26px ${font}`; g.textAlign = "left"; g.fillText(name.split(" ").map((w) => w[0]).join(""), 50, 144);
-  g.textAlign = "left"; g.font = `700 38px ${font}`; g.fillText(name, 150, 96);
-  g.font = `600 28px ${font}`; g.fillStyle = col; g.fillText(status, 150, 146);
-  g.fillStyle = "#fff"; g.textAlign = "right"; g.font = `700 38px ${font}`; g.fillText(amount, 566, 122);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
-}
-
-export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", beat, onFrame, onFail } = {}) {
+export function mountStory(canvas, { screen, beat, onFrame, onFail } = {}) {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2, alpha: true, powerPreference: "high-performance" }); }
   catch (e) { onFail && onFail(e); return () => {}; }
@@ -54,7 +37,6 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", be
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; scene.environment = envTex; pmrem.dispose();
-  scene.fog = new THREE.Fog(0x0b0906, 14, 30);
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 200);
   const world = new THREE.Group(); scene.add(world); // the pointer tilts this a little
 
@@ -62,42 +44,54 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", be
   const key = new THREE.PointLight(0xe3a92b, 26, 30); key.position.set(-4, 3, 5); scene.add(key);
   const sun = new THREE.DirectionalLight(0xffffff, 0.9); sun.position.set(3, 5, 3); scene.add(sun);
 
-  // quiet light bars far behind: the glass bends them
-  const barMats = [];
-  for (const [x, c] of [[-3, 0x6e5422], [-0.8, 0x4a3d26], [1.6, 0x174f3a], [3.6, 0x5c4820]]) {
-    const m = new THREE.MeshBasicMaterial({ color: c, transparent: true, fog: false }); barMats.push(m);
-    const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 16), m); bar.position.set(x, 2, -9); bar.rotation.z = 0.35; world.add(bar);
-  }
-
-  // glass cedi
-  // glass look without "transmission", which re-draws the whole scene a second time every frame
-  const glass = new THREE.MeshStandardMaterial({ color: 0xf7d68a, roughness: 0.08, metalness: 0.35, transparent: true, opacity: 0.3, envMapIntensity: 2.4, depthWrite: false });
+  // the cedi, in solid gold
+  const gold = new THREE.MeshStandardMaterial({ color: 0xe3a92b, roughness: 0.3, metalness: 1, envMapIntensity: 1.5 });
   const s = new THREE.Shape(); s.absarc(0, 0, 2, 0.75, Math.PI * 2 - 0.75, false); s.absarc(0, 0, 1.25, Math.PI * 2 - 0.75, 0.75, true);
   const cg = new THREE.ExtrudeGeometry(s, { depth: 0.7, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.1, bevelSegments: small ? 3 : 5, curveSegments: small ? 36 : 56 }); cg.center();
-  const cedi = new THREE.Group(); cedi.add(new THREE.Mesh(cg, glass));
-  const stroke = new THREE.Mesh(new THREE.BoxGeometry(0.26, 5, 0.5), glass); stroke.rotation.z = -0.12; stroke.position.x = 0.1; cedi.add(stroke);
+  const cedi = new THREE.Group(); cedi.add(new THREE.Mesh(cg, gold));
+  const stroke = new THREE.Mesh(new THREE.BoxGeometry(0.3, 5, 0.94), gold); stroke.rotation.z = -0.12; stroke.position.x = 0.1; cedi.add(stroke);
   world.add(cedi);
 
-  // phone showing the app
+  // the shop's own cloth, hanging behind the gold. Typing a name weaves a new one over it, row by row
+  const CW = 70, CH = 60, PX = small ? 8 : 12, clothCanvas = document.createElement("canvas"); clothCanvas.width = CW * PX; clothCanvas.height = CH * PX;
+  const cg2 = clothCanvas.getContext("2d"), clothTex = new THREE.CanvasTexture(clothCanvas); clothTex.colorSpace = THREE.SRGBColorSpace; clothTex.anisotropy = 8;
+  const clothGeo = new THREE.PlaneGeometry(10.5, 9, small ? 28 : 48, small ? 16 : 26), flat = clothGeo.attributes.position.array.slice();
+  const clothMesh = new THREE.Mesh(clothGeo, new THREE.MeshStandardMaterial({ map: clothTex, color: 0xb4b4b4, toneMapped: false, roughness: 0.95, metalness: 0, envMapIntensity: 0.12, side: THREE.DoubleSide }));
+  // the cloth starts where the words end, with a clean cut edge: x from the left on wide screens, y from the bottom on phones
+  const cut = { value: new THREE.Vector2(0, 1e6) };
+  clothMesh.material.onBeforeCompile = (sh) => { sh.uniforms.cut = cut; sh.fragmentShader = "uniform vec2 cut;\n" + sh.fragmentShader.replace("#include <clipping_planes_fragment>", "if (gl_FragCoord.x < cut.x || gl_FragCoord.y > cut.y) discard;\n#include <clipping_planes_fragment>"); };
+  world.add(clothMesh);
+  let weaving = null;
+  function weave(name, now = false) {
+    weaving = { name, row: 0 };
+    if (now || reduced) { drawCloth(cg2, name, { cols: CW, rows: CH, s: PX }); clothTex.needsUpdate = true; weaving = null; }
+  }
+  function weaveOn(dt) {
+    if (!weaving) return;
+    const to = Math.min(CH, weaving.row + Math.max(1, Math.round(dt * 75)));
+    drawCloth(cg2, weaving.name, { cols: CW, rows: CH, from: weaving.row, to, s: PX });
+    if (to < CH) { cg2.fillStyle = "#f3ead7"; cg2.fillRect(0, to * PX, CW * PX, PX / 2); } // the thread being laid
+    clothTex.needsUpdate = true; weaving.row = to; if (to >= CH) weaving = null;
+  }
+  // folds: long soft waves running down the cloth, a little stronger toward the free edge
+  function drape(time) {
+    const a = clothGeo.attributes.position.array;
+    for (let i = 0; i < a.length; i += 3) {
+      const x = flat[i], y = flat[i + 1], down = (4.5 - y) / 9;
+      a[i + 2] = (Math.sin(x * 1.5 + y * 0.18 + time * 0.55) * 0.2 + Math.sin(x * 0.7 - time * 0.4 + y * 0.35) * 0.24) * (0.45 + down);
+    }
+    clothGeo.attributes.position.needsUpdate = true; clothGeo.computeVertexNormals();
+  }
+
+  // phone showing a real picture of the app
   const phone = new THREE.Group(), W = 2.05, H = 4.25, D = 0.22;
   const pg = new THREE.ExtrudeGeometry(roundedRect(W, H, 0.34), { depth: D, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 6, curveSegments: 24 }); pg.translate(0, 0, -D / 2);
   phone.add(new THREE.Mesh(pg, new THREE.MeshStandardMaterial({ color: 0x1d1912, metalness: 0.85, roughness: 0.25 })));
   const sg = new THREE.ShapeGeometry(roundedRect(W - 0.16, H - 0.16, 0.28), 24), uv = sg.attributes.uv, sp = sg.attributes.position;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, sp.getX(i) / (W - 0.16) + 0.5, sp.getY(i) / (H - 0.16) + 0.5);
-  const screenTex = drawScreen(fontFamily);
-  const scr = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ map: screenTex, emissive: 0xffffff, emissiveMap: screenTex, emissiveIntensity: 0.55, roughness: 0.15 }));
+  const screenTex = new THREE.Texture(screen); screenTex.colorSpace = THREE.SRGBColorSpace; screenTex.anisotropy = 4; screenTex.needsUpdate = true;
+  const scr = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false }));
   scr.position.z = D / 2 + 0.065; phone.add(scr); world.add(phone);
-
-  // customer cards flying along a thin gold path from the phone
-  const cards = new THREE.Group(); world.add(cards);
-  const curve = new THREE.CatmullRomCurve3([V(-0.2, 0.4, 0.4), V(1.6, 1.6, 0.2), V(3.4, 1.2, -0.8), V(4.2, -0.4, -1.8), V(3.0, -1.8, -2.6)]);
-  const pathMats = [new THREE.MeshBasicMaterial({ color: 0xf2c14e, transparent: true }), null];
-  cards.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 100, 0.018, 5), pathMats[0]));
-  const cardMeshes = PEOPLE.map((p, i) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.88), new THREE.MeshBasicMaterial({ map: cardTexture(p, fontFamily), transparent: true, depthWrite: false }));
-    m.userData = { u: 0.2 + i * 0.22, scale: 1 - i * 0.07, ry: -0.4 - i * 0.15 };
-    cards.add(m); return m;
-  });
 
   // coins drifting through the scene
   const coinGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.07, small ? 24 : 36), ft = coinTexture();
@@ -106,21 +100,15 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", be
   const coinGroup = new THREE.Group(); world.add(coinGroup);
   const coins = coinSpots.map(([x, y, z], i) => { const m = new THREE.Mesh(coinGeo, [edge, face, face]); m.userData = { x, y, z, ph: i * 1.3 }; coinGroup.add(m); return m; });
 
-  // poses per beat. Hero: 0 glass cedi, 1 all together.
-  // Then down the page: 2 "Why" (phone alone), 3 features (phone + cards), 4 the maths (the cedi and coins), 5 the last call (the cedi again).
+  // poses per beat: 0 the gold cedi on the cloth, 1 the phone and the cedi together
   const P = {
-    cam: [V(0.4, 0.8, 5.2), V(0.3, 1.6, 13.5), V(-1, 2.5, 12), V(0.3, 1.2, 12.5), V(0.4, 0.8, 9), V(0, 0.6, 7.5)],
-    look: [V(0.6, 0.6, -2.6), V(0.3, -0.2, -1), V(1.5, -0.5, -1), V(0.5, 0, -1), V(1.6, 0.6, -2.6), V(0, 0.6, -2.6)],
-    cedi: [V(0.6, 0.6, -2.6), V(3.0, 0.9, -1.6), V(3.4, 7.5, -2.6), V(3.6, 1.6, -4), V(2.4, 0.6, -2.6), V(0.4, 0.6, -2.6)],
-    cediS: [0.86, 0.62, 0.5, 0.5, 0.7, 0.8], cediRy: [-0.45, -0.6, -0.9, -0.6, -0.2, -0.3],
-    phone: [V(-2.3, -7.5, 0.6), V(-2.3, 0.35, 0.6), V(3.0, 0.1, 0.3), V(0.9, 0.6, 0.4), V(-3.2, 8, 0.2), V(-3.5, -8, 0.2)],
-    phoneRy: [0.9, 0.28, -0.45, 0.2, 0.1, 0.1],
-    cards: [V(-1.3, -6, 0.2), V(-1.3, 0.25, 0.2), V(-1.3, 7, -0.5), V(1.6, 0.45, 0.0), V(-1.3, 8, -0.5), V(-1.3, -8, -0.5)],
-    cardsS: [0.3, 0.78, 0.6, 0.62, 0.6, 0.6], cardsOn: [0, 1, 0, 1, 0, 0],
-    coins: [V(0, -9, 0), V(0, 0, 0), V(0, 0, 0), V(0, 0, 0), V(0, 0, 0), V(0, 0, 0)],
-    bars: [1, 0.35, 0.3, 0.35, 0.5, 1], fogNear: [14, 14, 20, 14, 14, 14],
+    cam: [V(0.4, 0.8, 5.2), V(0.3, 1.6, 13.5)], look: [V(0.6, 0.6, -2.6), V(0.3, -0.2, -1)],
+    cedi: [V(0.6, 0.6, -2.6), V(3.2, 0.5, -2)], cediS: [0.8, 0.8], cediRy: [-0.45, -0.6],
+    phone: [V(-0.4, -9, 0.6), V(-0.5, 0.05, 0.6)], phoneRy: [0.9, 0.3],
+    coins: [V(0, -9, 0), V(0, 0, 0)],
+    cloth: [V(2.1, 0.6, -5.2), V(2.6, 0.6, -5.6)],
   };
-  const tmp = V(0, 0, 0), look = V(0, 0, 0);
+  const look = V(0, 0, 0);
 
   // pointer: the world leans toward it (spring toward target)
   const target = { x: 0, y: 0 }, cur = { x: 0, y: 0 };
@@ -130,10 +118,15 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", be
   let portrait = false;
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
-    renderer.setSize(w, h, false); camera.aspect = w / h; portrait = w / h < 0.9;
+    renderer.setSize(w, h, false); camera.aspect = w / h; portrait = w / h <= 1.15 || innerWidth <= 860; // the same rule as the words in index.html
     // desktop: push the scene right so the words on the left stay clear; phone: push it down below the words
     if (portrait) camera.setViewOffset(w, h, 0, -h * 0.17, w, h); else camera.setViewOffset(w, h, -w * 0.19, 0, w, h);
     camera.updateProjectionMatrix();
+    const words = canvas.closest(".pin")?.querySelector(".shop"), pr = renderer.getPixelRatio();
+    if (words) {
+      const c = canvas.getBoundingClientRect(), a = words.getBoundingClientRect(), z = (words.parentElement.querySelector("small") || words).getBoundingClientRect();
+      cut.value.set(portrait ? 0 : (a.right - c.left + 30) * pr, portrait ? (c.bottom - z.bottom - 14) * pr : 1e6);
+    }
   }
   const ro = new ResizeObserver(() => { resize(); frame(0); }); ro.observe(canvas);
 
@@ -153,20 +146,9 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", be
     cedi.scale.setScalar(num(b, P.cediS) * sk * (portrait ? 1 - 0.3 * first : 1)); if (portrait) cedi.position.y -= first * 0.9;
     cedi.rotation.set(0.1 + cur.y * 0.25, num(b, P.cediRy) + Math.sin(t * 0.3) * 0.15 + cur.x * 0.5, 0);
 
+    vec(b, P.cloth, clothMesh.position); clothMesh.position.x *= sx; if (!reduced || dt === 0) drape(t); weaveOn(dt);
     vec(b, P.phone, phone.position); phone.position.x *= sx; phone.position.y += Math.sin(t * 0.8) * 0.05;
-    phone.rotation.set(0.04 + cur.y * 0.12, num(b, P.phoneRy) + cur.x * 0.3, 0); phone.scale.setScalar(0.82 * sk);
-
-    vec(b, P.cards, cards.position); cards.position.x *= sx; cards.scale.setScalar(num(b, P.cardsS) * sk);
-    const cardsOn = Math.max(0, num(b, P.cardsOn) * 1.4 - 0.4); // only fully there on their beats
-    pathMats[0].opacity = 0.6 * cardsOn;
-    cardMeshes.forEach((m, i) => {
-      const u = m.userData, flow = u.u + Math.sin(t * 0.4 + i) * 0.012;
-      m.position.copy(curve.getPoint(Math.min(0.98, flow))); m.position.y += Math.sin(t * 1.1 + i) * 0.04;
-      m.rotation.y = u.ry; m.scale.setScalar(u.scale); m.material.opacity = Math.min(1, cardsOn * 1.5 - i * 0.08);
-    });
-
-    const barO = num(b, P.bars); barMats.forEach((m) => (m.opacity = barO * 0.6));
-    scene.fog.near = num(b, P.fogNear);
+    phone.rotation.set(0.04 + cur.y * 0.12, num(b, P.phoneRy) + cur.x * 0.3, 0); phone.scale.setScalar(portrait ? 1.12 : 1.18);
 
     vec(b, P.coins, coinGroup.position);
     for (const c of coins) {
@@ -205,14 +187,16 @@ export function mountStory(canvas, { fontFamily = "Geist, Inter, sans-serif", be
 
   // Warm-up before the first scroll: the browser prepares every shader and picture only when it first draws them,
   // which made the first seconds of scrolling stutter. Draw every pose once now, with nothing hidden, so it's all ready.
+  weave(document.documentElement.dataset.shop || "Akonta", true);
+  addEventListener("shopname", (e) => { weave(e.detail); if (!running) frame(0); });
   resize();
   const culled = [];
   scene.traverse((o) => {
     if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; }
-    const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach((x) => { for (const k of ["map", "emissiveMap"]) if (x[k]) renderer.initTexture(x[k]); });
+    const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach((x) => { if (x.map) renderer.initTexture(x.map); });
   });
   renderer.compile(scene, camera);
-  for (let i = 0; i <= 5; i += 0.5) { forceBeat = i; frame(0); }
+  for (let i = 0; i <= 1; i += 0.5) { forceBeat = i; frame(0); }
   forceBeat = null; culled.forEach((o) => (o.frustumCulled = true));
   frame(0); setRunning(true);
   return { render: () => frame(0), dispose() {

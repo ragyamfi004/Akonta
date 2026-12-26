@@ -1,4 +1,5 @@
 // Akonta app: a tiny hash router and one function per screen. Plain JS, no framework (decision 4).
+import { cover, edge } from "./cloth.js";
 import * as db from "./db.js";
 import * as lock from "./lock.js";
 import { CONTACT, privacyText, termsText } from "./legal.js";
@@ -22,30 +23,10 @@ const daysLate = (n) => `${n} day${n === 1 ? "" : "s"} late`;
 const ico = (n) => `<svg class="ico"><use href="#i-${n}"/></svg>`;
 const initials = (n) => String(n || "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 const nice = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-// Every customer gets their own "album artwork": a soft mesh of three colours picked from their name
-const ART = [ // woven covers: flat cloth colours (base, band, thread), no gradients
-  ["#1f8a5b", "#f2c14e", "#0b0906"], ["#c43d28", "#f2c14e", "#0b0906"], ["#e3a92b", "#0e4d36", "#c43d28"], ["#0e4d36", "#e3a92b", "#f7f1e6"],
-  ["#2a2219", "#e3a92b", "#1f8a5b"], ["#a8321f", "#0e4d36", "#f2c14e"], ["#f2c14e", "#2a2219", "#c43d28"], ["#174f3a", "#f7f1e6", "#e3a92b"], ["#5a2a14", "#f2c14e", "#1f8a5b"]];
-const hashOf = (name) => { let h = 0; for (const ch of String(name)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
-// Each customer's cover is a small woven cloth: flat colour, bands and blocks picked from their name. No gradients.
-const light = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 150; };
-const weave = (name) => {
-  const h = hashOf(name), [a, b, c] = ART[h % ART.length], kind = (h >> 4) % 3, k = (h >> 7) % 4;
-  let g = "";
-  if (kind === 0) { // bands across the top, like strip cloth
-    g = `<rect y="0" width="100" height="${18 + k * 3}" fill="${b}"/><rect y="${22 + k * 3}" width="100" height="5" fill="${c}"/><rect y="${31 + k * 3}" width="100" height="9" fill="${b}"/>`
-      + [0, 1, 2, 3, 4].map((i) => `<rect x="${i * 22 + 4}" y="${4 + k}" width="10" height="10" fill="${c}"/>`).join("");
-  } else if (kind === 1) { // blocks in the top right, like a kente square
-    g = `<rect x="46" y="0" width="54" height="54" fill="${b}"/><rect x="46" y="0" width="27" height="27" fill="${c}"/><rect x="73" y="27" width="27" height="27" fill="${c}"/>`
-      + `<rect x="0" y="58" width="100" height="4" fill="${b}"/><rect x="${10 + k * 6}" y="0" width="4" height="100" fill="${c}" opacity=".9"/>`;
-  } else { // rings from one corner
-    g = [70, 54, 38, 22].map((r, i) => `<circle cx="100" cy="0" r="${r + k * 2}" fill="${i % 2 ? a : (i === 0 ? b : c)}"/>`).join("");
-  }
-  const svg = encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'>${g.replace(/"/g, "'")}</svg>`).replace(/'/g, "%27");
-  return { bg: `${a} url('data:image/svg+xml,${svg}') center/cover`, ink: light(a) ? "#14110c" : "#fff" };
-};
-const grad = (name) => weave(name).bg;
-const artTile = (name, cls = "") => { const w = weave(name); return `<span class="art ${cls}" style="background:${w.bg};--artInk:${w.ink}" aria-hidden="true"><i>${esc(initials(name))}</i></span>`; };
+// Every customer and item has a cover: their own cloth, woven from the name (see cloth.js)
+const grad = (name) => { const c = cover(name, true); return `${c.bg};color:${c.ink}`; };
+const cloth = (name) => `<div class="cloth" style="background:${edge(name)}" aria-hidden="true"></div>`;
+const artTile = (name, cls = "") => { const w = cover(name, cls === "sm"); return `<span class="art ${cls}" style="background:${w.bg};--artInk:${w.ink}" aria-hidden="true"><i>${esc(initials(name))}</i></span>`; };
 const statusWord = (c) => c.status === "late" ? `<span class="late">${daysLate(c.daysLate)}</span>` : c.status === "due" ? `<span class="dueC">Due ${nice(c.worst.next.due)}</span>` : c.status === "paid" ? `<span class="okC">Paid up</span>` : `<span class="okC">On track</span>`;
 
 // The one celebration in the app: the gold cedi coin flips once when a payment is recorded.
@@ -255,7 +236,7 @@ async function saveBackup() {
 }
 // The backup password. The backup is drawn as the shop's own account book: bound in its woven cloth, and tied shut with
 // a gold band and the cedi coin once the password is good.
-const book = (s, tied) => `<div class="tbook" data-tied="${tied}" aria-hidden="true"><span class="tcloth" style="background:${weave(s.shopName || "Akonta").bg}"></span><span class="tlabel"><b>${esc(s.shopName || "Akonta")}</b><i></i><i></i></span><span class="tband"></span><img class="tcoin" src="coin.svg" alt=""></div>`;
+const book = (s, tied) => `<div class="tbook" data-tied="${tied}" aria-hidden="true"><span class="tcloth" style="background:${cover(s.shopName || "Akonta").bg}"></span><span class="tlabel"><b>${esc(s.shopName || "Akonta")}</b><i></i><i></i></span><span class="tband"></span><img class="tcoin" src="coin.svg" alt=""></div>`;
 const passLine = (name, label, auto) => `<label class="tline-in"><span>${label}</span><input name="${name}" type="password" autocomplete="${auto}" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="100"></label>`;
 const showWords = (el, f) => $("#tShow", el).addEventListener("click", (e) => { const on = e.target.getAttribute("aria-pressed") !== "true"; e.target.setAttribute("aria-pressed", on); e.target.textContent = on ? "Hide" : "Show"; f.querySelectorAll("input").forEach((i) => { i.type = on ? "text" : "password"; }); });
 // opens a sheet and waits for an answer; closing it any other way answers null
@@ -372,10 +353,14 @@ function openSheet(html, onMount) {
 const greet = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; };
 
 
-function spark(points) {
-  const max = Math.max(...points), min = Math.min(...points), span = max - min || 1;
-  const d = points.map((v, i) => `${i ? "L" : "M"}${(i / (points.length - 1)) * 280} ${30 - ((v - min) / span) * 24}`).join(" ");
-  return `<svg class="spark" viewBox="0 0 280 34" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-opacity=".9" stroke-width="2"/></svg>`;
+// The amount owed is different from the last time it was on this screen: roll just the figures that changed
+let shownOwed = null;
+function rollOwed() {
+  const el = $("#owed"); if (!el) return;
+  const now = el.textContent, was = shownOwed; shownOwed = now;
+  if (was == null || was === now || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const old = was.padStart(now.length), up = num(now) > num(was);
+  el.innerHTML = [...now].map((ch, i) => (ch === old[old.length - now.length + i] ? esc(ch) : `<span class="roll"><i style="--from:${up ? "" : "-"}70%;animation-delay:${i * 35}ms">${esc(ch)}</i></span>`)).join("");
 }
 
 async function home() {
@@ -385,15 +370,14 @@ async function home() {
   const head = `<header class="lt"><div><small class="eyebrow">${dateLine}</small><h1>Today</h1></div>${await account.homeLine()}</header>`;
   if (!data.customers.length) {
     return `${head}
-      <section class="feature empty-feature"><small class="eyebrow">Akwaaba${name}</small><h2>Your debt book is empty</h2><p>Record a sale on credit and Akonta keeps every payment, tells you who to chase, and checks your price.</p>
+      <section class="feature empty-feature">${cloth(s.shopName || "Akonta")}<small class="eyebrow">Akwaaba${name || (s.shopName ? ", " + esc(s.shopName) : "")}</small><h2>Your debt book is empty</h2><p>Record a sale on credit and Akonta keeps every payment, tells you who to chase, and checks your price.</p>
         <div class="pills"><a class="pillbtn pri" href="#/sale/new?fresh">${ico("plus")} New sale</a><button class="pillbtn" id="sample">Try a sample shop</button><button class="pillbtn" id="tourBtn">Show me around</button></div></section>`;
   }
   const states = data.customers.map((c) => customerState(c, data.sales, data.payments, data.today));
-  const stack = o.chase.slice(0, 3);
   // "Today": who to chase, each with its action right on the row
   const today = o.chase.slice(0, 6).map((c, i) => {
     const late = c.status === "late", amt = late ? c.lateAmount : c.worst.next.amount - c.worst.next.paid;
-    const action = late ? `<a class="pillbtn sm pri" href="#/remind/${esc(c.worst.sale.id)}">${ico("wa")}Remind</a>` : `<button class="pillbtn sm" data-pay="${esc(c.customer.id)}">Paid</button>`;
+    const action = late ? `<a class="pillbtn sm" href="#/remind/${esc(c.worst.sale.id)}">${ico("wa")}Remind</a>` : `<button class="pillbtn sm" data-pay="${esc(c.customer.id)}">Paid</button>`;
     return `<div class="track"><span class="no">${i + 1}</span><a href="#/customer/${esc(c.customer.id)}" tabindex="-1" aria-hidden="true">${artTile(c.customer.name, "sm")}</a>
       <a class="t" href="#/customer/${esc(c.customer.id)}"><b>${esc(c.customer.name)}</b><small class="${late ? "late" : "soon"}">${late ? daysLate(c.daysLate) : "Due " + nice(c.worst.next.due)} · <span class="ph-amt">${ghs(amt)} · </span>${esc(c.worst.sale.item)}</small></a>
       <span class="amt num">${ghs(amt)}</span>${action}</div>`;
@@ -408,12 +392,11 @@ async function home() {
     <label class="search">${ico("search")}<span class="sr">Search customers</span><input id="q" placeholder="Find a customer" autocomplete="off"><kbd>/</kbd></label>
     <div class="results" id="results"></div>
     <section class="feature ledger${cash(o.owed).length > 5 ? " long" : ""}${cash(o.owed).length > 8 ? " longer" : ""}" aria-label="Summary">
-      <div class="fcopy"><small class="eyebrow">Owed to you</small>
-        <div class="big num"><span>GH₵</span>${cash(o.owed)}</div>
-        <div class="chips">${o.late > 0 ? `<span class="chip late">${ghs(o.late)} late</span>` : `<span class="chip">Nobody late</span>`}<span class="chip">${ghs(o.dueWeek)} due this week</span></div>
-        ${spark(o.trend)}
-        <small class="meta">${o.inWeek > 0 ? ghs(o.inWeek) + " came in this week" : "Nothing collected this week yet"} · ${o.owing} customer${o.owing === 1 ? "" : "s"} owing</small></div>
-      ${stack.length ? `<div class="fan" aria-hidden="true">${stack.map((c, i) => `<span class="fan${i}">${artTile(c.customer.name)}</span>`).join("")}</div>` : ""}
+      ${cloth(s.shopName || "Akonta")}
+      <div class="fcopy"><small class="eyebrow">Owed to you by ${o.owing} customer${o.owing === 1 ? "" : "s"}</small>
+        <div class="big num"><span class="sum2"><span>GH₵</span><b id="owed">${cash(o.owed)}</b></span></div>
+        <dl class="lines"><div><dt>Late</dt><dd class="${o.late > 0 ? "late" : ""}">${o.late > 0 ? ghs(o.late) : "Nobody"}</dd></div>
+          <div><dt>Due this week</dt><dd>${ghs(o.dueWeek)}</dd></div><div><dt>Came in this week</dt><dd>${ghs(o.inWeek)}</dd></div></dl></div>
     </section>
     <nav class="actions" aria-label="Quick actions">
       <a class="qa pri" href="#/sale/new?fresh">${ico("plus")}<span>New sale</span></a>
@@ -423,12 +406,12 @@ async function home() {
     </nav>
     <div class="homegrid"><div class="col-a">
       <div class="h"><h2>Chase first</h2><a href="#/customers">See all</a></div>
-      ${today ? `<div class="tracks">${today}</div>` : `<div class="empty">Nobody is late or due in the next 3 days. 🎉</div>`}
+      ${today ? `<div class="tracks">${today}</div>` : `<div class="empty">Nobody is late or due in the next 3 days.</div>`}
     </div><div class="col-b">
       <div class="h"><h2>This month</h2><a href="#/insights">Insights</a></div>
       <div class="tiles">
-        <div class="tile t1"><small>Collected</small><b class="num">${ghs(o.monthIn)}</b></div>
-        <div class="tile t2"><small>Average mark-up</small><b class="num">${o.avgMargin == null ? "–" : Math.round(o.avgMargin * 100) + "%"}</b></div>
+        <div class="tile"><small>Collected</small><b class="num">${ghs(o.monthIn)}</b></div>
+        <div class="tile"><small>Average mark-up</small><b class="num">${o.avgMargin == null ? "–" : Math.round(o.avgMargin * 100) + "%"}</b></div>
       </div>
       ${(() => { const r = moneyRecovered(data.sales, data.payments, data.today.slice(0, 8) + "01", data.today); return `<button class="recov" type="button" id="recovBtn"><span><small>Money recovered by reminders</small><b class="num">${ghs(r.total)}</b></span><em>${r.count ? `${r.count} payment${r.count > 1 ? "s" : ""} after ${r.sent} reminder${r.sent === 1 ? "" : "s"}` : r.sent ? `${r.sent} reminder${r.sent > 1 ? "s" : ""} sent, nothing back yet` : "Send reminders to see this grow"}</em></button>`; })()}
     </div></div>
@@ -436,6 +419,7 @@ async function home() {
     <div class="shelf">${shelf}</div>`;
 }
 function mountHome() {
+  rollOwed();
   $("#sample")?.addEventListener("click", once(async () => { await sampleShop("Sample shop loaded. Clear it in Settings."); render(); return true; }));
   $("#tourBtn")?.addEventListener("click", startTour);
   view.querySelectorAll("[data-pay]").forEach((b) => b.addEventListener("click", () => paySheet(b.dataset.pay)));
@@ -520,7 +504,7 @@ async function customer(id) {
       <button class="li" id="weeklyBtn"><span class="av" style="background:var(--s3)">${ico("cash")}</span><span class="t"><b>Spread ${ghs(cs.balance)} over weeks</b><small>See a weekly plan to agree with ${esc(c.name.split(" ")[0])}</small></span></button>` : ""}
     </div>`;
   // an album page: big artwork, title, two pill buttons, payments listed like tracks
-  return `<div class="cloth" style="background:${weave(c.name).bg}" aria-hidden="true"></div>
+  return `${cloth(c.name)}
     <div class="navrow"><a class="iconbtn" href="#/customers" aria-label="Back">${ico("back")}</a><button class="iconbtn" id="editC" aria-label="Edit customer">${ico("edit")}</button></div>
     <header class="albumhead">
       <div class="bigart" data-tilt>${artTile(c.name, "xl")}</div>
@@ -1389,10 +1373,10 @@ async function insights() {
     ["groups", "users", "How customers pay", line(R.groups, (r) => `${r.stats.Steady} steady · ${r.stats.Slow} slow · ${r.stats.Risky} risky`)],
     ["together", "tag", "Often bought together", line(R.together, (r) => r.answer ? `${esc(r.table[0].a)} + ${esc(r.table[0].b)}${r.answer > 1 ? ` and ${r.answer - 1} more` : ""}` : "No pairs yet")],
   ];
-  return `<header class="lt"><div><small class="eyebrow">This month</small><h1>Insights</h1></div></header>
-    <div class="tiles big">
-      <div class="tile t1"><small>Collected</small><b class="num">${ghs(o.monthIn)}</b></div>
-      <div class="tile t2"><small>Average mark-up</small><b class="num">${o.avgMargin == null ? "–" : Math.round(o.avgMargin * 100) + "%"}</b></div>
+  return `<header class="lt"><div><h1>Insights</h1></div></header>
+    <div class="tiles">
+      <div class="tile"><small>Collected this month</small><b class="num">${ghs(o.monthIn)}</b></div>
+      <div class="tile"><small>Average mark-up</small><b class="num">${o.avgMargin == null ? "–" : Math.round(o.avgMargin * 100) + "%"}</b></div>
     </div>
     <a class="recov" href="#/report"><span><small>Shop health report</small><b>This month, ready to save as PDF</b></span><em>Open ›</em></a>
     <div class="h"><h2>From your records</h2></div>
@@ -1428,10 +1412,10 @@ async function stock() {
   const tm = data.settings.targetMargin, target = (it) => lowestSafePrice({ cost: it.cost, targetMargin: tm, deposit: 0, count: 0, yearlyRate: data.settings.yearlyRate }).answer;
   const under = items.filter((it) => it.price < target(it));
   const value = items.reduce((t, it) => t + it.cost * it.qty, 0), worth = items.reduce((t, it) => t + it.price * it.qty, 0);
-  return `<header class="lt"><div><small class="eyebrow">Your shop</small><h1>Stock</h1></div><button class="pillbtn pri" id="addItem">${ico("plus")} Add item</button></header>
+  return `<header class="lt"><div><h1>Stock</h1></div><button class="pillbtn pri" id="addItem">${ico("plus")} Add item</button></header>
     <div class="tiles">
-      <div class="tile t1"><small>Stock cost</small><b class="num">${ghs(value)}</b></div>
-      <div class="tile t2"><small>Sells for</small><b class="num">${ghs(worth)}</b></div>
+      <div class="tile"><small>Stock cost</small><b class="num">${ghs(value)}</b></div>
+      <div class="tile"><small>Sells for</small><b class="num">${ghs(worth)}</b></div>
     </div>
     ${under.length ? `<div class="check thin" style="margin-top:14px"><b>${under.length} item${under.length > 1 ? "s are" : " is"} priced below your ${Math.round(tm * 100)}% profit target</b>Changing the target in Settings doesn't change your prices by itself. <div><button type="button" id="useTargets">Set all to target prices</button></div></div>` : ""}
     ${items.length ? `<div class="h"><h2>Items</h2><span class="meta">${items.length} · ${items.filter(low).length} running low</span></div>
@@ -1638,7 +1622,7 @@ async function settingsView(open) {
     sales: `${s.defaultCount} ${s.planEvery === "week" ? "weekly" : "monthly"} payments${s.planEvery === "week" ? " · first after 7 days" : ` · first after ${s.firstDueDays} days`}`, credit: `Limit ${ghs(s.creditLimit)} · ${s.lateDays} days late · ${LANGS.find((l) => l[0] === s.reminderLang)?.[1] || "English"}`,
     stock: `Warn at ${s.reorderAtDefault} left · trip ${ghs(s.tripCost)}`, look: s.theme === "light" ? "Light mode" : "Dark mode", backup: lb, data: "Sample shop, delete everything", lock: s.pin ? "On" : "Off" };
   const g = SET_GROUPS.find((x) => x[0] === open);
-  if (!g) return `<header class="lt"><div><small class="eyebrow">Your shop</small><h1>Settings</h1></div></header>
+  if (!g) return `<header class="lt"><div><h1>Settings</h1></div></header>
     <div class="list setlist">${SET_GROUPS.map(([id, i, t]) => id === "look"
       ? `<label class="li"><span class="av" style="background:var(--s3)">${ico(i)}</span><span class="t"><b>${t}</b><small id="lookSub">${summary.look}</small></span><span class="switch"><input type="checkbox" id="darkToggle" role="switch" aria-label="Dark mode" ${s.theme === "light" ? "" : "checked"}><i aria-hidden="true"></i></span></label>`
       : `<a class="li" href="#/settings/${id}"><span class="av" style="background:var(--s3)">${ico(i)}</span><span class="t"><b>${t}</b><small>${esc(summary[id])}</small></span><span class="a chev" aria-hidden="true">›</span></a>`).join("")}</div>
@@ -1793,7 +1777,7 @@ async function loadSample() {
 async function upNext(hash) {
   const bar = $("#upnext"); if (!bar) return;
   const hide = () => { bar.hidden = true; document.body.classList.remove("has-upnext"); };
-  if (!/^#\/?$|^#\/customers$/.test(hash)) { hide(); return; }
+  if (hash !== "#/customers") { hide(); return; } // Home already starts with who to chase
   const data = await load(), c = overview(data, data.today).chase[0];
   if (!c) { hide(); return; }
   const late = c.status === "late";
@@ -1850,6 +1834,8 @@ let lastRoute = "", shownDay = "", turn = 0, newVersion = false;
 // nothing half typed and no box open: a good moment to redraw or reload
 const quiet = () => !sheet.open && !document.querySelector(".askbox,.pinpad,.tour,.toast") && !(location.hash.startsWith("#/sale/new") && typed()) && !shopChanged()
   && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && !document.activeElement?.isContentEditable;
+// how far into the book a page is: a tab is 1, a page opened from it is 2
+const deep = (hash) => (/^#\/(customer\/|remind|settings\/|history|report|sale\/)/.test(hash) ? 2 : 1);
 async function render() {
   const mine = ++turn; // if another page is asked for while this one loads, this one stops
   const hash = location.hash || "#/";
@@ -1866,7 +1852,9 @@ async function render() {
   }
   if (mine !== turn || !html) return; // an empty page means: go to another one instead
   shownDay = todayISO(); keepPlace();
-  const changed = hash !== lastRoute; if (route[1] === "gate") readFrom = hash; lastRoute = hash;
+  const changed = hash !== lastRoute, turned = deep(hash) - deep(lastRoute);
+  document.documentElement.dataset.turn = !lastRoute || !turned ? "" : turned > 0 ? "on" : "back";
+  if (route[1] === "gate") readFrom = hash; lastRoute = hash;
   const swap = () => { document.body.classList.toggle("gated", route[1] === "gate"); document.body.classList.remove("reading"); view.innerHTML = `<div class="${changed ? "view" : ""}">${html}</div>`; view.dataset.screen = hash.startsWith("#/customer/") ? "album" : route[1]; };
   // smooth page change where the browser supports it (cheap: the browser does the animation)
   if (changed && document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -1917,6 +1905,11 @@ function startSyncing() {
 (async () => {
   backToPlace();
   applyTheme((await db.settings()).theme);
+  // a shop name typed on the website comes along, once, into a book that is still empty (it never leaves this phone)
+  try {
+    const typed = !named("") && localStorage.getItem("akonta-shop-name");
+    if (typed) { localStorage.removeItem("akonta-shop-name"); if (!(await db.settings()).shopName && !(await db.all("customers")).length) await db.patchSettings({ shopName: tidy(typed).slice(0, 60) }); }
+  } catch {}
   if ((await db.settings()).pin) lockNow();
   if (!(await db.persistent())) $("#banner").innerHTML = `<div class="banner">${inPreview ? "Preview mode: this browser can't save data here, so nothing is kept after you close it." : "Akonta can't save on this phone right now, so nothing you record will be kept. Close it, free some space, then open it again."}</div>`;
   await db.repair().catch(() => {});

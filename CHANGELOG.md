@@ -4,6 +4,23 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Changed (26 Dec): nothing that looks like a template
+- One typeface, Archivo, on the app and the website. Nearly square corners, ruled lines in place of boxes, solid bars in place of frosted glass.
+- Home shows the amount owed as a page of the account book, hemmed with the shop's own cloth. Late, due and collected are lines on it.
+- The website is rebuilt in flat green, gold, brown and paper, with real pictures of the app and the full sum behind a safe price. The 3D cedi is solid gold.
+- Every shop's and customer's cloth is now woven thread by thread, with stepped patterns and a hem.
+- On the website you can type your shop's name and watch its cloth being woven, and check the price of something you sell with the app's own maths. The name stays in your browser and is waiting in the app when you open it.
+- "Up next" shows on Customers only, because Home already lists who to chase first.
+- Pages turn forward and back, and the amount owed rolls over when it changes.
+
+### Fixed (26 Dec)
+- In the shop health report on a phone, the late and owed amounts no longer run into each other.
+
+### Security (26 Dec)
+- The website runs only its own code, like the app already did.
+- Only the pages visitors need are put online. Tests, database files and notes stay in the repository.
+- New accounts can't use a password that is easy to guess, such as 12345678 or the person's own name.
+
 ### Added (26 Dec): privacy, terms and consent
 - Privacy and Terms pages on the website and in the app (Settings → Terms), written once in `app/js/legal.js`. They name who runs Akonta, the other companies a phone contacts, and people's rights under Act 843.
 - Creating an account needs a clear "I agree", and the date of the terms is saved with it. The forms say what phone numbers are used for.
