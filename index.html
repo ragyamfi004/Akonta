@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- only this website's own code may run here, and the page may only talk to the places listed -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="app/coin.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="app/icon-180.png">
 <title>Akonta: know who owes you, price every sale right</title>
@@ -354,26 +357,6 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;
 <footer><div class="wrap"><span class="flogo"><img src="app/coin.svg" alt="" width="22" height="22">© 2026 Akonta · Built in Accra by Robert Adjei Gyamfi</span><span class="flinks"><a href="privacy/">Privacy</a><a href="terms/">Terms</a><a href="mailto:ragyamfi003@gmail.com">Contact</a></span><span>Estimates, not financial advice</span></div></footer>
 
 <script type="module" src="assets/site/hero.js"></script>
-<script>
-// scroll reveals (off for reduced motion) and pointer-following light + tilt on cards
-(() => {
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const els = document.querySelectorAll(".rv");
-  if (reduced || !("IntersectionObserver" in window)) { els.forEach(e => e.classList.add("in")); }
-  else {
-    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px" });
-    els.forEach((e, i) => { e.style.transitionDelay = (i % 4) * 60 + "ms"; io.observe(e); });
-  }
-  if (reduced || matchMedia("(hover: none)").matches) return;
-  document.querySelectorAll("[data-tilt]").forEach(card => {
-    card.addEventListener("pointermove", e => {
-      const r = card.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-      card.style.setProperty("--mx", x * 100 + "%"); card.style.setProperty("--my", y * 100 + "%");
-      card.style.transform = `rotateX(${(0.5 - y) * 4}deg) rotateY(${(x - 0.5) * 5}deg) translateZ(0)`;
-    });
-    card.addEventListener("pointerleave", () => { card.style.transform = ""; });
-  });
-})();
-</script>
+<script type="module" src="assets/site/page.js"></script>
 </body>
 </html>

@@ -39,8 +39,13 @@ jobs:
           grep -q 'const VERSION = "akonta-[0-9a-f]\{12\}"' app/sw.js
       # the testers' version: the same app with accounts switched on (see app/js/place.js)
       - run: bash website/testers.sh testers
+      # only what visitors need goes online: not the tests, the database files or the notes
+      - run: |
+          mkdir -p public/assets
+          cp -r index.html .nojekyll app testers privacy terms public/
+          cp -r assets/site public/assets/
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: public
       - id: deployment
         uses: actions/deploy-pages@v4

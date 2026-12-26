@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- only this website's own code may run here, and the page may only talk to the places listed -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="../app/coin.svg" type="image/svg+xml">
 <title>Privacy · Akonta</title>
@@ -12,12 +15,8 @@
 </head>
 <body>
 <header><a class="logo" href="../"><img src="../app/coin.svg" alt="" width="28" height="28">Akonta</a></header>
-<main><h1>Privacy</h1><article id="words"><noscript>This page needs JavaScript. You can also ask for a copy at ragyamfi003@gmail.com.</noscript></article></main>
+<main><h1>Privacy</h1><article id="words" data-page="privacy"><noscript>This page needs JavaScript. You can also ask for a copy at ragyamfi003@gmail.com.</noscript></article></main>
 <footer><a href="../">Home</a><a href="../terms/">Terms</a><a href="mailto:ragyamfi003@gmail.com">Contact</a></footer>
-<script type="module">
-// the same words the app shows (app/js/legal.js)
-import { privacyText } from "../app/js/legal.js";
-document.getElementById("words").innerHTML = privacyText();
-</script>
+<script type="module" src="../assets/site/reading.js"></script>
 </body>
 </html>

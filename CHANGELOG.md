@@ -4,6 +4,11 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Security (26 Dec)
+- The website runs only its own code, like the app already did.
+- Only the pages visitors need are put online. Tests, database files and notes stay in the repository.
+- New accounts can't use a password that is easy to guess, such as 12345678 or the person's own name.
+
 ### Added (26 Dec): privacy, terms and consent
 - Privacy and Terms pages on the website and in the app (Settings → Terms), written once in `app/js/legal.js`. They name who runs Akonta, the other companies a phone contacts, and people's rights under Act 843.
 - Creating an account needs a clear "I agree", and the date of the terms is saved with it. The forms say what phone numbers are used for.
