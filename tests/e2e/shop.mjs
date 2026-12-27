@@ -473,6 +473,23 @@ check("accounts: the shop front rests when nothing is happening", async (page, _
   eq(await frames(), 0, "still drawing"); await page.locator("[name=fullName]").fill("Ama Serwaa"); ok(await frames() > 0, "the shutter doesn't answer the form");
 });
 
+// ---------- a big shop ----------
+check("a big shop: 300 customers, 1,200 sales and 300 items open without a wait, and the sums are right", async (page) => {
+  await page.evaluate(async ({ c, s, day }) => {
+    const db = await import("./js/db.js"), ops = [];
+    for (let i = 0; i < 300; i++) {
+      ops.push(["customers", "put", { ...c, id: `c${i}`, name: `Customer ${i}` }], ["items", "put", { id: `i${i}`, name: `Item ${i}`, cost: 10, price: 15, qty: i % 8, reorderAt: 2, createdAt: 1 }]);
+      for (let k = 0; k < 4; k++) ops.push(["sales", "put", { ...s, id: `s${i}-${k}`, customerId: `c${i}` }], ["payments", "put", { id: `p${i}-${k}`, saleId: `s${i}-${k}`, customerId: `c${i}`, amount: 200 + k, paidOn: day, method: "Cash", kind: "deposit-at-sale", createdAt: 1 }]);
+    }
+    await db.batch(ops);
+  }, { c: kwame, s: fridge(), day: DAY(-40) });
+  await again(page); ok((await page.textContent("#owed")).includes("958,200"), "owed: " + await page.textContent("#owed"));
+  for (const [h, sel, n] of [["#/customers", ".looms .album", 300], ["#/stock", "[data-item]", 300], ["#/reminders", ".tracks .track", 300], ["#/insights", "h1", 1]]) {
+    const ms = await page.evaluate(([h, sel, n]) => new Promise((r) => { const t = performance.now(), look = () => (location.hash === h && document.querySelectorAll(`#view ${sel}`).length === n && (n > 1 || !document.querySelector("#view .tracks")) ? r(performance.now() - t) : setTimeout(look, 10)); location.hash = h; look(); }), [h, sel, n]);
+    ok(ms < 1500, `${h} took ${Math.round(ms)} ms`); await page.waitForTimeout(300);
+  }
+});
+
 // ---------- waiting ----------
 const seenBusy = (page) => page.evaluate(() => { window.busySeen = []; new MutationObserver((ms) => ms.forEach((m) => { if (/busyline|fetching/.test(m.target.className)) window.busySeen.push(m.target.id || m.target.className); })).observe(document.documentElement, { subtree: true, attributeFilter: ["class"] }); });
 check("waiting: a slow first opening shows the small loom, then the app takes its place", async (page) => {

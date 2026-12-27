@@ -49,7 +49,7 @@ const made = new Map();
 function picture(key, w, h, draw) {
   if (!made.has(key)) {
     if (made.size > 600) made.clear();
-    const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"));
+    const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d", { willReadFrequently: true })); // read straight back, so keep it off the graphics chip
     made.set(key, `url(${c.toDataURL()})`);
   }
   return made.get(key);
@@ -69,16 +69,21 @@ export const edge = (name, h = 16) => `${picture(`e${name}`, 4 * N * 4, N * 4, (
 
 // ---- cloth on the loom: woven only as far as something has been paid, bare threads for the rest (see loom.js) ----
 const REPEAT = 4 * N; // the pattern comes round again after 4 strips and 4 blocks
-const png = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d")); return `url(${c.toDataURL()})`; };
+const png = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d", { willReadFrequently: true })); return `url(${c.toDataURL()})`; };
 const SEEN = { [BLACK]: "#8a7350", [CREAM]: "#c9b083", [BROWN]: "#93573a", [GREEN]: "#2f7d5c" }; // dark and pale yarn must show as single threads on a dark and on a pale page
 const wild = (x) => { const v = Math.sin(x * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); };
-let rules = null, waiting = []; const known = new Set();
+const AT_ONCE = 8;
+let rules = null, waiting = [], now = AT_ONCE; const known = new Set();
 const rule = (id, css) => {
   if (!rules) { const el = document.createElement("style"); document.head.append(el); rules = el.sheet; }
   rules.insertRule(`.${id}{${css}}`, rules.cssRules.length);
 };
 const later = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 300 }) : setTimeout(f, 30));
-function drawWaiting() { waiting.splice(0, 5).forEach((draw) => draw()); if (waiting.length) later(drawWaiting); }
+function drawWaiting(idle) { do waiting.shift()(); while (waiting.length && idle?.timeRemaining?.() > 12); if (waiting.length) later(drawWaiting); }
+function soon(draw) {
+  if (now > 0) { if (now-- === AT_ONCE) setTimeout(() => { now = AT_ONCE; }, 100); draw(); }
+  else if (waiting.push(draw) === 1) later(drawWaiting);
+}
 // A cloth is drawn once and kept as a style rule. The first ones on a screen are drawn at once and the rest a few at a time,
 // so a shop with hundreds of customers doesn't wait. Gives the names of the rules.
 export function yarnClass(name) {
@@ -92,8 +97,13 @@ export function yarnClass(name) {
   }
   if (!known.has(id)) {
     known.add(id);
-    const draw = () => rule(id, `--woven:${png(W, W, (g) => drawCloth(g, name, { cols: REPEAT, rows: REPEAT, s: S }))}`);
-    if (known.size < 24) draw(); else if (waiting.push(draw) === 1) later(drawWaiting);
+    soon(() => rule(id, `--woven:${png(W, W, (g) => drawCloth(g, name, { cols: REPEAT, rows: REPEAT, s: S }))}`));
   }
   return `${t} ${id}`;
+}
+// the same for folded cloth on a shelf. Items with the same yarn and patterns share one picture
+export function foldClass(name) {
+  const y0 = yarnOf(name), id = `f${YARN.indexOf(y0.colours)}${PLAIN.indexOf(y0.plain)}${PATTERNS.indexOf(y0.a)}${PATTERNS.indexOf(y0.b)}`;
+  if (!known.has(id)) { known.add(id); soon(() => rule(id, `--fold:${png(REPEAT * 2, N * 2, (g) => drawCloth(g, name, { cols: REPEAT, rows: N, s: 2, across: true }))}`)); }
+  return id;
 }

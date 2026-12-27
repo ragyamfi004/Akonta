@@ -627,7 +627,7 @@ body.gated .shell{max-width:none;padding:0;margin:0;overflow:hidden}
 
 /* Customers: cloths hanging side by side from one beam */
 .looms{gap:26px 0;grid-template-columns:repeat(2,minmax(0,1fr))}
-.looms .album{padding:0 7px;border-top:9px solid #5a2a14;perspective:none}.looms .album:nth-child(odd){margin-left:-7px}.looms .album:nth-child(even){margin-right:-7px}
+.looms .album{content-visibility:auto;contain-intrinsic-size:auto 240px;padding:0 7px;border-top:9px solid #5a2a14;perspective:none}.looms .album:nth-child(odd){margin-left:-7px}.looms .album:nth-child(even){margin-right:-7px}
 .looms .loom{height:178px;transition:translate .25s var(--ease)}.looms .album:active .loom{translate:0 5px}
 .looms .album b{margin:0}.looms .album>b{margin-top:8px;font-size:15px;font-weight:600}.looms .album small{font-size:13px}
 
@@ -651,7 +651,7 @@ body.gated .shell{max-width:none;padding:0;margin:0;overflow:hidden}
 
 /* Stock: folded cloth on a shelf, one fold for each piece left */
 .av.folds{display:flex;align-items:stretch;flex-direction:column-reverse;justify-content:flex-start;gap:1px;padding:0;width:46px;height:42px;border-radius:0;border-bottom:3px solid #5a2a14}
-.folds i{display:block;height:6px;border-radius:3px 1px 1px 3px;flex:none}.folds i:nth-child(even){margin:0 1px 0 2px}.folds.none{border-bottom-color:var(--red)}
+.folds i{display:block;background:#0e4d36 var(--fold,none) 0 0/auto 6px;height:6px;border-radius:3px 1px 1px 3px;flex:none}.folds i:nth-child(even){margin:0 1px 0 2px}.folds.none{border-bottom-color:var(--red)}
 
 /* Insights: lengths of the shop's cloth */
 .weeks{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;height:170px;margin-bottom:20px}
@@ -713,3 +713,5 @@ body.fetching::before,body.fetching::after{position:fixed;inset:0 0 auto;z-index
 .syncline.busy i::before{animation:page .6s steps(2,jump-none) infinite alternate}.syncline.busy i::after{animation:page .6s steps(2,jump-none) infinite alternate-reverse}
 @keyframes page{from{opacity:.2}}
 @media(prefers-reduced-motion:reduce){.syncline.busy i::before,.syncline.busy i::after,.opening,.weaves{animation:none}}
+/* long lists: the phone works out a row only when it is near the screen */
+.tracks .track,#view .list>[data-item]{content-visibility:auto;contain-intrinsic-size:auto 63px}
