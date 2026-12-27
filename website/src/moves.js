@@ -26,15 +26,15 @@ const wipe = (host, r, color, duration, delay) => go(box(host, r, { background: 
 const ACTS = {
   // late payments rise to the top: the list starts in the wrong order and sorts itself
   today(host, src) {
-    const y = [126, 252, 378, 504], h = 124, from = [2, 3, 1, 0];
-    box(host, [88, 126, 660, 502], { background: NIGHT });
-    return y.map((top, i) => { const p = piece(host, src, [88, top, 660, h]); p.style.zIndex = 4 - i; const off = `${(from[i] - i) * 126 / h * 100}%`; return go(p, [{ transform: `translateY(${off})` }, { transform: "none" }], 900, 500 + i * 110, "cubic-bezier(.5,0,.2,1)"); });
+    const y = [128, 274, 420, 566], h = 144, from = [2, 3, 1, 0];
+    box(host, [88, 128, 660, 582], { background: NIGHT });
+    return y.map((top, i) => { const p = piece(host, src, [88, top, 660, h]); p.style.zIndex = 4 - i; const off = `${(from[i] - i) * 146 / h * 100}%`; return go(p, [{ transform: `translateY(${off})` }, { transform: "none" }], 900, 500 + i * 110, "cubic-bezier(.5,0,.2,1)"); });
   },
   // the price is checked as it is typed, then the safe price is offered
   price(host, src) {
-    box(host, [36, 518, 710, 264], { background: NIGHT });
-    const typed = wipe(host, [420, 434, 90, 34], "#28221a", 500, 300), p = piece(host, src, [36, 518, 710, 264]);
-    const ring = box(host, [186, 699, 221, 53], { boxShadow: "0 0 0 3px #f2c14e", borderRadius: "6px" });
+    box(host, [36, 722, 710, 264], { background: NIGHT });
+    const typed = wipe(host, [420, 639, 90, 36], "#28221a", 500, 300), p = piece(host, src, [36, 722, 710, 264]);
+    const ring = box(host, [186, 904, 221, 53], { boxShadow: "0 0 0 3px #f2c14e", borderRadius: "6px" });
     return [typed, go(p, [{ clipPath: "inset(0 0 100% 0)", transform: "translateY(-8%)" }, { clipPath: "inset(0)", transform: "none" }], 600, 850), go(ring, [{ opacity: 0, transform: "scale(1.25)" }, { opacity: 1, transform: "none", offset: 0.35 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], 1300, 1500)];
   },
   // the message types itself, line by line
