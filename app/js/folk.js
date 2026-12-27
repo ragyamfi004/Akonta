@@ -12,6 +12,8 @@ export const rnd = (n) => { const v = sin(n * 127.1 + 311.7) * 43758.5453; retur
 
 
 export let g, W, H;
+// The website gives everyone a 3D body (website/src/models.js). Without one they are drawn, as here
+export let solid = null; export const bring = (models) => { solid = models; };
 const cloths = new Map(), words = new Map();
 export function canvas(ctx, units, w, h, clear) { g = ctx; W = units; H = (W * h) / w; const k = w / W; if (clear) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); } g.setTransform(k, 0, 0, k, 0, 0); }
 export const scope = (fn, x = 0, y = 0, s = 1, r = 0, sy = s) => { g.save(); g.translate(x, y); g.rotate(r); g.scale(s, sy); fn(); g.restore(); };
@@ -52,6 +54,7 @@ export function limb(x1, y1, x2, y2, bend, len, w, skin, sleeve) { // an arm or 
 }
 // feet at 0,0 and about 560 tall. o: hands [lx,ly,rx,ry], look (-1..1), mood, step (walking), sway
 export function person(who, x, y, s, o = {}) {
+  if (solid) return solid.person(who, x, y, s, o);
   const ama = who === "ama", { hands = [-96, -250, 96, -250], look = 0, mood = "glad", step = null, sway = 0, blink = 0 } = o;
   const dress = ama ? cloth("Akonta", 5) : RED, wrap = ama ? GOLD : cloth("Efua Asante", 5);
   scope(() => {
@@ -105,6 +108,7 @@ export function person(who, x, y, s, o = {}) {
 
 // ---------- the things ----------
 export function fridge(x, y, s, r = 0, sy = s) { // stands on x,y; 230 by 400
+  if (solid) return solid.fridge(x, y, s, r, sy);
   scope(() => {
     g.beginPath(); g.roundRect(-115, -400, 230, 392, 16); fill(PAPER); line(INK, 9);
     g.fillStyle = "#d9cdb4"; g.fillRect(74, -390, 34, 372); g.fillStyle = INK; g.fillRect(-111, -262, 222, 8);
@@ -113,6 +117,7 @@ export function fridge(x, y, s, r = 0, sy = s) { // stands on x,y; 230 by 400
   }, x, y, s, r, sy);
 }
 export function coin(x, y, r, turn) { // a cedi coin, spinning
+  if (solid) return solid.coin(x, y, r, turn);
   const w = cos(turn), a = max(0.08, abs(w));
   scope(() => { oval(7 / a, 0, r); fill(BROWN); oval(0, 0, r); fill(SUN); line(INK, r * 0.07); oval(0, 0, r * 0.78); line("#b97f17", r * 0.07);
     path((c) => { c.arc(r * 0.05, 0, r * 0.36, PI * 0.28, PI * 1.72); }); g.lineCap = "round"; line(INK, r * 0.14); path((c) => { c.moveTo(r * 0.12, -r * 0.56); c.lineTo(-r * 0.08, r * 0.56); }); line(INK, r * 0.1); }, x, y, a, 0, 1);
