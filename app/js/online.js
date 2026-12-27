@@ -41,7 +41,7 @@ async function auth(path, body, opts) {
   const r = await ask(`/auth/v1/${path}`, { body, ...opts });
   // the database turns away an email that wasn't invited, and the sign-in service reports that as its own failure
   if (path.startsWith("signup") && r.data?.error_code === "unexpected_failure") throw problem("Only invited testers can create an account for now. Check that you typed the invited email");
-  if (r.status >= 500) throw problem("The database is busy", { offline: true });
+  if (r.status >= 500) throw problem("The database is busy", { offline: true, busy: true });
   if (!r.ok) throw problem(SAY[r.data?.error_code] || "That didn't work", { code: r.data?.error_code });
   return r.data;
 }
@@ -77,7 +77,7 @@ async function token() {
   return (refreshing ||= (async () => {
     const r = await ask("/auth/v1/token?grant_type=refresh_token", { body: { refresh_token: s.refresh } });
     if (r.ok) return keep(r.data).access;
-    if (r.status >= 500 || r.status === 429) throw problem("The database is busy", { offline: true });
+    if (r.status >= 500 || r.status === 429) throw problem("The database is busy", { offline: true, busy: true });
     const other = read(); // another tab may have renewed it first
     if (other && other.refresh !== s.refresh) return other.access;
     localStorage.removeItem(SESSION); throw problem("Signed out", { signedOut: true });
@@ -96,7 +96,7 @@ async function call(path, opts) {
   if (r.ok) return r.data;
   if (r.status === 401) { const s = read(); if (s) localStorage.setItem(SESSION, JSON.stringify({ ...s, until: 0 })); throw problem("Try again", { offline: true }); } // renewed on the next try
   // 22… and 23… are the database refusing one record's contents; anything else is not the record's fault
-  throw problem(r.data?.message || "The database refused", { status: r.status, offline: r.status >= 500 || r.status === 429, badRecord: /^2[23]/.test(r.data?.code || "") });
+  throw problem(r.data?.message || "The database refused", { status: r.status, offline: r.status >= 500 || r.status === 429, busy: r.status >= 500 || r.status === 429, full: r.data?.code === "PT413", badRecord: /^2[23]/.test(r.data?.code || "") });
 }
 export const rpc = (name, args) => call(`/rest/v1/rpc/${name}`, { body: args });
 export const myShops = () => call("/rest/v1/shops?select=id,name&order=created_at", { method: "GET" });

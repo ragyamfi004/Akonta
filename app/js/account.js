@@ -22,7 +22,7 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
   const shopName = async () => (await db.get("online", "account"))?.shopName || "";
   const gate = (coinHtml, body, cls = "") => `<section class="gate ${cls}"><div class="gcoin">${coinHtml}</div><div class="gbody">${body}</div></section>`;
   const noNet = "This needs internet. Turn on your data and try again.";
-  const fails = (e) => (e?.offline ? noNet : `${e?.message || "That didn't work"}.`);
+  const fails = (e) => (e?.busy ? "Akonta is very busy right now. Try again in a few minutes." : e?.offline ? noNet : `${e?.message || "That didn't work"}.`);
 
   const back = (to) => `<a class="iconbtn gback" href="${to}" aria-label="Back">${ico("back")}</a>`;
   const steps = (n) => `<div class="gsteps" role="img" aria-label="Step ${n} of 2"><i class="on"></i><i class="${n > 1 ? "on" : ""}"></i></div>`;
@@ -213,8 +213,8 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
   const summary = () => { const st = sync.state(); return st.email ? `${st.email} · ${line(st)}` : line(st); };
   async function onlineView() {
     const st = await sync.count(), top = `<div class="top"><a class="iconbtn" href="#/settings" aria-label="Back to settings">${ico("back")}</a><h1>Account</h1></div>`;
-    const lead = !st.on ? "Sign in again to keep syncing." : st.busy && !st.last ? "Copying your book…" : st.waiting ? `${plural(st.waiting, "record is", "records are")} waiting${st.error === "trouble" ? "." : " for internet."}` : "Your book is synced.";
-    const say = !st.on ? "Your records are safe on this phone, and new ones wait until you sign in." : st.waiting ? "They are safe on this phone. They go online by themselves when you have data again." : st.last ? `Last synced ${when(st.last)}.` : "This is the first copy, so it takes a little longer.";
+    const lead = !st.on ? "Sign in again to keep syncing." : st.busy && !st.last ? "Copying your book…" : st.waiting ? `${plural(st.waiting, "record is", "records are")} waiting${["trouble", "busy", "full"].includes(st.error) ? "." : " for internet."}` : "Your book is synced.";
+    const say = !st.on ? "Your records are safe on this phone, and new ones wait until you sign in." : st.waiting && st.error === "full" ? "They are safe on this phone, but your online copy is full. Save a backup, then tell us with Report a problem in Settings." : st.waiting && st.error === "busy" ? "They are safe on this phone. Akonta is very busy right now, so they go online by themselves in a few minutes." : st.waiting ? "They are safe on this phone. They go online by themselves when you have data again." : st.last ? `Last synced ${when(st.last)}.` : "This is the first copy, so it takes a little longer.";
     return `${top}${await card()}<h2 class="lead">${lead}</h2><p class="say">${say}</p>${book(st.rows, st.on)}
       ${st.stuck ? `<p class="hint">${plural(st.stuck, "record")} couldn't be copied, because something in ${st.stuck === 1 ? "it is" : "them is"} missing or too big. ${st.stuck === 1 ? "It is" : "They are"} still on this phone.</p>` : ""}
       <div class="stack">${st.on ? `<button class="btn pri" type="button" id="oNow">${st.waiting ? "Try now" : "Sync now"}</button>` : `<a class="btn pri" href="#/welcome/signin">Sign in</a>`}</div>
@@ -225,7 +225,7 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
         <button class="li danger" type="button" id="oDel"><span class="t"><b>Delete account</b><small>Removes everything online and on this phone</small></span></button>` : ""}</div>`;
   }
   function mountOnline() {
-    $("#oNow")?.addEventListener("click", once(async () => { const b = $("#oNow"); b.textContent = "Syncing…"; const r = await sync.now({ retry: true }); toast(r.ok ? "Your data has been synced" : r.error?.offline ? "No internet yet. Your records are safe here." : "The online copy isn't answering. Your records are safe here."); render(); }));
+    $("#oNow")?.addEventListener("click", once(async () => { const b = $("#oNow"); b.textContent = "Syncing…"; const r = await sync.now({ retry: true }); toast(r.ok ? "Your data has been synced" : r.error?.full ? "Your online copy is full. Your records are safe here." : r.error?.busy ? "Akonta is very busy. Your records are safe here and go up by themselves." : r.error?.offline ? "No internet yet. Your records are safe here." : "The online copy isn't answering. Your records are safe here."); render(); }));
     $("#oOthers")?.addEventListener("click", once(async () => {
       if (!(await ask("Sign out your other phones?", "They stop getting new records within the hour. What is already on them stays there.", "Sign them out", false))) return;
       try { await online.signOut({ others: true }); toast("Your other phones are signed out"); } catch (e) { toast(fails(e), null, null, 5000); }

@@ -1905,12 +1905,12 @@ function startSyncing() {
     const text = account.line(st); if (text === drawn && $("span", el).textContent === text) return;
     drawn = text; $("span", el).textContent = text; el.classList.toggle("wait", !!(st.waiting || st.needsSignIn));
   });
-  const go = async () => { const r = await sync.now(); if (r.news && quiet() && !document.body.classList.contains("gated")) render(); };
+  sync.onNews(() => { if (quiet() && !document.body.classList.contains("gated")) render(); });
   db.onChange(() => sync.soon());
-  addEventListener("online", go);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) go(); });
-  setInterval(() => { if (!document.hidden) go(); }, 60000);
-  go();
+  addEventListener("online", sync.back);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) sync.opened(); });
+  setInterval(() => { if (!document.hidden) sync.check(); }, 60000);
+  sync.check();
 }
 
 (async () => {

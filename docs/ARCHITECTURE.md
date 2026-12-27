@@ -141,3 +141,16 @@ flowchart LR
 ```
 
 The testers' version can also be served from Vercel (project `akonta`, address <https://akonta-beige.vercel.app>), which gives it a web address of its own. (Every site on `ragyamfi004.github.io` shares one browser storage.) Vercel reads `vercel.json` and runs `website/build-vercel.sh` on each push to `main`; it publishes only `/testers/`, not the website or the app, and ignores other branches. Vercel does not wait for the tests, so merge only when they pass. Its free plan is for personal, non-commercial use: move to a paid plan or another host before Akonta earns money.
+
+## Many shops at once
+
+| Idea | In Akonta | Where |
+| --- | --- | --- |
+| Work without the server | Every screen reads the phone's own book; only syncing needs the database | `app/js/db.js` |
+| Backoff with jitter | After a failed try: about 15 s, 30 s, 60 s, up to 5 minutes, each partly random. Back online: a random moment in 30 s | `app/js/sync.js`, "when to sync by itself" |
+| Rate limiting | A token bucket per person: 300 tokens, refilled at 2 a second. Empty means "429 Too Many Requests", and the phone backs off | `private.take_token()` |
+| Storage limit | Each shop's bytes are counted as records are saved, 50 MB by default | `private.count_space()` |
+
+To change a limit for everybody: `update private.limits set space = 100000000;`. For one shop: `update private.usage set space = 100000000 where shop_id = '...';`
+
+Not limited yet: reading the tables directly instead of through `pull()` (only a person's own shop, never another's), and Supabase's own limit on renewing sign-ins, which counts by internet address. Phones on one mobile network can share an address, so check that limit before opening to everyone.
