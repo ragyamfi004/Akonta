@@ -71,3 +71,5 @@ Flat fields of Ghana colour that run edge to edge: paper for Ama's notebook, the
 ### The film (27 Dec 2026)
 
 `website/src/film.js` draws one debt from sale to payment. Poster-sized words, flat colour, ink outlines and Akonta's own cloth. Every picture depends only on the time, so any moment can be drawn and checked. People move at 12 drawings a second. New scenes must read in both the wide and the tall frame.
+
+The film's people also stand on the page (`PEOPLE` and `shop()` in the same file): each acts out its band for five seconds when reached, then rests. The shop's signboard and awning carry the name the visitor typed at the top.

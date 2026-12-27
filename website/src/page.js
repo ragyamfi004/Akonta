@@ -13,6 +13,7 @@ let t;
 function weave(name) {
   root.style.setProperty("--cloth", edge(name, 8).split(" 0 0/")[0]);
   root.dataset.shop = name; dispatchEvent(new CustomEvent("shopname", { detail: name }));
+  $("openbook").textContent = name === "Akonta" || name.length > 24 ? "Open Akonta" : `Open the book for ${name}`;
   $("cap").textContent = name === "Akonta" ? "Every shop gets its own cloth. This is Akonta's." : `This cloth belongs to ${name}. It will edge the front page of your book.`;
 }
 box.addEventListener("input", () => {
@@ -73,7 +74,14 @@ const load3d = () => { const s = document.createElement("script"); s.type = "mod
 const soon = () => ("requestIdleCallback" in window ? requestIdleCallback(load3d, { timeout: 1500 }) : setTimeout(load3d, 200));
 if (document.readyState === "complete") soon(); else addEventListener("load", soon, { once: true });
 
-// 3. The film. Its code is fetched only when the reader is getting near it. With less motion asked for it waits on its last picture until played
-const reel = $("film"); reel.hidden = false;
-const near = (es, io) => { if (!es[es.length - 1].isIntersecting) return; io.disconnect(); import(new URL("film.js", import.meta.url)).then((m) => m.film(reel, { still: !moving })).catch(() => { reel.hidden = true; }); };
-if ("IntersectionObserver" in window) new IntersectionObserver(near, { rootMargin: "900px 0px" }).observe(reel); else reel.hidden = true;
+// 3. The film, and its people on the page. Their code is fetched only when the reader is getting near one of them.
+// With less motion asked for, the film waits on its last picture until played and the people simply stand there
+const reel = $("film"), folk = [...document.querySelectorAll("[data-who]")], opts = { still: !moving };
+if ("IntersectionObserver" in window) {
+  reel.hidden = false;
+  const io = new IntersectionObserver((es) => es.forEach((e) => {
+    if (!e.isIntersecting) return; io.unobserve(e.target);
+    import(new URL("film.js", import.meta.url)).then((m) => (e.target === reel ? m.film(reel, opts) : m.people(e.target, opts))).catch(() => { if (e.target === reel) reel.hidden = true; });
+  }), { rootMargin: "900px 0px" });
+  [reel, ...folk].forEach((el) => io.observe(el));
+}

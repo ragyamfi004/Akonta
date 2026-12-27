@@ -244,3 +244,65 @@ export async function film(host, { still = false } = {}) {
   size(); label(); addEventListener("resize", size); host.classList.add("ready");
   new IntersectionObserver((es) => { seen = es[es.length - 1].intersectionRatio >= 0.35; run(); }, { threshold: [0, 0.35] }).observe(canvas);
 }
+
+// ---------- the same people, out on the page ----------
+// Each acts for a few seconds when the reader reaches them, then rests; a tap or a pass of the mouse sets them going again.
+const ACT = 4.8;
+const board = (text, color, k) => scope(() => { g.beginPath(); g.roundRect(-108, -52, 216, 104, 6); fill(PAPER); line(INK, 7); word(text, 0, 0, 168, 54, color); }, 0, 0, k, 0, 1);
+const handset = () => { g.beginPath(); g.roundRect(-17, -36, 34, 64, 8); fill(INK); g.fillStyle = cloth("Akonta", 2); g.fillRect(-11, -29, 22, 44); };
+const PEOPLE = {
+  // on the phone to the customer who is latest
+  call: (d) => { const talk = floor(d * 4) % 3 && d < ACT;
+    person("ama", 190, 640, 1, { mood: talk ? "joy" : "glad", look: 0.5 + sin(d * 1.6) * 0.4, sway: sin(d * 3) * 0.5, hands: [-98, -250, 66, -452], holds: handset });
+    if (talk) for (let i = 1; i < 4; i++) { path((c) => c.arc(268, 178, 16 + i * 17 + (d * 30) % 17, -0.7, 0.7)); line(SUN, 7); } },
+  // the board turns from a losing price to a safe one
+  price: (d) => { const k = at(d, 1.5, 0.5), safe = k > 0.5;
+    person("ama", 170, 728, 0.92, { mood: safe ? "joy" : "worried", look: 0.8, sway: safe ? sin(d * 7) * 0.7 : 0, hands: [-98, -250, 104, -470], holds: () => { g.rotate(-0.07 + (safe ? sin(d * 7) * 0.03 : 0)); g.fillStyle = INK; g.fillRect(-9, -190, 18, 230); g.fillStyle = "#c98f1c"; g.fillRect(-5, -190, 10, 226); g.translate(0, -232); board(safe ? "1,750" : "1,600", safe ? GREEN : RED, max(0.05, abs(cos(k * PI)))); } }); },
+  // the message has arrived, and the answer is on its way
+  remind: (d) => { const glad = d > 1.3, k = back(at(d, 1.5, 0.35));
+    person("efua", 190, 728, 0.92, { mood: glad ? "joy" : "glad", look: 0.8, sway: glad ? sin(d * 5) * 0.6 : 0, hands: [-98, -250, 112, -392], holds: handset });
+    if (k > 0) scope(() => { g.beginPath(); g.roundRect(0, -92, 206, 88, 16); g.moveTo(70, -8); g.lineTo(84, 24); g.lineTo(112, -8); fill(PAPER); const n = floor(at(d, 1.8, 0.8) * 3); if (d < 2.6) for (let i = 0; i < 3; i++) { oval(64 + i * 38, -48, i <= n ? 11 : 7); fill(INK); } else word("I'LL PAY", 103, -48, 160, 34, GREEN); }, 106 + 84 * (1 - k), 104 + 24 * (1 - k), k); },
+  // change, tossed from hand to hand
+  count: (d) => { const run = min(d, ACT - 0.4), up = (o) => sin(run * 6.4 + o) * 22;
+    for (let i = 0; i < 3; i++) { const k = (run * 0.62 + i / 3) % 1, side = floor(run * 0.62 + i / 3) % 2, q = side ? 1 - k : k; coin(mix(74, 326, q), 296 - sin(k * PI) * 270, 30, k * 9 + i); }
+    person("ama", 200, 640, 1, { mood: "joy", look: sin(run * 3.2) * 0.9, sway: sin(run * 6.4) * 0.5, hands: [-128, -322 + up(0), 128, -322 + up(PI)] }); },
+};
+// a painted shop with the reader's own name over the door. The shutter goes up and the first customer walks in
+function shop(d, name) {
+  const up = both(at(d, 0.25, 1.3)), own = name && name !== "Akonta", yarn = own ? name : "Akonta", sign = (own ? name : "Your shop").toUpperCase();
+  g.fillStyle = "#0a3b29"; g.fillRect(0, 806, W, 14); // the ground
+  g.fillStyle = BROWN; g.fillRect(96, 214, 808, 596); g.fillStyle = INK; g.fillRect(134, 250, 732, 556);
+  g.save(); g.beginPath(); g.rect(134, 250, 732, 556); g.clip();
+  g.fillStyle = "#c98f1c"; g.fillRect(134, 250, 732, 556);
+  [424, 560].forEach((y) => { g.fillStyle = BROWN; g.fillRect(134, y, 732, 16); }); // shelves
+  [0, 1, 2, 3].forEach((i) => { const x = 166 + i * 62; for (let k = 0; k < 2 + ((i * 7) % 4); k++) { g.fillStyle = cloth(["Ama Serwaa", "Efua Asante", "Kofi Mensah", yarn][i], 2); g.fillRect(x + (k % 2) * 3, 406 - k * 19, 50, 17); } });
+  [0, 1, 2].forEach((i) => { g.beginPath(); g.roundRect(172 + i * 58, 478, 40, 80, 7); fill(INK); g.fillStyle = [LEAF, RED, SUN][i]; g.fillRect(177 + i * 58, 486, 30, 58); });
+  g.beginPath(); g.roundRect(372, 500, 92, 58, 6); fill(RED); line(INK, 5); oval(394, 530, 13); fill(INK); oval(442, 530, 13); fill(INK); // a radio
+  fridge(776, 806, 1.12);
+  const wave = sin(min(d, ACT) * 9) * 18, hello = d > 1.5;
+  person("ama", 560, 850, 0.86, { mood: hello ? "joy" : "glad", look: -0.6, sway: sin(min(d, ACT) * 4) * 0.4, hands: hello ? [-128 - wave * 0.4, -492 + wave, 96, -250] : [-96, -250, 96, -250] });
+  g.fillStyle = BROWN; g.fillRect(392, 640, 284, 170); g.fillStyle = cloth(yarn, 4); g.fillRect(392, 662, 284, 144); g.fillStyle = SUN; g.fillRect(380, 632, 308, 20); g.fillStyle = INK; g.fillRect(380, 650, 308, 5);
+  const low = mix(806, 236, up); g.fillStyle = "#8f8a7c"; g.fillRect(134, 250, 732, low - 250); g.fillStyle = "#6f6a5e"; for (let y = low - 22; y > 240; y -= 26) g.fillRect(134, y, 732, 5); if (up < 1) { g.fillStyle = INK; g.fillRect(134, low - 8, 732, 10); g.fillRect(460, low - 34, 80, 14); }
+  g.restore();
+  // awning in the shop's own cloth, and the signboard
+  g.save(); g.beginPath(); g.moveTo(96, 214); g.lineTo(904, 214); g.lineTo(946, 300); for (let i = 7; i >= 0; i--) { const x = 54 + i * 111.5; g.quadraticCurveTo(x + 55.7, 346, x, 300); } g.closePath(); g.fillStyle = cloth(yarn, 6); g.fill(); line(INK, 8); g.restore();
+  g.fillStyle = INK; g.fillRect(180, 176, 16, 40); g.fillRect(804, 176, 16, 40);
+  g.beginPath(); g.roundRect(70, 20, 860, 166, 8); fill(PAPER); line(INK, 9); g.beginPath(); g.roundRect(88, 38, 824, 130, 4); line(RED, 7); word(sign, 500, 103, 760, 74, own ? GREEN : INK);
+  const walk = at(d, 1.7, 1.9), s = d * 7.4; if (walk > 0) person("efua", mix(-110, 262, out(walk) * 0.35 + walk * 0.65), 846, 0.86, { step: walk < 1 ? s : null, look: 0.8, mood: walk < 1 ? "glad" : "joy", hands: walk < 1 ? [-70 + sin(s) * 40, -240, 70 - sin(s) * 40, -240] : [-96, -250, 128, -440] });
+}
+export function act(ctx, kind, d, w, h, name) {
+  g = ctx; W = kind === "shop" ? 1000 : 480; const k = w / W; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.setTransform(k, 0, 0, k, 0, 0);
+  g.save(); kind === "shop" ? shop(d, name) : PEOPLE[kind](d); g.restore();
+}
+export async function people(canvas, { still = false } = {}) {
+  await document.fonts.load(FACE(100)).catch(() => {});
+  const ctx = canvas.getContext("2d"), kind = canvas.dataset.who, root = document.documentElement; let t = still ? ACT : 0, last = 0, seen = false, raf = 0, begun = still, was = -1;
+  const draw = () => { act(ctx, kind, floor(t * (kind === "shop" ? 24 : 12)) / (kind === "shop" ? 24 : 12), canvas.width, canvas.height, root.dataset.shop); };
+  const size = () => { const b = [canvas.clientWidth, canvas.clientHeight], q = min(devicePixelRatio || 1, 2), w = round(b[0] * q), h = round(b[1] * q); if (w && (w !== canvas.width || h !== canvas.height)) { canvas.width = w; canvas.height = h; draw(); } };
+  const tick = (now) => { raf = 0; if (!seen || t >= ACT) return; t = min(ACT, t + min(now - last, 100) / 1000); last = now; const n = floor(t * 24); if (n !== was) { was = n; draw(); } raf = requestAnimationFrame(tick); };
+  const run = () => { if (seen && begun && t < ACT && !raf) { last = performance.now(); raf = requestAnimationFrame(tick); } };
+  const again = () => { if (t >= ACT && !still) { t = kind === "shop" ? 1.6 : 0; run(); } };
+  canvas.addEventListener("pointerenter", again); canvas.addEventListener("click", again); addEventListener("resize", size); addEventListener("shopname", () => { if (kind === "shop") draw(); });
+  size(); canvas.classList.add("ready");
+  new IntersectionObserver((es) => { const e = es[es.length - 1]; seen = e.isIntersecting; if (e.intersectionRatio > 0.55) begun = true; run(); }, { threshold: [0, 0.6] }).observe(canvas);
+}
