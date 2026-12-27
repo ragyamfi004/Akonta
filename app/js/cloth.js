@@ -66,3 +66,34 @@ export function cover(name, small = false) {
 }
 // the edge of a page: one strip of the cloth, lying on its side
 export const edge = (name, h = 16) => `${picture(`e${name}`, 4 * N * 4, N * 4, (g) => drawCloth(g, name, { cols: 4 * N, rows: N, s: 4, across: true }))} 0 0/auto ${h}px`;
+
+// ---- cloth on the loom: woven only as far as something has been paid, bare threads for the rest (see loom.js) ----
+const REPEAT = 4 * N; // the pattern comes round again after 4 strips and 4 blocks
+const png = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d")); return `url(${c.toDataURL()})`; };
+const SEEN = { [BLACK]: "#8a7350", [CREAM]: "#c9b083", [BROWN]: "#93573a", [GREEN]: "#2f7d5c" }; // dark and pale yarn must show as single threads on a dark and on a pale page
+const wild = (x) => { const v = Math.sin(x * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); };
+let rules = null, waiting = []; const known = new Set();
+const rule = (id, css) => {
+  if (!rules) { const el = document.createElement("style"); document.head.append(el); rules = el.sheet; }
+  rules.insertRule(`.${id}{${css}}`, rules.cssRules.length);
+};
+const later = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 300 }) : setTimeout(f, 30));
+function drawWaiting() { waiting.splice(0, 5).forEach((draw) => draw()); if (waiting.length) later(drawWaiting); }
+// A cloth is drawn once and kept as a style rule. The first ones on a screen are drawn at once and the rest a few at a time,
+// so a shop with hundreds of customers doesn't wait. Gives the names of the rules.
+export function yarnClass(name) {
+  const y0 = yarnOf(name), t = `t${YARN.indexOf(y0.colours)}${PLAIN.indexOf(y0.plain)}`, id = `${t}w${PATTERNS.indexOf(y0.a)}${PATTERNS.indexOf(y0.b)}`, S = 4, W = REPEAT * S;
+  if (!known.has(t)) {
+    known.add(t);
+    const [ground, first] = y0.colours, colour = Array.from({ length: REPEAT }, (_, x) => { const c = y0.colours[y0.plain(x % N, 0)]; return SEEN[c] || c; });
+    const threads = png(W * 2, 4, (g) => colour.forEach((c, x) => { g.fillStyle = c; g.fillRect(x * S * 2 + 2, 0, 4, 4); }));
+    const ends = png(W * 2, 48, (g) => colour.forEach((c, x) => { g.fillStyle = c; g.fillRect(x * S * 2 + 2, 0, 4, 16 + Math.round(wild(x) * 32)); })); // cut by hand: no two the same length
+    rule(t, `--threads:${threads};--ends:${ends};--ground:${ground};--first:${first};--ink2nd:${[GOLD, SUN, CREAM].includes(ground) ? BLACK : "#fff"}`);
+  }
+  if (!known.has(id)) {
+    known.add(id);
+    const draw = () => rule(id, `--woven:${png(W, W, (g) => drawCloth(g, name, { cols: REPEAT, rows: REPEAT, s: S }))}`);
+    if (known.size < 24) draw(); else if (waiting.push(draw) === 1) later(drawWaiting);
+  }
+  return `${t} ${id}`;
+}

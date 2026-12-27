@@ -354,10 +354,6 @@ h1,h2,.lt h1{letter-spacing:-.02em;font-stretch:112%}
 /* customer page: a strip of the customer's own cloth across the top, instead of a glow */
 #view[data-screen=album] .cloth{margin:-12px -18px 10px}
 @media(min-width:1000px){#view[data-screen=album] .cloth{margin:-30px 0 18px}}
-/* coin flip: one turn and a lift, then gone */
-.coinflip{position:fixed;left:50%;top:38%;z-index:70;pointer-events:none;perspective:600px;transform:translate(-50%,-50%)}
-.coinflip img{display:block;border-radius:24px;box-shadow:0 30px 60px -20px rgba(0,0,0,.8);animation:flip 1.2s var(--ease) forwards}
-@keyframes flip{0%{transform:translateY(40px) rotateY(0) scale(.6);opacity:0}25%{opacity:1}70%{transform:translateY(-10px) rotateY(720deg) scale(1);opacity:1}100%{transform:translateY(-30px) rotateY(720deg) scale(.9);opacity:0}}
 
 /* settings: grouped cards; two columns on wide screens */
 .setgroup .setcard{background:var(--s1);border-radius:var(--r3);padding:12px;box-shadow:inset 0 0 0 1px var(--line)}
@@ -600,3 +596,85 @@ body.gated .shell{max-width:none;padding:0;margin:0;overflow:hidden}
 .sumline i{flex:1;border-bottom:2px dotted var(--s4);transform:translateY(-3px)}
 .sumline b{font-weight:600;font-size:21px;color:var(--ink);border-bottom:3px double var(--acc2);padding-bottom:2px}
 @media(prefers-reduced-motion:reduce){.strokes .last path:last-child{animation:none}}
+
+/* ===== The loom (js/loom.js): a debt is a cloth, woven as far as it is paid ===== */
+@property --p{syntax:"<number>";inherits:true;initial-value:1}
+@property --at{syntax:"<number>";inherits:true;initial-value:0}
+.loom{--hem:44px;--tail:20px;--size:80px;--fell:calc(var(--hem) + (100% - var(--hem) - var(--tail))*var(--p));position:relative;display:block;overflow:clip;overflow-clip-margin:4px;height:100%}
+.loom i{position:absolute;inset:0;display:block}
+.bare{inset:var(--hem) 0 var(--tail)!important;background:var(--threads) 0 0/var(--size) auto}
+.bare::after{content:"";position:absolute;left:0;right:0;top:100%;height:var(--tail);background:var(--ends) 0 0/var(--size) 100% repeat-x}
+.cloth-on{background:var(--woven) 0 0/var(--size) auto;clip-path:inset(0 0 calc(100% - var(--fell)) 0)}
+.loom b{position:absolute;inset:0 0 auto;height:var(--hem);display:flex;align-items:flex-end;padding:0 0 7px 9px;background:var(--ground);border-bottom:3px solid var(--first);color:var(--ink2nd);font:800 19px/1 Archivo;letter-spacing:-.02em;white-space:nowrap}
+.loom.whole{--tail:7px}
+.late-thread::after{content:"";position:absolute;left:0;right:0;top:calc(var(--fell) - 1px);height:4px;background:#e2452d}
+.weaving{transition:--p 1.1s cubic-bezier(.3,.1,.3,1)}
+.shuttle{position:absolute;z-index:2;left:0;top:calc(var(--fell) - 5px);width:26px;height:10px;border-radius:50%;background:#f3ead7;border:3px solid #5a2a14;animation:pass .28s ease-in-out 5 alternate both}
+@keyframes pass{from{left:-26px}to{left:100%}}
+.loom.sm{--hem:19px;--tail:7px;--size:60px;width:42px;height:54px;flex:none}.loom.sm b{font-size:11.5px;padding:0 0 3px 4px;border-bottom-width:2px}
+.loom.sm.late-thread::after{height:3px}
+
+/* Home: the shop's loom */
+.feature.ledger{padding:0;background:none;box-shadow:none;border-radius:0;overflow:visible;margin-top:18px}.feature.ledger::before{display:none}
+.feature.ledger .fcopy{display:block}.feature.ledger .eyebrow{padding:0}
+.feature.ledger .big{margin:4px 0 16px}
+.shoploom .beam{height:10px;border-radius:5px;background:#5a2a14;margin:0 -8px;position:relative;z-index:1;box-shadow:inset 0 -3px 0 #3f1c0c}
+.strips{display:flex;gap:3px;height:164px}
+.strip{flex:1 1 0;min-width:38px;display:block;transition:translate .25s var(--ease)}.strip:active{translate:0 5px}
+.strip .loom{--hem:38px}.strip .loom b{font-size:15px;padding-left:6px}
+.lines{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;border-top:1px solid var(--line);padding-top:10px}.lines div{display:block;border:0;padding:0;min-height:0}.lines dt{font-size:13.5px}.lines dd{font-size:19px;font-weight:700;letter-spacing:-.01em;margin-top:1px}
+.loomkey{margin:8px 0 12px;font-size:13px;color:var(--ink2)}.loomkey span{color:var(--red)}
+.empty-feature{padding:0;background:none;box-shadow:none;overflow:visible}.empty-feature::before{display:none}.empty-feature .strips{height:120px;margin-bottom:22px}.empty-feature .strip .loom{--hem:12px}
+
+/* Customers: cloths hanging side by side from one beam */
+.looms{gap:26px 0;grid-template-columns:repeat(2,minmax(0,1fr))}
+.looms .album{padding:0 7px;border-top:9px solid #5a2a14;perspective:none}.looms .album:nth-child(odd){margin-left:-7px}.looms .album:nth-child(even){margin-right:-7px}
+.looms .loom{height:178px;transition:translate .25s var(--ease)}.looms .album:active .loom{translate:0 5px}
+.looms .album b{margin:0}.looms .album>b{margin-top:8px;font-size:15px;font-weight:600}.looms .album small{font-size:13px}
+
+/* a customer's page: every payment is a stretch of the cloth */
+#view[data-screen=album] .navrow{margin-top:4px}
+.albumhead{align-items:stretch;text-align:left;gap:0}.albumhead h1{font-size:34px;line-height:1.05;margin:4px 0 6px}
+.albumhead .big{font-size:46px;margin:16px 0 6px}.albumhead .pills{justify-content:flex-start;margin-top:16px}.albumhead .pills .pillbtn{max-width:none}
+.saleloom{--row:62px;--head:74px;display:grid;grid-template-columns:34% minmax(0,1fr);margin-top:28px}.saleloom.many{--row:50px}
+.saleloom .loom{--hem:var(--head);--tail:0px;--size:120px;overflow:visible;margin-bottom:14px}.saleloom .bare::after{height:18px}.saleloom .loom b{font-size:26px;padding:0 0 10px 11px}
+.sl-rows{padding-bottom:14px}.sl-head,.sl-row{display:flex;align-items:center;gap:10px;padding-left:16px;border-bottom:1px solid var(--line)}
+.sl-head{height:var(--head)}.sl-row{height:var(--row)}
+.sl-head .t,.sl-row .t{flex:1;min-width:0}.sl-head h2{font-size:21px;line-height:1.1;margin:0 0 3px;font-weight:700;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.sl-head small{font-size:13.5px;color:var(--ink2)}
+.sl-row b{display:block;font-size:15px;font-weight:500}.sl-row small{display:block;font-size:13px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sl-row .amt{font-size:15px;font-weight:600}
+.sl-row.done b,.sl-row.done .amt{color:var(--ink2);font-weight:500}.sl-row.next b{font-weight:700}
+.finished{margin-top:26px}.finished .loom{--hem:14px;height:120px}.finished p{color:var(--ink2);margin:12px 0 0}
+.newloom .saleloom{--row:50px;--head:66px;margin:16px 0 18px}.newloom .saleloom .loom{transition:--p .4s var(--ease)}
+
+/* taking a payment: the cloth shows where this payment will take it */
+.payloom{display:grid;grid-template-columns:96px 1fr;gap:18px;align-items:end;height:132px;margin-bottom:16px}.payloom .loom{--hem:14px;transition:--p .45s cubic-bezier(.3,.1,.3,1)}
+.payloom p{margin:0 0 12px;color:var(--ink2);font-size:14.5px}.payloom p b{display:block;font:800 27px/1.1 Archivo;font-stretch:108%;letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums;margin-bottom:3px}
+
+/* Stock: folded cloth on a shelf, one fold for each piece left */
+.av.folds{display:flex;align-items:stretch;flex-direction:column-reverse;justify-content:flex-start;gap:1px;padding:0;width:46px;height:42px;border-radius:0;border-bottom:3px solid #5a2a14}
+.folds i{display:block;height:6px;border-radius:3px 1px 1px 3px;flex:none}.folds i:nth-child(even){margin:0 1px 0 2px}.folds.none{border-bottom-color:var(--red)}
+
+/* Insights: lengths of the shop's cloth */
+.weeks{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;height:170px;margin-bottom:20px}
+.wk{display:flex;flex-direction:column;justify-content:flex-end;min-width:0;text-align:center}.wk i{display:block;background:var(--woven) 50% 0/70px auto;border-top:3px solid var(--acc2);transform-origin:bottom;animation:grow .6s var(--ease) both}.wk:nth-child(2) i{animation-delay:.05s}.wk:nth-child(3) i{animation-delay:.1s}.wk:nth-child(4) i{animation-delay:.15s}.wk:nth-child(5) i{animation-delay:.2s}.wk:nth-child(6) i{animation-delay:.25s}
+.wk small{font-size:13px;font-weight:600;margin-bottom:5px}.wk em{font-style:normal;font-size:12px;color:var(--ink2);padding-top:6px;border-top:3px solid #5a2a14;margin:0 -4px;white-space:nowrap}
+@keyframes grow{from{clip-path:inset(100% 0 0 0)}to{clip-path:inset(0)}}
+
+/* a thread runs along the bar to the page you are on; the cloth you tap travels with you */
+.stepbar i{height:8px;border-radius:0}.stepbar i.on{background:var(--cloth)}
+.tabbar a{flex:1;width:auto;font-size:11px}
+@media (max-width:999px){.tabbar::before{content:"";position:absolute;top:-1px;height:3px;background:var(--acc2);left:max(6px,calc(50% - 300px));width:calc((100% - 2*max(6px,calc(50% - 300px)))/6);transform:translateX(calc(var(--at)*100%));transition:--at .38s cubic-bezier(.3,.9,.3,1)}}
+::view-transition-group(cloth){animation-duration:.42s;animation-timing-function:cubic-bezier(.3,.9,.25,1);z-index:2}
+::view-transition-group(upnext),::view-transition-group(tabbar){z-index:3}
+::view-transition-old(cloth),::view-transition-new(cloth){height:100%;width:100%;object-fit:cover;object-position:top;animation-duration:.3s}
+@media (min-width:640px){.looms{grid-template-columns:repeat(4,minmax(0,1fr))}.looms .album:nth-child(n){margin:0}.strips{height:230px}}
+@media (min-width:1000px){.looms{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}.albumhead{flex-direction:column}.albumhead h1{font-size:44px}.albumhead .pills .pillbtn{flex:none}}
+@media (max-width:360px){.saleloom{--head:92px}.sl-head h2{font-size:18px}.sl-head small,.sl-row small{font-size:12.5px}.sl-head,.sl-row{padding-left:12px;gap:6px}.newloom .saleloom{--head:84px}.lines{column-gap:10px}.lines dt{font-size:12.5px}.lines dd{font-size:16px}.payloom{grid-template-columns:80px 1fr}.payloom p b{font-size:23px}}
+
+/* paid in full: the finished cloth unrolls down the screen, the word lands on it with the coin as its full stop, and it rolls away */
+.paidfull{position:fixed;inset:0;z-index:60;pointer-events:none;overflow:clip;animation:rolloff .45s cubic-bezier(.6,0,.8,.3) 1.5s both}
+.paidfull i{position:absolute;inset:0;background:var(--woven) 50% 0/160px auto;border-bottom:12px solid #f2c14e;animation:unroll .5s cubic-bezier(.2,.8,.2,1) both}
+.paidfull p{position:absolute;inset:34% 0 auto;margin:0;padding:22px 0;display:flex;justify-content:center;align-items:flex-end;background:#e3a92b;color:#14110c;border-block:5px solid #14110c;font:800 min(25vw,150px)/.8 Archivo;font-stretch:112%;letter-spacing:-.03em;animation:across .35s cubic-bezier(.2,.8,.2,1) .2s both}
+.paidfull b{animation:land .3s cubic-bezier(.2,.8,.2,1) calc(.4s + var(--k)*.07s) both}.paidfull img{width:min(17vw,102px);height:auto;margin:0 -2vw -2vw 0;clip-path:circle(37.5%);animation:stop .5s cubic-bezier(.3,.7,.3,1) .7s both}
+@keyframes unroll{from{transform:translateY(-101%)}}@keyframes rolloff{to{transform:translateY(-101%)}}@keyframes across{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes land{from{transform:translateY(-60vh);opacity:0}}@keyframes stop{from{transform:translateY(-50vh) rotateY(900deg)}}

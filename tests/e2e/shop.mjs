@@ -58,6 +58,21 @@ check("the amount owed reads right after its figures roll over", async (page) =>
   await seed(page); const was = await page.textContent("#owed"); await go(page, "#/customer/c1"); await page.click("#pay"); await page.fill("#sheet [name=amount]", "25"); await page.click("#sheet [type=submit]"); await page.waitForTimeout(500);
   await go(page, "#/"); eq([was, await page.textContent("#owed"), await page.locator("#owed .roll").count() > 0], ["800", "775", true], "owed before, after, rolled");
 });
+check("a payment weaves the customer's cloth on, and the cloth unrolls only for the last one", async (page) => {
+  await seed(page); await page.evaluate(() => { window.flips = 0; new MutationObserver((l) => l.forEach((m) => m.addedNodes.forEach((n) => { if (n.classList?.contains("paidfull")) window.flips++; }))).observe(document.body, { childList: true, subtree: true }); });
+  const cloth = () => page.evaluate(() => Number(document.querySelector("#view .loom").style.getPropertyValue("--p")));
+  const pay = async (amount) => { await page.click("#pay"); await page.fill("#pf [name=amount]", amount); await page.waitForTimeout(80); const said = await page.textContent("#after"); await page.click("#pf [type=submit]"); await page.waitForTimeout(500); return said; };
+  await go(page, "#/customer/c1"); const before = await cloth(); ok(before > 0.3 && before < 0.4, "cloth before " + before);
+  ok((await pay("400")).includes("400 left"), "what the payment leaves"); eq([(await cloth()).toFixed(2), await page.evaluate(() => window.flips)], ["0.67", 0], "after the first");
+  ok((await pay("400")).includes("Paid in full"), "says it is the last"); eq([await cloth(), await page.evaluate(() => window.flips)], [1, 1], "after the last");
+  ok((await page.innerText("#view")).includes("cloth is finished"), "finished"); await go(page, "#/"); ok((await page.innerText("#view")).includes("Everybody has paid"), "home");
+});
+check("a big shop's loom fits a small phone, and every screen stays inside it", async (page) => {
+  await page.setViewportSize({ width: 320, height: 640 }); await seed(page);
+  await page.evaluate(async () => { const db = await import("./js/db.js"); const [c] = await db.all("customers"), [s] = await db.all("sales"); for (let i = 0; i < 30; i++) { await db.put("customers", { ...c, id: "x" + i, name: "Nana Akosua Agyemang-Prempeh " + i }); await db.put("sales", { ...s, id: "y" + i, customerId: "x" + i, price: 12000 + i }); } }); await again(page);
+  eq([await page.locator(".strip").count(), await page.textContent(".strip:last-child b")], [7, "+25"], "strips");
+  for (const h of ["#/", "#/customers", "#/customer/x3", "#/stock", "#/insights"]) { await go(page, h); ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), h + " is wider than the phone"); }
+});
 check("double tap on Save sale records one sale", async (page) => {
   await toStep3(page, "Ama", "Kettle", "100", "150"); await page.click('[data-how="full"]'); await twice(page, "#save"); await page.waitForTimeout(500);
   eq([(await all(page, "sales")).length, (await all(page, "customers")).length, (await all(page, "payments")).length], [1, 1, 1], "sales, customers, payments");
@@ -384,6 +399,15 @@ check("website: the cedi shows as a picture until the 3D is ready, and nothing c
   await site(page); await page.waitForFunction(() => document.querySelector(".poster img").naturalWidth > 0);
   const gap = () => page.evaluate(() => { const c = document.querySelector("#cap").getBoundingClientRect().bottom, m = getComputedStyle(document.querySelector(".poster")).clipPath.match(/[\d.]+/); return Math.round(Number(m[0]) - c); });
   eq(await gap(), 14, "space between the words and the cloth"); eq(away, [], "other sites");
+});
+check("website: the film plays when reached, can be paused, and waits when less motion is asked for", async (page) => {
+  await site(page); eq(await page.evaluate(() => performance.getEntriesByName(new URL("assets/site/film.js", location.href).href).length), 0, "film fetched before it is near");
+  const look = () => page.evaluate(() => { const c = document.querySelector("#film canvas"); return c.toDataURL("image/jpeg", 0.2); }), label = () => page.textContent("#film button");
+  await page.evaluate(() => document.querySelector("#film").scrollIntoView({ behavior: "instant" })); await page.waitForSelector("#film.ready"); await page.waitForTimeout(300);
+  const a = await look(); await page.waitForTimeout(500); ok(a !== await look(), "it plays"); eq(await label(), "Pause", "button");
+  await page.click("#film button"); const b = await look(); await page.waitForTimeout(300); eq([b === await look(), await label()], [true, "Play"], "paused");
+  await page.emulateMedia({ reducedMotion: "reduce" }); await page.reload(); await page.evaluate(() => document.querySelector("#film").scrollIntoView({ behavior: "instant" })); await page.waitForSelector("#film.ready"); const c = await look(); await page.waitForTimeout(300);
+  eq([c === await look(), await label()], [true, "Play the story"], "still");
 });
 check("website: every picture on the page is there", async (page) => {
   await site(page); eq(await page.evaluate(async () => { const bad = []; for (const i of document.images) { i.loading = "eager"; await i.decode().catch(() => bad.push(i.src)); } return bad; }), [], "missing");
