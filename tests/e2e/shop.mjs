@@ -58,6 +58,21 @@ check("the amount owed reads right after its figures roll over", async (page) =>
   await seed(page); const was = await page.textContent("#owed"); await go(page, "#/customer/c1"); await page.click("#pay"); await page.fill("#sheet [name=amount]", "25"); await page.click("#sheet [type=submit]"); await page.waitForTimeout(500);
   await go(page, "#/"); eq([was, await page.textContent("#owed"), await page.locator("#owed .roll").count() > 0], ["800", "775", true], "owed before, after, rolled");
 });
+check("a payment weaves the customer's cloth on, and the coin flips only for the last one", async (page) => {
+  await seed(page); await page.evaluate(() => { window.flips = 0; new MutationObserver((l) => l.forEach((m) => m.addedNodes.forEach((n) => { if (n.className === "coinflip") window.flips++; }))).observe(document.body, { childList: true, subtree: true }); });
+  const cloth = () => page.evaluate(() => Number(document.querySelector("#view .loom").style.getPropertyValue("--p")));
+  const pay = async (amount) => { await page.click("#pay"); await page.fill("#pf [name=amount]", amount); await page.waitForTimeout(80); const said = await page.textContent("#after"); await page.click("#pf [type=submit]"); await page.waitForTimeout(500); return said; };
+  await go(page, "#/customer/c1"); const before = await cloth(); ok(before > 0.3 && before < 0.4, "cloth before " + before);
+  ok((await pay("400")).includes("400 left"), "what the payment leaves"); eq([(await cloth()).toFixed(2), await page.evaluate(() => window.flips)], ["0.67", 0], "after the first");
+  ok((await pay("400")).includes("Paid in full"), "says it is the last"); eq([await cloth(), await page.evaluate(() => window.flips)], [1, 1], "after the last");
+  ok((await page.innerText("#view")).includes("cloth is finished"), "finished"); await go(page, "#/"); ok((await page.innerText("#view")).includes("Everybody has paid"), "home");
+});
+check("a big shop's loom fits a small phone, and every screen stays inside it", async (page) => {
+  await page.setViewportSize({ width: 320, height: 640 }); await seed(page);
+  await page.evaluate(async () => { const db = await import("./js/db.js"); const [c] = await db.all("customers"), [s] = await db.all("sales"); for (let i = 0; i < 30; i++) { await db.put("customers", { ...c, id: "x" + i, name: "Nana Akosua Agyemang-Prempeh " + i }); await db.put("sales", { ...s, id: "y" + i, customerId: "x" + i, price: 12000 + i }); } }); await again(page);
+  eq([await page.locator(".strip").count(), await page.textContent(".strip:last-child b")], [7, "+25"], "strips");
+  for (const h of ["#/", "#/customers", "#/customer/x3", "#/stock", "#/insights"]) { await go(page, h); ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), h + " is wider than the phone"); }
+});
 check("double tap on Save sale records one sale", async (page) => {
   await toStep3(page, "Ama", "Kettle", "100", "150"); await page.click('[data-how="full"]'); await twice(page, "#save"); await page.waitForTimeout(500);
   eq([(await all(page, "sales")).length, (await all(page, "customers")).length, (await all(page, "payments")).length], [1, 1, 1], "sales, customers, payments");

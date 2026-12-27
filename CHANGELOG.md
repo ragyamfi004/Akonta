@@ -4,6 +4,12 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Changed (27 Dec): every debt is a cloth on the loom
+- A customer's cloth is woven only as far as they have paid. Bare threads are what they still owe, and a red thread marks late. The amounts and dates stand beside it in words and figures.
+- Home shows the shop's loom, one strip for each customer who owes. A customer's page sets each payment beside its stretch of cloth. Stock is folded cloth on a shelf, and Insights shows what came in each week.
+- Recording a payment weaves the cloth on, and the payment sheet shows what will be left while the amount is typed. The gold coin now flips only when a sale is paid in full.
+- The cloth you tap travels to the customer's page and back. Phones set to reduce motion get the same screens, still.
+
 ### Ready for Vercel (26 Dec)
 - The testers' version can be put on Vercel, at a web address no other site shares. The addresses on GitHub Pages keep working, and the website and the app stay there.
 - The testers' Privacy page names Vercel when it is opened from there.

@@ -44,7 +44,16 @@ Robert's bar: Akonta is for established business people, so it must never look l
 - **The hem.** A narrow strip of the shop's or customer's own cloth (`edge()` in `app/js/cloth.js`) edges the Home page, the customer page and the website.
 - **The tied book.** A backup is drawn as the shop's own account book, bound in its cloth. The band pulls across as the password is typed, and the cedi coin closes it. Passwords are written on ledger lines.
 - **Tally marks.** How many were sold is counted on a ledger line in market tally marks, and the total is written like the foot of an account: dotted leader, double gold underline.
-- **The coin moment.** The gold cedi coin flips once when a payment is recorded (skipped for reduced motion). It is the only celebration in the app.
+- **The coin moment.** The gold cedi coin flips once when a sale is paid in full (skipped for reduced motion). It is the only celebration in the app.
+
+## The loom (27 Dec 2026)
+
+A debt is a cloth on the loom (`app/js/loom.js`). It is woven as far as the customer has paid, the bare threads are what they still owe, and a red thread marks the place when a payment is late.
+
+- **Cloth never speaks alone.** The amount, the date and the word "late" always stand beside it, so nobody has to read the pattern or the colour.
+- **One meaning.** Use the loom only for a share of money that is paid. Stock uses folded cloth (one fold for each piece, up to six) and weekly takings use lengths of cloth.
+- **Movement is the news.** A cloth moves only when its share has changed since it was last seen, once on opening Home, and when it travels between a list and the customer's page. With reduced motion it is simply in its new place.
+- **Keep it light.** A cloth is one small repeating picture kept as a style rule. The first few are drawn at once, the rest while the phone is idle.
 
 ## What we don't use (26 Dec 2026)
 
