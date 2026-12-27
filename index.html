@@ -79,8 +79,11 @@ p{margin:0}
 /* the shop's day: one flat field of colour for each job, with a real picture of the app doing it */
 .job{overflow:clip}
 .job .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:72px;align-items:center;min-height:600px}
-.job p{font-size:19px;margin-top:20px;max-width:27em}
-.shot{position:relative;width:min(420px,100%);align-self:end;justify-self:center;margin-top:64px;border-radius:10px 10px 0 0;overflow:hidden}.shot img{background:#14110c;width:100%;height:auto}
+.job p{font-size:19px;margin-top:20px;max-width:23em}
+.stage{position:relative;width:min(420px,100%);align-self:end;justify-self:end;margin-top:64px}.job:nth-of-type(even) .stage{justify-self:start}
+.who{position:absolute;bottom:0;right:calc(100% - 34px);width:264px;height:360px}.job:nth-of-type(even) .who{right:auto;left:calc(100% - 26px)}.hi .who{height:400px}
+.front{display:block;width:100%;max-width:560px;aspect-ratio:1000/820;margin-top:44px}
+.shot{position:relative;border-radius:10px 10px 0 0;overflow:hidden}.shot img{background:#14110c;width:100%;height:auto}
 .act,.act i{position:absolute;display:block}.act{inset:0}
 .job:nth-of-type(even) .wrap>div:first-child{order:2}
 .g{background:var(--green)}.y{background:var(--gold);color:var(--dark)}.b{background:var(--brown)}
@@ -122,12 +125,15 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px 28px;flex-wrap:
   .paper{padding:64px 0 56px}.paper .wrap{padding-left:44px}.paper .wrap::before{left:24px;top:-64px;bottom:-56px}
   .book{margin-top:32px}.book li{grid-template-columns:minmax(0,1fr) auto}.book p{grid-column:1/-1}
   .job .wrap,.sum .wrap,.start .wrap{grid-template-columns:minmax(0,1fr);gap:0;min-height:0}
-  .job .wrap{padding-top:60px}.job:nth-of-type(even) .wrap>div:first-child{order:0}.shot{margin-top:36px;width:min(340px,100%)}
+  .job .wrap{padding-top:60px}.job:nth-of-type(even) .wrap>div:first-child{order:0}.stage{margin-top:36px;width:min(340px,100%)}
   .start,.last{padding:64px 0}.sum{padding-bottom:64px}.sum .wrap{padding-top:56px}.sum dl,.start dl{margin-top:36px}
   .last .wrap{flex-direction:column;align-items:flex-start;gap:20px}.last img{width:120px;height:120px;margin-left:0}
 }
 @media (max-width:860px),(max-aspect-ratio:23/20){.beat-copy,.beat-copy:not(:first-child){top:92px;translate:none;width:min(560px,calc(100% - 48px))}.beat-copy p{margin:16px 0 22px}
   .poster{clip-path:inset(var(--cut,0px) 0 0 0)}.poster img{left:50%}html:not(.live) .beat-copy:first-child::before{content:"";position:absolute;inset:-100px -100vw -14px;background:var(--black);z-index:-1}}
+/* no room beside the picture: they look over the top of it */
+@media (max-width:1199px){.stage,.job:nth-of-type(even) .stage{margin-top:158px;justify-self:center}.who,.job:nth-of-type(even) .who{left:auto;right:2px;bottom:100%;width:216px;height:130px}.job .hi .who.who.who{height:182px}.job .stage.hi.hi{margin-top:206px}}
+@media (max-width:860px){.stage,.job:nth-of-type(even) .stage{margin-top:148px;justify-self:start}.job .stage.hi.hi{margin-top:196px}.front{margin-top:28px}}
 /* movement below the 3D (website/src/moves.js adds .moves, and .wait/.in as each part is reached) */
 .moves .job{position:sticky;top:var(--stick,0)}
 .moves .book li{border-top-color:transparent;position:relative}.moves .book li::before{content:"";position:absolute;inset:-1px 0 auto;height:1px;background:var(--rule);transform-origin:left;transition:transform .7s cubic-bezier(.22,.8,.2,1)}
@@ -145,7 +151,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px 28px;flex-wrap:
   .moves .job:nth-of-type(1) .wrap{animation:under linear both;animation-timeline:--b2;animation-range:entry 15% entry 100%}
   .moves .job:nth-of-type(2) .wrap{animation:under linear both;animation-timeline:--b3;animation-range:entry 15% entry 100%}
   .moves .job:nth-of-type(3) .wrap{animation:under linear both;animation-timeline:--b4;animation-range:entry 15% entry 100%}
-  .moves .shot{animation:rise linear both;animation-timeline:--band;animation-range:entry 10% entry 100%}
+  .moves .stage{animation:rise linear both;animation-timeline:--band;animation-range:entry 10% entry 100%}
   .moves .paper .wrap::before{transform-origin:top;animation:down linear both;animation-timeline:view();animation-range:entry 0% cover 60%}
   .moves .last::before{animation:woven linear both;animation-timeline:view();animation-range:entry 0% cover 55%}
   .moves .last img{animation:roll linear both;animation-timeline:view();animation-range:entry 0% cover 40%}
@@ -206,25 +212,25 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px 28px;flex-wrap:
   <article class="job g">
     <div class="wrap">
       <div><h2>It tells you who to call before you open</h2><p>Late payments rise to the top, with the amount and the days. Tap a name to see everything that customer has bought and paid.</p></div>
-      <div class="shot" data-act="today"><img src="assets/site/today.webp" width="780" height="1020" loading="lazy" alt="Akonta's Chase first list: Ama is 19 days late with GH₵100, Kwame is 9 days late with GH₵300, each with a Remind button"></div>
+      <div class="stage"><canvas class="who" data-who="call" width="0" height="0" aria-hidden="true"></canvas><div class="shot" data-act="today"><img src="assets/site/today.webp" width="780" height="1020" loading="lazy" alt="Akonta's Chase first list: Ama is 19 days late with GH₵100, Kwame is 9 days late with GH₵300, each with a Remind button"></div></div>
     </div>
   </article>
   <article class="job y">
     <div class="wrap">
       <div><h2>It checks the price while you type it</h2><p>Akonta counts what you paid, the profit you want and the months you'll wait. If the price is too low, it gives you one that is safe.</p></div>
-      <div class="shot" data-act="price"><img src="assets/site/price.webp" width="780" height="1020" loading="lazy" alt="Setting a price in Akonta: GH₵1,600 for a phone that cost GH₵1,450 is below target, so it says to try GH₵1,750"></div>
+      <div class="stage hi"><canvas class="who" data-who="price" width="0" height="0" aria-hidden="true"></canvas><div class="shot" data-act="price"><img src="assets/site/price.webp" width="780" height="1020" loading="lazy" alt="Setting a price in Akonta: GH₵1,600 for a phone that cost GH₵1,450 is below target, so it says to try GH₵1,750"></div></div>
     </div>
   </article>
   <article class="job b">
     <div class="wrap">
       <div><h2>It writes the message you've been putting off</h2><p>Pick how it should sound and WhatsApp opens with the words ready. Akonta charges nothing for it, and nothing is sent until you press send.</p></div>
-      <div class="shot" data-act="remind"><img src="assets/site/remind.webp" width="780" height="1020" loading="lazy" alt="A firm reminder to Kwame, ready to open in WhatsApp"></div>
+      <div class="stage hi"><canvas class="who" data-who="remind" width="0" height="0" aria-hidden="true"></canvas><div class="shot" data-act="remind"><img src="assets/site/remind.webp" width="780" height="1020" loading="lazy" alt="A firm reminder to Kwame, ready to open in WhatsApp"></div></div>
     </div>
   </article>
   <article class="job g">
     <div class="wrap">
       <div><h2>It adds up at the counter</h2><p>Tap what they're buying, type what they gave you, and read out the change. Akonta also tells you what is running low and roughly what you'll sell next week.</p></div>
-      <div class="shot" data-act="till"><img src="assets/site/till.webp" width="780" height="1020" loading="lazy" alt="Total and change in Akonta: four items come to GH₵380, and GH₵400 given means GH₵20 change"></div>
+      <div class="stage"><canvas class="who" data-who="count" width="0" height="0" aria-hidden="true"></canvas><div class="shot" data-act="till"><img src="assets/site/till.webp" width="780" height="1020" loading="lazy" alt="Total and change in Akonta: four items come to GH₵380, and GH₵400 given means GH₵20 change"></div></div>
     </div>
   </article>
 </section>
@@ -253,7 +259,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px 28px;flex-wrap:
 
 <section class="start" id="how">
   <div class="wrap">
-    <h2>Ready before your first customer walks in</h2>
+    <div><h2>Ready before your first customer walks in</h2><canvas class="front" data-who="shop" width="0" height="0" role="img" aria-label="A painted shop with a signboard and an awning of its own cloth. The shutter is up, the shopkeeper waves, and the first customer walks in."></canvas></div>
     <dl class="steps">
       <div><dt><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="m4 13 5 6L20 5"/></svg>Open it in your browser</dt><dd>There is no app store and no sign-up. Add it to your home screen and it works offline from then on.</dd></div>
       <div><dt><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="m4 13 5 6L20 5"/></svg>Your records stay on your phone</dt><dd>They go nowhere unless you send them. Back them up to a file whenever you like.</dd></div>
@@ -268,7 +274,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px 28px;flex-wrap:
     <img src="app/coin.svg" alt="" width="190" height="190">
     <div><h2>Stop guessing who owes you</h2>
       <p>The beta opens to the first shops in Accra on 28 December. It's free and runs in your phone's browser.</p>
-      <a class="btn" href="app/">Open Akonta</a></div>
+      <a class="btn" id="openbook" href="app/">Open Akonta</a></div>
   </div>
 </section>
 </main>

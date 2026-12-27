@@ -4,6 +4,10 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Added (27 Dec): the website's people
+- Ama and Efua step out of the film. Beside each picture of the app, or looking over the top of it on a phone, one of them acts out what it does, then rests.
+- A painted shop opens its shutter with the visitor's own shop name on the signboard and its cloth on the awning, and the first customer walks in.
+
 ### Added (27 Dec): a short film on the website
 - The website's app pictures show the new screens.
 - One fridge, sold on credit: 24 seconds, drawn in code in Akonta's colours. It is 15 KB, is fetched only as the reader gets near it, and plays only while it can be seen. It can be paused, and it waits on a still picture when a phone asks for less motion.

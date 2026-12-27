@@ -409,6 +409,12 @@ check("website: the film plays when reached, can be paused, and waits when less 
   await page.emulateMedia({ reducedMotion: "reduce" }); await page.reload(); await page.evaluate(() => document.querySelector("#film").scrollIntoView({ behavior: "instant" })); await page.waitForSelector("#film.ready"); const c = await look(); await page.waitForTimeout(300);
   eq([c === await look(), await label()], [true, "Play the story"], "still");
 });
+check("website: the people act when reached and then rest, and the shop carries the visitor's name", async (page) => {
+  await site(page); await page.fill("#shop", "Adom Phones"); await page.waitForTimeout(400); eq(await page.textContent("#openbook"), "Open the book for Adom Phones", "last button");
+  const look = (q) => page.evaluate((s) => document.querySelector(s).toDataURL(), q), to = async (q) => { await page.evaluate((s) => document.querySelector(s).scrollIntoView({ block: "center", behavior: "instant" }), q); await page.waitForSelector(q + ".ready"); };
+  await to(".who[data-who=call]"); await page.waitForTimeout(400); const a = await look(".who[data-who=call]"); await page.waitForTimeout(500); ok(a !== await look(".who[data-who=call]"), "she moves");
+  await to(".front"); await page.waitForTimeout(6500); const b = await look(".front"); await page.waitForTimeout(500); ok(b === await look(".front"), "rests"); await page.evaluate(() => { document.querySelector("#shop").value = "Yaa Asantewaa Fridges"; document.querySelector("#shop").dispatchEvent(new Event("input")); }); await page.waitForTimeout(500); ok(b !== await look(".front"), "new sign");
+});
 check("website: every picture on the page is there", async (page) => {
   await site(page); eq(await page.evaluate(async () => { const bad = []; for (const i of document.images) { i.loading = "eager"; await i.decode().catch(() => bad.push(i.src)); } return bad; }), [], "missing");
 });
