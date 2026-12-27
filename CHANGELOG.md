@@ -4,6 +4,11 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Changed (27 Dec): Ama and Efua in 3D
+- On the website Ama, Efua, the fridge and the coins are now 3D models, in the film, beside the app's pictures and at the shop. They keep their cloth and everything they do. Ama's headwrap is tied in a pleated fan.
+- They are modelled in code and drawn without a 3D library: 8 KB more to fetch, and only when the reader gets near them. They rest when nothing is happening.
+- A phone without 3D gets the drawn people as before. If 3D turns out slow, it is drawn less finely, and then the drawn people take over.
+
 ### Added (27 Dec): ready for a rush of shops
 - Phones spread themselves out. When the internet comes back, each phone picks its own moment in the next half minute. After a failed try it waits longer each time, up to 5 minutes, and partly by luck, so phones that failed together don't return together. "Sync now" still goes straight through.
 - Database: one person can make 300 requests in a rush, then 2 a second. One shop can store about 50 MB and 300 pictures. The limits are in `private.limits`.

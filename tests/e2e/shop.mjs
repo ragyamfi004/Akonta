@@ -430,6 +430,14 @@ check("website: the sum still answers after it has added itself up", async (page
   await page.fill("[name=cost]", "100"); await page.fill("[name=price]", "105"); await page.waitForTimeout(600); eq(await read(), ["At GH₵105 you keep only GH₵2.38", "GH₵120"], "at 105");
   await page.fill("[name=price]", "130"); await page.waitForTimeout(400); eq((await read())[0], "GH₵130 works", "at 130");
 });
+// The processor draws the 3D here, slowly, which the page would refuse; `anyway` lets it. So it also shows what a phone too slow for 3D gets
+const anyway = (page) => page.addInitScript(() => { const real = HTMLCanvasElement.prototype.getContext; globalThis.solids = []; HTMLCanvasElement.prototype.getContext = function (kind, o) { if (o) delete o.failIfMajorPerformanceCaveat; const c = real.call(this, kind, o); if (kind === "webgl2" && c && !globalThis.solids.includes(c)) globalThis.solids.push(c); return c; }; });
+const painted = (page) => page.evaluate(() => [...document.querySelectorAll("canvas[data-who]")].map((c) => { const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 400) n += d[i] > 0; return n > 40; }));
+check("website: the people have 3D bodies, and lose them without a fuss if the phone drops them", async (page) => {
+  await anyway(page); await site(page); await scrollDown(page); await page.waitForFunction(() => document.querySelectorAll("canvas[data-who].ready").length === document.querySelectorAll("canvas[data-who]").length); await page.waitForTimeout(1500);
+  eq(await page.evaluate(() => [solids.length, solids[0].getError()]), [1, 0], "3D pictures and errors"); ok((await painted(page)).every(Boolean), "somebody is missing");
+  await page.evaluate(() => solids[0].getExtension("WEBGL_lose_context").loseContext()); await page.waitForTimeout(200); await page.evaluate(() => document.querySelectorAll("canvas[data-who]").forEach((c) => c.click())); await scrollDown(page); await page.waitForTimeout(800); ok((await painted(page)).every(Boolean), "somebody vanished with the 3D");
+});
 check("website: with less motion asked for, everything is there and still", async (page) => {
   await page.emulateMedia({ reducedMotion: "reduce" }); await site(page); eq(await page.evaluate(() => [document.documentElement.classList.contains("moves"), document.querySelectorAll(".wait").length]), [false, 0], "moving");
 });

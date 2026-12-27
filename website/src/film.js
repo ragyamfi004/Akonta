@@ -1,7 +1,15 @@
 // A short film about one debt, drawn in code: a fridge is sold on credit, the months go by, the notebook forgets, the loom remembers.
 // Every picture is worked out from the time alone (`frame(t)`), so it can be paused, replayed or tested at any moment. Nothing is
-// downloaded for it but this file, it is drawn only while it can be seen, and people move at 12 drawings a second, as in a drawn film.
-import { g, W, H, canvas, GOLD, SUN, GREEN, LEAF, RED, BROWN, PAPER, INK, PI, TAU, sin, cos, min, max, abs, floor, round, hypot, clamp, at, out, inn, both, back, mix, rnd, scope, fill, line, poly, oval, path, flat, cloth, FACE, word, person, fridge, coin, handset, shop } from "../../app/js/folk.js";
+// downloaded for it but this file, it is drawn only while it can be seen, and the people are 3D models (models.js) where the phone can manage it.
+import { g, W, H, canvas, GOLD, SUN, GREEN, LEAF, RED, BROWN, PAPER, INK, PI, TAU, sin, cos, min, max, abs, floor, round, hypot, clamp, at, out, inn, both, back, mix, rnd, scope, fill, line, poly, oval, path, flat, cloth, FACE, word, person, fridge, coin, handset, shop, solid, bring } from "../../app/js/folk.js";
+import { models } from "./models.js";
+
+// everyone gets a 3D body where the phone can draw one. If the pictures then come too slowly, the bodies are drawn less finely, and if
+// that isn't enough the flat drawings take over, so the page never waits for them
+try { bring(models()); } catch { bring(null); }
+let late = 0;
+const pace = (gone) => { if (!solid) return; late = max(0, late + (gone > 55 ? 1 : -0.5)); if (late > 10) { late = 0; if (solid.detail > 0.6) solid.detail = 0.6; else bring(null); } };
+const beat12 = (t) => (solid ? t : floor(t * 12) / 12); // flat drawings move at 12 pictures a second, as in a drawn film; bodies move freely
 
 export const LENGTH = 23.5;
 const CUTS = [0, 3.7, 7.7, 11.2, 15, 19.2, LENGTH];
@@ -111,7 +119,7 @@ const SCENES = [
 export function frame(ctx, t, w, h) {
   tall = w / h < 1.05; canvas(ctx, tall ? 1000 : 1600, w, h); t = min(max(t, 0), LENGTH - 0.001);
   const i = CUTS.findIndex((c, n) => t < CUTS[n + 1]), u = t - CUTS[i];
-  g.save(); SCENES[i](u, floor(u * 12) / 12); g.restore();
+  g.save(); SCENES[i](u, beat12(u)); g.restore();
   const near = CUTS.slice(1, -1).find((c) => abs(t - c) < 0.42); if (near && near !== CUTS[3]) sweep((t - near) / 0.84 + 0.5);
 }
 
@@ -124,7 +132,7 @@ export async function film(host, { still = false } = {}) {
   const label = () => { button.textContent = playing ? "Pause" : t >= LENGTH - 0.6 ? (still ? "Play the story" : "Watch again") : "Play"; };
   const tick = (now) => {
     raf = 0; if (!playing || !seen) return; const gone = now - last;
-    if (gone > 30) { t += min(gone, 100) / 1000; last = now; if (t >= LENGTH) { t = LENGTH; playing = false; label(); } draw(); } // about 30 pictures a second is plenty, and kind to the battery
+    if (gone > 30) { pace(gone); t += min(gone, 100) / 1000; last = now; if (t >= LENGTH) { t = LENGTH; playing = false; label(); } draw(); } // about 30 pictures a second is plenty, and kind to the battery
     raf = requestAnimationFrame(tick);
   };
   const run = () => { if (playing && seen && !raf) { last = performance.now(); raf = requestAnimationFrame(tick); } };
@@ -167,9 +175,9 @@ export function act(ctx, kind, d, w, h, name) {
 export async function people(canvas, { still = false } = {}) {
   await document.fonts.load(FACE(100)).catch(() => {});
   const ctx = canvas.getContext("2d"), kind = canvas.dataset.who, root = document.documentElement; let t = still ? ACT : 0, last = 0, seen = false, raf = 0, begun = still, was = -1;
-  const draw = () => { act(ctx, kind, floor(t * (kind === "shop" ? 24 : 12)) / (kind === "shop" ? 24 : 12), canvas.width, canvas.height, root.dataset.shop); };
+  const draw = () => { act(ctx, kind, kind === "shop" ? floor(t * 24) / 24 : beat12(t), canvas.width, canvas.height, root.dataset.shop); };
   const size = () => { const b = [canvas.clientWidth, canvas.clientHeight], q = min(devicePixelRatio || 1, 2), w = round(b[0] * q), h = round(b[1] * q); if (w && (w !== canvas.width || h !== canvas.height)) { canvas.width = w; canvas.height = h; draw(); } };
-  const tick = (now) => { raf = 0; if (!seen || t >= ACT) return; t = min(ACT, t + min(now - last, 100) / 1000); last = now; const n = floor(t * 24); if (n !== was) { was = n; draw(); } raf = requestAnimationFrame(tick); };
+  const tick = (now) => { raf = 0; if (!seen || t >= ACT) return; pace(now - last); t = min(ACT, t + min(now - last, 100) / 1000); last = now; const n = floor(t * (solid ? 30 : 24)); if (n !== was) { was = n; draw(); } raf = requestAnimationFrame(tick); };
   const run = () => { if (seen && begun && t < ACT && !raf) { last = performance.now(); raf = requestAnimationFrame(tick); } };
   const again = () => { if (t >= ACT && !still) { t = kind === "shop" ? 1.6 : 0; run(); } };
   canvas.addEventListener("pointerenter", again); canvas.addEventListener("click", again); addEventListener("resize", size); addEventListener("shopname", () => { if (kind === "shop") draw(); });
