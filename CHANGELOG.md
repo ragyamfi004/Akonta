@@ -4,6 +4,12 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Changed (27 Dec): signing up is opening your shop
+- A painted shop front stands above the sign-up and sign-in screens. The shutter rises as the form is filled in, the sign and the awning's cloth follow the shop name as it is typed, and on "Your account is ready" the shop opens and the first customer walks in.
+- The gold coin is the lock on the shutter: it turns while Akonta works, and a wrong password rattles it. Signed out, the shutter is down with a Closed sign. On a new phone the shutter lifts as the book arrives.
+- Accounts work exactly as before, and every screen works without the drawing. It rests whenever nothing is moving.
+- The website's film and the app now draw Ama, Efua and the shop from one file, `app/js/folk.js`.
+
 ### Added (27 Dec): the website's people
 - Ama and Efua step out of the film. Beside each picture of the app, or looking over the top of it on a phone, one of them acts out what it does, then rests.
 - A painted shop opens its shutter with the visitor's own shop name on the signboard and its cloth on the awning, and the first customer walks in.
