@@ -24,7 +24,7 @@
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;overflow-x:clip;background:var(--bg);color:var(--ink)}
-body{font:15px/1.47 Archivo,system-ui,sans-serif;font-optical-sizing:auto;-webkit-font-smoothing:antialiased;min-height:100svh;overflow-x:clip}
+body{font:15px/1.47 Archivo,system-ui,sans-serif;font-optical-sizing:auto;-webkit-font-smoothing:antialiased;min-height:100vh;min-height:100svh;overflow-x:clip}
 h1,h2,h3{letter-spacing:-.022em}
 .num,.big,.amt{font-variant-numeric:tabular-nums}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -39,7 +39,7 @@ a{color:inherit;text-decoration:none}
 .eyebrow{display:block;font-size:14px;color:var(--ink2)}
 
 .has-upnext .shell{padding-bottom:220px}
-.shell{max-width:620px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) 18px 150px;min-height:100svh;position:relative}
+.shell{max-width:620px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) 18px 150px;min-height:100vh;min-height:100svh;position:relative}
 .banner{font-size:12.5px;background:var(--accSoft);border:1px solid color-mix(in srgb,var(--acc) 30%,transparent);border-radius:var(--r2);padding:8px 12px;margin-bottom:10px}
 
 /* the customers and items listed under their boxes in New sale: about five show, the rest scroll */
@@ -257,7 +257,7 @@ a{color:inherit;text-decoration:none}
 /* sheets */
 dialog{border:0;padding:0;background:transparent;max-width:none;max-height:none;width:100%;height:100%;margin:0;color:var(--ink)}
 dialog::backdrop{background:rgba(5,4,2,.66)}
-.sheet{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:min(560px,100%);background:var(--s1);border-radius:var(--r4) var(--r4) 0 0;padding:10px 18px max(22px,env(safe-area-inset-bottom));animation:up .4s var(--ease);max-height:92svh;overflow:auto;box-shadow:inset 0 1px 0 var(--matb)}
+.sheet{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:min(560px,100%);background:var(--s1);border-radius:var(--r4) var(--r4) 0 0;padding:10px 18px max(22px,env(safe-area-inset-bottom));animation:up .4s var(--ease);max-height:92vh;max-height:92svh;overflow:auto;box-shadow:inset 0 1px 0 var(--matb)}
 .sheet .grab{width:36px;height:5px;border-radius:99px;background:var(--s4);margin:0 auto 14px}
 .sheet h2{font-size:22px;margin:0 0 14px;font-weight:700}
 .sheet .field{background:var(--s3)}
@@ -481,7 +481,7 @@ a.recov{text-decoration:none}a.recov b{font-size:15px}
 
 /* the till: tap items, total, change */
 .sheet .search{background:var(--s3);margin-bottom:12px}
-.tgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-height:min(318px,42svh);overflow:auto;border-radius:var(--r2)}
+.tgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-height:min(318px,42vh);max-height:min(318px,42svh);overflow:auto;border-radius:var(--r2)}
 .titem{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px;border:0;border-radius:var(--r2);background:var(--s2);color:var(--ink);text-align:left;cursor:pointer;min-height:98px;box-shadow:inset 0 0 0 1px var(--line)}
 .titem:active{background:var(--s4)}.titem.on{box-shadow:inset 0 0 0 2px var(--acc2)}
 .titem b{font-size:13px;font-weight:500;margin-top:6px;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.titem small{font-size:12.5px;color:var(--ink2)}
@@ -513,10 +513,10 @@ a.recov{text-decoration:none}a.recov b{font-size:15px}
 @keyframes coinwork{to{transform:rotateY(360deg)}}
 body.gated .tabbar,body.gated .upnext,body.gated #banner,body.reading .tabbar,body.reading .upnext{display:none}
 body.gated .shell{max-width:none;padding:0;margin:0;overflow:hidden}
-.gate{min-height:100svh;display:flex;flex-direction:column;overflow:hidden}
-.gcoin{flex:1 1 0;min-height:min(180px,26svh);position:relative}
-.gcoin .coin3{position:absolute;top:50%;left:50%;width:min(66vw,36svh,340px);transform:translate(-50%,-50%)}
-.gate.gbig .gcoin .coin3{width:min(82vw,44svh,460px)}
+.gate{min-height:100vh;min-height:100svh;display:flex;flex-direction:column;overflow:hidden}
+.gcoin{flex:1 1 0;min-height:min(180px,26vh);min-height:min(180px,26svh);position:relative}
+.gcoin .coin3{position:absolute;top:50%;left:50%;width:min(66vw,36vh,340px);width:min(66vw,36svh,340px);transform:translate(-50%,-50%)}
+.gate.gbig .gcoin .coin3{width:min(82vw,44vh,460px);width:min(82vw,44svh,460px)}
 .gbody,.gbody form{display:grid;gap:12px}.gbody{width:100%;max-width:460px;margin:0 auto;padding:0 24px max(20px,env(safe-area-inset-bottom))}
 .gbody h1{font:700 clamp(34px,10.6vw,46px)/1 Archivo,system-ui,sans-serif;letter-spacing:-.02em;margin:0;text-wrap:balance}
 .gbody .say{margin:0 0 10px;font-size:16px}.gbody .btn{width:100%;min-height:56px;font-size:16px}.gbody .err{margin:0;color:var(--red)}.gbody .err:empty,.gprog:empty{display:none}
@@ -544,9 +544,9 @@ body.gated .shell{max-width:none;padding:0;margin:0;overflow:hidden}
 .syncline{display:inline-flex;align-items:center;gap:7px;font:500 12.5px Archivo;color:var(--ink2);white-space:nowrap;min-height:44px}
 .syncline i{width:16px;height:12px;display:inline-grid;grid-template-columns:1fr 1fr;gap:1px}.syncline i:before,.syncline i:after{content:"";border:1.5px solid var(--green);border-radius:2px 0 0 2px;background:var(--green)}.syncline i:after{border-radius:0 2px 2px 0}
 .syncline.wait{color:var(--acc)}.syncline.wait i:before{border-color:var(--acc);background:var(--acc)}.syncline.wait i:after{border-color:var(--acc);background:none}
-@media (min-width:900px){.gate{flex-direction:row;align-items:center}.gate .gcoin{flex:1 1 0;align-self:stretch;max-width:none;display:grid;place-items:center}.gate .gcoin .coin3,.gate.gbig .gcoin .coin3{position:static;transform:none;width:min(36vw,62svh)}.gate .gbody{flex:1 1 0;padding:40px;margin:0 auto 0 0}.gate.gform{justify-content:center}.gate.gform .gbody{flex:0 1 480px;margin:0 auto}}
+@media (min-width:900px){.gate{flex-direction:row;align-items:center}.gate .gcoin{flex:1 1 0;align-self:stretch;max-width:none;display:grid;place-items:center}.gate .gcoin .coin3,.gate.gbig .gcoin .coin3{position:static;transform:none;width:min(36vw,62vh);width:min(36vw,62svh)}.gate .gbody{flex:1 1 0;padding:40px;margin:0 auto 0 0}.gate.gform{justify-content:center}.gate.gform .gbody{flex:0 1 480px;margin:0 auto}}
 @media (prefers-reduced-motion:reduce){.coin3 .coinbody{animation:none!important;transition:none!important}}
-@media (max-height:720px) and (max-width:899px){.gate.gbig .gcoin .coin3{width:min(82vw,30svh)}.gate .gcoin .coin3{width:min(66vw,28svh)}}
+@media (max-height:720px) and (max-width:899px){.gate.gbig .gcoin .coin3{width:min(82vw,30vh);width:min(82vw,30svh)}.gate .gcoin .coin3{width:min(66vw,28vh);width:min(66vw,28svh)}}
 
 /* ===== The backup password: the shop's own account book, bound in its cloth and tied with a gold band ===== */
 .tbook{--pull:0;position:relative;width:92px;height:118px;flex:none;border-radius:3px 8px 8px 3px;background:#f3ead7;box-shadow:inset -1px 0 0 #cdbf9f,inset -3px 0 0 #f3ead7,inset -4px 0 0 #cdbf9f,0 14px 22px -14px rgba(0,0,0,.8)}
@@ -681,37 +681,30 @@ body.gated .shell{max-width:none;padding:0;margin:0;overflow:hidden}
 /* signing up is opening your shop (js/front.js). The gold coin hangs on the cloth first, then it is the lock on the shutter */
 .gcloth{position:absolute;inset:0;background:var(--woven) 50% 0/200px auto;image-rendering:pixelated;border-bottom:3px solid #f2c14e;animation:unroll .7s cubic-bezier(.2,.8,.2,1) both}.gcloth::after{content:"";position:absolute;inset:0;background:rgba(20,17,12,.42)}
 .gate.gbig{gap:24px}.gate.gbig .gcoin{overflow:clip}.gcoin .coin3.enter .coinbody{animation-delay:.15s}
-.gscene{flex:none;height:clamp(132px,100svh - 580px,330px);background:#0e4d36;border-bottom:3px solid #f2c14e;view-transition-name:shopfront}.gscene canvas{display:block;width:100%;height:100%}
-.few .gscene{height:clamp(180px,100svh - 460px,400px)}.gcoin .gscene{position:absolute;inset:0;height:auto}.gate:has(.gcoin .gscene){gap:24px}
+.gscene{flex:none;height:clamp(132px,100vh - 580px,330px);height:clamp(132px,100svh - 580px,330px);background:#0e4d36;border-bottom:3px solid #f2c14e;view-transition-name:shopfront}.gscene canvas{display:block;width:100%;height:100%}
+.few .gscene{height:clamp(180px,100vh - 460px,400px);height:clamp(180px,100svh - 460px,400px)}.gcoin .gscene{position:absolute;inset:0;height:auto}.gate:has(.gcoin .gscene){gap:24px}
 .gate.gform .gtop{position:absolute;inset:max(12px,env(safe-area-inset-top)) 0 auto;width:100%;max-width:460px;margin:0 auto;padding:0 24px;z-index:2}.gform .gtop:empty{display:none}.gscene{position:relative}.gscene .gsteps{position:absolute;inset:auto 0 -3px;width:auto;max-width:none;margin:0;gap:3px;padding:0;background:#14110c}.gscene .gsteps i{height:7px;border-radius:0;background:#5a2a14}.gscene .gsteps i.on{background:#f2c14e}
 .gready .acard{display:block;padding:4px 18px}.gready .acard .minicoin,.gready .acard h2{display:none}.gready .acard dl div:first-child{border-top:0}
 .gate.gform{position:relative}.gform .gbody{padding-top:18px}
 @media (min-width:900px){.gate.gform .gscene{flex:1 1 0;align-self:stretch;height:auto;border-bottom:0;border-right:3px solid #f2c14e}.gate.gform .gbody{padding:72px 40px 40px;margin:0}.gate.gform .gtop{left:auto;right:0;max-width:480px;margin:0;padding:0 40px;top:20px}.gate .gcoin:has(.gscene,.gcloth){position:relative}}
 
-/* ===== Waiting (js/wait.js): a shuttle carries cloth along what is busy; a small loom weaves where a place is still empty ===== */
+/* ===== Waiting (js/wait.js): a shuttle carries cloth along what is busy; a small loom weaves where a place is still empty (the loom itself is in index.html, so it can show before this file arrives) ===== */
 .busyline{position:relative;overflow:clip}
 .busyline::before,.busyline::after,body.fetching::before,body.fetching::after{content:"";position:absolute;inset:auto 0 0;height:8px;pointer-events:none}
 .busyline::before,body.fetching::before{background:#2a1409}
 .busyline::after,body.fetching::after{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='8'%3E%3Cellipse cx='12' cy='4' rx='11' ry='3' fill='%23f3ead7' stroke='%235a2a14' stroke-width='2'/%3E%3C/svg%3E") 100% 0 no-repeat,url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAKAgMAAAC79PTDAAAADFBMVEXz6tfywU4OTTbEPSjiR0LdAAAAc0lEQVR42mNcuTaEgYHB4cIHBqY/8xkYGP4zHGBgYPnEsfsDQ8D/36sZmE4IfQ0N/fCHNTSUoYb5/v//oVfr//9nYoADZsV7j/9dEzM48e4ak8U77tWrBVh+r17NwvfDlYHhPyNrKAMTSyIDAwMjgwMDAwBU5ieLYiMiRwAAAABJRU5ErkJggg==) 0 0/40px 10px repeat-x content-box;padding-right:22px;box-sizing:border-box;image-rendering:pixelated;animation:carry 1.3s linear infinite}
 @keyframes carry{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
-.wv{position:relative;width:90px;height:96px;overflow:hidden;border-top:8px solid #5a2a14;background:linear-gradient(90deg,#8d7f68 1px,#0000 1px) 0 0/3px 100% repeat-x}
-.wv i{position:absolute;inset:28px 0 0;overflow:hidden}
-.wv i::before{content:"";position:absolute;inset:-120px 0 0;background:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAoAgMAAACUfaKBAAAADFBMVEXz6tfywU4OTTbEPSjiR0LdAAAA7klEQVR42oXOoU9CURSA8e8dro7A8I5/QJOFQmJEEnMmg9VAtTgDjUBwM2q2ENhkwNhuNN7ixtzcyCSVzu5IjHfxGs7rnvRt57ezk03m1+916zoSh0CKyLbsISZkUQsQ8PRLq7uXlIIBYOY6sq4MFLc2VnF114aAF9MFbqfPchhxvhzvnQE+ckAgnfU14v2phiwvNHQEfhtvGubpWyP7eihM0wJiuqwapRskRSAOkZiAbdlLwMOiFrJE3qv/PH6ambvSyykC68pAcWtjFVd3bcUn80sZ713THkYIEDxgAH9UPE/UOJ5OdJW/Fqt/8R+AyWLpN6DxkAAAAABJRU5ErkJggg==) 0 0/90px 120px;image-rendering:pixelated;animation:beat 8s steps(20) infinite}
-@keyframes beat{to{transform:translateY(120px)}}
-.wv b{position:absolute;left:0;top:23px;width:26px;height:10px;box-sizing:border-box;border-radius:50%;background:#f3ead7;border:3px solid #5a2a14;animation:throw .4s ease-in-out infinite alternate}
-@keyframes throw{from{transform:translateX(-26px)}to{transform:translateX(90px)}}
-@media(prefers-reduced-motion:reduce){.busyline::after,body.fetching::after,.wv i::before,.wv b{animation:none!important}.wv b{left:32px}}
+@media(prefers-reduced-motion:reduce){.busyline::after,body.fetching::after{animation:none!important}}
 .btn.busyline[disabled]{opacity:1}
-.opening,.weaves{display:grid;justify-items:center;gap:16px;text-align:center;color:var(--ink2);font-size:15px;animation:appear .2s .45s both}
-.opening{padding-top:26svh}.opening p,.weaves p{margin:0}
+.weaves{display:grid;justify-items:center;gap:16px;text-align:center;color:var(--ink2);font-size:15px;animation:appear .2s .45s both}
+.weaves p{margin:0}
 .weaves{padding:18px 0 6px}.weaves.now{animation:none}
-@keyframes appear{from{opacity:0}}
 .pinpad .dots{padding-bottom:18px;margin-bottom:-10px}
 .picgrid button{background:var(--s3) linear-gradient(90deg,var(--s4) 2px,#0000 2px) 0 0/8px}
 /* a page that has to ask the internet first */
 body.fetching::before,body.fetching::after{position:fixed;inset:0 0 auto;z-index:60}
 .syncline.busy i::before{animation:page .6s steps(2,jump-none) infinite alternate}.syncline.busy i::after{animation:page .6s steps(2,jump-none) infinite alternate-reverse}
 @keyframes page{from{opacity:.2}}
-@media(prefers-reduced-motion:reduce){.syncline.busy i::before,.syncline.busy i::after,.opening,.weaves{animation:none}}
+@media(prefers-reduced-motion:reduce){.syncline.busy i::before,.syncline.busy i::after,.weaves{animation:none}}
 /* long lists: the phone works out a row only when it is near the screen */
 .tracks .track,#view .list>[data-item]{content-visibility:auto;contain-intrinsic-size:auto 63px}
