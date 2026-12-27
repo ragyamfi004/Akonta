@@ -5,6 +5,7 @@ All notable changes to Akonta. Newest first.
 ## [Unreleased]
 
 ### Added (27 Dec): a short film on the website
+- The website's app pictures show the new screens.
 - One fridge, sold on credit: 24 seconds, drawn in code in Akonta's colours. It is 15 KB, is fetched only as the reader gets near it, and plays only while it can be seen. It can be paused, and it waits on a still picture when a phone asks for less motion.
 
 ### Changed (27 Dec): every debt is a cloth on the loom
