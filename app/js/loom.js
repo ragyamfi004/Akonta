@@ -1,7 +1,7 @@
 // The idea the whole app is drawn from: a debt is a cloth on the loom. It is woven as far as the customer has paid; the bare
 // threads below are what they still owe; a red thread marks the place when a payment is late. Each payment weaves more rows.
 // The same words and figures always stand beside it, so nobody has to read the cloth to know the amount.
-import { yarnClass, edge } from "./cloth.js";
+import { yarnClass, foldClass } from "./cloth.js";
 
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 export const share = (paid, price) => (price > 0 ? Math.max(0, Math.min(1, paid / price)) : 1);
@@ -54,7 +54,7 @@ export function saleLoom(name, rows, { key, head, late, label = "", esc }) {
 // Stock: folded cloth on a shelf, one fold for each piece left, up to six
 export function folds(name, qty) {
   const n = Math.max(0, Math.min(6, Math.floor(qty)));
-  return `<span class="av folds${n ? "" : " none"}" aria-hidden="true">${Array.from({ length: n }, () => `<i style="background:${edge(name, 6)}"></i>`).join("")}</span>`;
+  return `<span class="av folds ${foldClass(name)}${n ? "" : " none"}" aria-hidden="true">${Array.from({ length: n }, () => "<i></i>").join("")}</span>`;
 }
 
 // Money that came in, week by week, as lengths of the shop's own cloth

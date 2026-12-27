@@ -18,7 +18,8 @@ import { accountScreens } from "./account.js";
 const $ = (s, el = document) => el.querySelector(s);
 const view = $("#view");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const money = (x, dp = 0) => Number(x).toLocaleString("en-GB", { minimumFractionDigits: dp, maximumFractionDigits: dp === 0 ? 0 : 2 });
+const figures = {}; // making one of these is slow, and a long list writes hundreds of amounts
+const money = (x, dp = 0) => (figures[dp] ||= new Intl.NumberFormat("en-GB", { minimumFractionDigits: dp, maximumFractionDigits: dp === 0 ? 0 : 2 })).format(Number(x));
 const ghs = (x) => "GH₵" + money(x, Number.isInteger(roundMoney(x)) ? 0 : 2);
 const cash = (x) => money(x, Number.isInteger(roundMoney(x)) ? 0 : 2); // for the big figures: pesewas only when there are some
 const daysLate = (n) => `${n} day${n === 1 ? "" : "s"} late`;
@@ -1427,7 +1428,7 @@ async function stock() {
   const low = (it) => it.qty <= (it.reorderAt ?? 0);
   items.sort((a, b) => (low(b) - low(a)) || a.name.localeCompare(b.name));
   const tm = data.settings.targetMargin, target = (it) => lowestSafePrice({ cost: it.cost, targetMargin: tm, deposit: 0, count: 0, yearlyRate: data.settings.yearlyRate }).answer;
-  const under = items.filter((it) => it.price < target(it));
+  const aim = new Map(items.map((it) => [it, target(it)])), under = items.filter((it) => it.price < aim.get(it));
   const value = items.reduce((t, it) => t + it.cost * it.qty, 0), worth = items.reduce((t, it) => t + it.price * it.qty, 0);
   return `<header class="lt"><div><h1>Stock</h1></div><button class="pillbtn pri" id="addItem">${ico("plus")} Add item</button></header>
     <div class="tiles">
@@ -1437,7 +1438,7 @@ async function stock() {
     ${under.length ? `<div class="check thin" style="margin-top:14px"><b>${under.length} item${under.length > 1 ? "s are" : " is"} priced below your ${Math.round(tm * 100)}% profit target</b>Changing the target in Settings doesn't change your prices by itself. <div><button type="button" id="useTargets">Set all to target prices</button></div></div>` : ""}
     ${items.length ? `<div class="h"><h2>Items</h2><span class="meta">${items.length} · ${items.filter(low).length} running low</span></div>
     <div class="list">${items.map((it) => `<button class="li" data-item="${esc(it.id)}">${itemAv(it)}
-      <span class="t"><b>${esc(it.name)}</b><small class="${low(it) ? "late" : ""}">${it.qty} left${low(it) ? " · reorder now" : ""} · sells for ${ghs(it.price)}</small>${it.price < target(it) ? `<small class="dueC">Below your ${Math.round(tm * 100)}% target: ${ghs(target(it))}</small>` : ""}</span>
+      <span class="t"><b>${esc(it.name)}</b><small class="${low(it) ? "late" : ""}">${it.qty} left${low(it) ? " · reorder now" : ""} · sells for ${ghs(it.price)}</small>${it.price < aim.get(it) ? `<small class="dueC">Below your ${Math.round(tm * 100)}% target: ${ghs(aim.get(it))}</small>` : ""}</span>
       <span class="a num">${ghs(it.cost * it.qty)}</span></button>`).join("")}</div>`
     : `<div class="empty" style="margin-top:18px">No items yet. Add what you sell, and each sale will take one off the stock.</div>`}
     <p class="hint">Each sale of an item takes one off its stock. Cost and price fill in for you on a new sale.</p>`;

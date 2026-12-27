@@ -4,6 +4,10 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Changed (27 Dec): quick with hundreds of customers
+- Customers, Stock, Reminders, Home and Insights open much sooner in a big shop. Each sale now takes its own payments from piles sorted once, instead of reading every payment in the shop.
+- Cloths are drawn a few at a time while the phone is idle, folded cloths with the same yarn share one picture, and rows far down a list are worked out only when they come near the screen.
+
 ### Added (27 Dec): you can see Akonta working
 - Wherever somebody really waits, a shuttle carries a strip of Akonta's cloth along the button or picture that is busy: saving, backups, the PIN, photos, signing in, syncing. Where a place is still empty, a small loom weaves with a few words: a slow first opening, finding pictures, the first online copy, the website's film and shop.
 - It appears only after a quarter of a second, so anything instant looks as it did, and it never adds time. With reduced motion it stands still.

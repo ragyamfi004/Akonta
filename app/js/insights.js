@@ -1,6 +1,6 @@
 // Turns the shop's records into the inputs the maths engines need. Pure functions: no screens,
 // no storage, so tests/js/insights.test.mjs can check them on a hand-worked shop.
-import { saleState, addDays, daysBetween } from "./ledger.js";
+import { pile, saleState, addDays, daysBetween } from "./ledger.js";
 import { roundMoney } from "./maths.js";
 
 // Sales (by price) in each of the last `weeks` 7-day blocks ending today, oldest first.
@@ -23,7 +23,7 @@ export function payerRecords(customers, sales, payments, today) {
   const people = [];
   for (const c of customers) {
     let due = 0, onTime = 0, late = 0;
-    for (const s of sales.filter((x) => x.customerId === c.id)) {
+    for (const s of pile(sales, "customerId", c.id)) {
       for (const r of saleState(s, payments, today).rows) {
         if (r.kind !== "payment" || r.due >= today) continue;
         due++;
@@ -41,7 +41,7 @@ export function payerRecords(customers, sales, payments, today) {
 export function baskets(customers, sales) {
   const out = {};
   for (const c of customers) {
-    const items = sales.filter((s) => s.customerId === c.id).map((s) => s.item);
+    const items = pile(sales, "customerId", c.id).map((s) => s.item);
     if (items.length) out[c.id] = items;
   }
   return out;
@@ -49,7 +49,7 @@ export function baskets(customers, sales) {
 
 // The payments made towards one sale after the day it was sold, oldest first (deposits left out)
 export function planPayments(sale, payments) {
-  return payments.filter((p) => p.saleId === sale.id && p.kind !== "deposit-at-sale" && p.kind !== "full-at-sale")
+  return pile(payments, "saleId", sale.id).filter((p) => p.kind !== "deposit-at-sale" && p.kind !== "full-at-sale")
     .sort((a, b) => a.paidOn.localeCompare(b.paidOn) || a.createdAt - b.createdAt).map((p) => p.amount);
 }
 

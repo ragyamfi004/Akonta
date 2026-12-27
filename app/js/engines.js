@@ -9,7 +9,8 @@
 import { roundMoney, cedis, cleanStep, waitingCost } from "./maths.js";
 
 export const roundTo = (x, p = 0) => { const s = x < 0 ? -1 : 1, k = 10 ** p; return s * Math.round(Math.abs(x) * k + 1e-7) / k; };
-export const fmt = (x, p = 0) => roundTo(x, p).toLocaleString("en-GB", { minimumFractionDigits: p, maximumFractionDigits: p });
+const figures = {};
+export const fmt = (x, p = 0) => (figures[p] ||= new Intl.NumberFormat("en-GB", { minimumFractionDigits: p, maximumFractionDigits: p })).format(roundTo(x, p));
 const pct = (r, p = 1) => fmt(r * 100, p) + "%";
 const r6 = (x) => Math.round(x * 1e6) / 1e6;
 const plural = (n, word) => `${word}${n !== 1 ? "s" : ""}`;

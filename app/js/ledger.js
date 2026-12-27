@@ -16,8 +16,19 @@ export function schedule(sale) {
   return rows;
 }
 
+// Records sorted into piles once, so each sale and customer takes its own pile instead of reading every record in the shop.
+// The piles are kept only as long as the list they were made from, and made again if it grows or shrinks.
+const piles = new WeakMap();
+const NONE = [];
+export function pile(list, key, id) {
+  let made = piles.get(list);
+  if (!made || made.size !== list.length) piles.set(list, made = { size: list.length });
+  if (!made[key]) { const by = made[key] = new Map(); for (const x of list) { const p = by.get(x[key]); p ? p.push(x) : by.set(x[key], [x]); } }
+  return made[key].get(id) || NONE;
+}
+
 export function saleState(sale, payments, today = todayISO()) {
-  const pays = payments.filter((p) => p.saleId === sale.id).sort((a, b) => a.paidOn.localeCompare(b.paidOn) || a.createdAt - b.createdAt);
+  const pays = [...pile(payments, "saleId", sale.id)].sort((a, b) => a.paidOn.localeCompare(b.paidOn) || a.createdAt - b.createdAt);
   const paid = roundMoney(pays.reduce((s, p) => s + p.amount, 0));
   const balance = roundMoney(sale.price - paid);
   // apply payments to the schedule in order, noting when each row was fully paid
@@ -47,7 +58,7 @@ export function saleState(sale, payments, today = todayISO()) {
 }
 
 export function customerState(customer, sales, payments, today) {
-  const states = sales.filter((s) => s.customerId === customer.id).map((s) => saleState(s, payments, today));
+  const states = pile(sales, "customerId", customer.id).map((s) => saleState(s, payments, today));
   const open = states.filter((s) => s.status !== "paid");
   const worst = open.slice().sort((a, b) => b.daysLate - a.daysLate || (a.next?.due || "9").localeCompare(b.next?.due || "9"))[0] || null;
   return {
