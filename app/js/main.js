@@ -1588,7 +1588,7 @@ const SET_NUM = { targetMargin: [0, 500, 100], yearlyRate: [0, 200, 100], credit
   laterDays: [1, 365, 1], payByDays: [1, 60, 1], reorderAtDefault: [0, 1e6, 1], tripCost: [0, 1e6, 1], leadDays: [0, 365, 1], lockAfter: [0, 3600, 1] }; // [min, max, divide by]
 // Settings works like a phone's: a short list of groups, and each opens its own page
 const SET_GROUPS = [...(online.ready ? [["online", "users", "Account"]] : []), ["shop", "home", "Your shop"], ["prices", "tag", "Prices and profit"], ["sales", "plus", "New sales"], ["credit", "wa", "Credit and reminders"],
-  ["stock", "box", "Stock"], ["look", "gear", "Appearance"], ["lock", "lock", "PIN lock"], ["backup", "cash", "Backup"], ["data", "users", "Data"]];
+  ["stock", "box", "Stock"], ["look", "look", "Appearance"], ["lock", "lock", "PIN lock"], ["backup", "cash", "Backup"], ["data", "users", "Data"]];
 async function settingsView(open) {
   if (open === "online") { if (online.ready) return account.onlineView(); location.hash = "#/settings"; return ""; }
   const s = await db.settings(), keep = await db.persistent(), safe = await storageProtected();
@@ -1641,7 +1641,7 @@ async function settingsView(open) {
       <a class="li" href="#/history"><span class="av" style="background:var(--s3)">${ico("clock")}</span><span class="t"><b>Change history</b><small>Every sale, payment and change, with the time</small></span><span class="a chev" aria-hidden="true">›</span></a>
       <a class="li" href="#/privacy"><span class="av" style="background:var(--s3)">${ico("lock")}</span><span class="t"><b>Privacy</b><small>What Akonta keeps, and where</small></span><span class="a chev" aria-hidden="true">›</span></a>
       <a class="li" href="#/terms"><span class="av" style="background:var(--s3)">${ico("edit")}</span><span class="t"><b>Terms</b><small>The rules for using Akonta</small></span><span class="a chev" aria-hidden="true">›</span></a>
-      <button class="li" type="button" id="reportBtn"><span class="av" style="background:var(--s3)">${ico("wa")}</span><span class="t"><b>Report a problem</b><small>Tell us what went wrong, by email</small></span><span class="a chev" aria-hidden="true">›</span></button></div>`;
+      <button class="li" type="button" id="reportBtn"><span class="av" style="background:var(--s3)">${ico("report")}</span><span class="t"><b>Report a problem</b><small>Tell us what went wrong, by email</small></span><span class="a chev" aria-hidden="true">›</span></button></div>`;
   return `<div class="top"><a class="iconbtn" href="#/settings" aria-label="Back to settings">${ico("back")}</a><h1>${g[2]}</h1></div>
     <form id="setf" novalidate>${G[open]}</form>`;
 }

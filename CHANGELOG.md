@@ -9,6 +9,7 @@ All notable changes to Akonta. Newest first.
 - Home shows the shop's loom, one strip for each customer who owes. A customer's page sets each payment beside its stretch of cloth. Stock is folded cloth on a shelf, and Insights shows what came in each week.
 - Recording a payment weaves the cloth on, and the payment sheet shows what will be left while the amount is typed. The gold coin now flips only when a sale is paid in full.
 - The cloth you tap travels to the customer's page and back. Phones set to reduce motion get the same screens, still.
+- Settings has an ordinary gear, Report a problem has its own icon in place of WhatsApp's, and Appearance has a half-dark circle.
 
 ### Ready for Vercel (26 Dec)
 - The testers' version can be put on Vercel, at a web address no other site shares. The addresses on GitHub Pages keep working, and the website and the app stay there.
