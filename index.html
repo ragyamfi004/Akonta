@@ -70,6 +70,12 @@ p{margin:0}
 .doubt{position:relative;display:inline-block}.ring{position:absolute;left:-.55em;top:-.3em;width:calc(100% + 1.1em);height:calc(100% + .5em);fill:none;stroke:var(--red);overflow:visible}.ring path{stroke-width:2.4;vector-effect:none;stroke-linecap:round}
 .size{margin-top:34px;max-width:46em;color:#544a3b}
 
+/* one debt, as a short drawn film (website/src/film.js). Its room is kept, so nothing jumps when it arrives */
+.film{background:var(--dark);position:relative}.film canvas{display:block;width:min(100%,calc((100svh - 150px)*16/9));height:auto;aspect-ratio:16/9;margin:0 auto;background:var(--gold);cursor:pointer}
+.film .wrap{display:flex;justify-content:space-between;align-items:center;gap:20px;min-height:76px}.film h2{font-size:clamp(18px,2vw,24px)}
+.film button{flex:none;min-height:46px;padding:0 18px;border:2px solid var(--gold);border-radius:6px;background:none;color:var(--gold);font:650 16px Archivo,system-ui,sans-serif;cursor:pointer}.film button:hover{background:var(--gold);color:var(--dark)}
+@media (max-width:600px){.film canvas{width:100%;aspect-ratio:4/5}}
+
 /* the shop's day: one flat field of colour for each job, with a real picture of the app doing it */
 .job{overflow:clip}
 .job .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:72px;align-items:center;min-height:600px}
@@ -189,6 +195,11 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px 28px;flex-wrap:
     </ul>
     <p class="size">Ama's shop is made up, but shops like it are most of the country's work: micro, small and medium businesses employ about 85% of Ghana's workers (GIZ, 2023) and bring in about 70% of its GDP (ISSER 2021, via GIZ).</p>
   </div>
+</section>
+
+<section class="film" id="film" aria-labelledby="filmTitle" hidden>
+  <canvas width="16" height="9" role="img" aria-label="A drawn film. Efua buys a fridge on credit and carries it home while four months go by with nothing paid. Ama holds her head among scraps of paper and asks who owes her. The scraps turn into threads, the threads are woven into cloth, and the cloth says Akonta remembers. A kind reminder reaches Efua on the day, she pays, and the two of them dance under the word Paid."></canvas>
+  <div class="wrap"><h2 id="filmTitle">One fridge, sold on credit</h2><button type="button">Play</button></div>
 </section>
 
 <section id="features" aria-label="What Akonta does">

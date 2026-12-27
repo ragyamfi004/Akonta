@@ -354,10 +354,6 @@ h1,h2,.lt h1{letter-spacing:-.02em;font-stretch:112%}
 /* customer page: a strip of the customer's own cloth across the top, instead of a glow */
 #view[data-screen=album] .cloth{margin:-12px -18px 10px}
 @media(min-width:1000px){#view[data-screen=album] .cloth{margin:-30px 0 18px}}
-/* coin flip: one turn and a lift, then gone */
-.coinflip{position:fixed;left:50%;top:38%;z-index:70;pointer-events:none;perspective:600px;transform:translate(-50%,-50%)}
-.coinflip img{display:block;border-radius:24px;box-shadow:0 30px 60px -20px rgba(0,0,0,.8);animation:flip 1.2s var(--ease) forwards}
-@keyframes flip{0%{transform:translateY(40px) rotateY(0) scale(.6);opacity:0}25%{opacity:1}70%{transform:translateY(-10px) rotateY(720deg) scale(1);opacity:1}100%{transform:translateY(-30px) rotateY(720deg) scale(.9);opacity:0}}
 
 /* settings: grouped cards; two columns on wide screens */
 .setgroup .setcard{background:var(--s1);border-radius:var(--r3);padding:12px;box-shadow:inset 0 0 0 1px var(--line)}
@@ -674,3 +670,11 @@ body.gated .shell{max-width:none;padding:0;margin:0;overflow:hidden}
 @media (min-width:640px){.looms{grid-template-columns:repeat(4,minmax(0,1fr))}.looms .album:nth-child(n){margin:0}.strips{height:230px}}
 @media (min-width:1000px){.looms{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}.albumhead{flex-direction:column}.albumhead h1{font-size:44px}.albumhead .pills .pillbtn{flex:none}}
 @media (max-width:360px){.saleloom{--head:92px}.sl-head h2{font-size:18px}.sl-head small,.sl-row small{font-size:12.5px}.sl-head,.sl-row{padding-left:12px;gap:6px}.newloom .saleloom{--head:84px}.lines{column-gap:10px}.lines dt{font-size:12.5px}.lines dd{font-size:16px}.payloom{grid-template-columns:80px 1fr}.payloom p b{font-size:23px}}
+
+/* paid in full: the finished cloth unrolls down the screen, the word lands on it with the coin as its full stop, and it rolls away */
+.paidfull{position:fixed;inset:0;z-index:60;pointer-events:none;overflow:clip;animation:rolloff .45s cubic-bezier(.6,0,.8,.3) 1.5s both}
+.paidfull i{position:absolute;inset:0;background:var(--woven) 50% 0/160px auto;border-bottom:12px solid #f2c14e;animation:unroll .5s cubic-bezier(.2,.8,.2,1) both}
+.paidfull p{position:absolute;inset:34% 0 auto;margin:0;padding:22px 0;display:flex;justify-content:center;align-items:flex-end;background:#e3a92b;color:#14110c;border-block:5px solid #14110c;font:800 min(25vw,150px)/.8 Archivo;font-stretch:112%;letter-spacing:-.03em;animation:across .35s cubic-bezier(.2,.8,.2,1) .2s both}
+.paidfull b{animation:land .3s cubic-bezier(.2,.8,.2,1) calc(.4s + var(--k)*.07s) both}.paidfull img{width:min(17vw,102px);height:auto;margin:0 -2vw -2vw 0;clip-path:circle(37.5%);animation:stop .5s cubic-bezier(.3,.7,.3,1) .7s both}
+@keyframes unroll{from{transform:translateY(-101%)}}@keyframes rolloff{to{transform:translateY(-101%)}}@keyframes across{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes land{from{transform:translateY(-60vh);opacity:0}}@keyframes stop{from{transform:translateY(-50vh) rotateY(900deg)}}

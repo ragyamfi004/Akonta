@@ -72,3 +72,8 @@ moves({ addUp() {
 const load3d = () => { const s = document.createElement("script"); s.type = "module"; s.src = new URL("hero.js", import.meta.url).href; document.head.append(s); };
 const soon = () => ("requestIdleCallback" in window ? requestIdleCallback(load3d, { timeout: 1500 }) : setTimeout(load3d, 200));
 if (document.readyState === "complete") soon(); else addEventListener("load", soon, { once: true });
+
+// 3. The film. Its code is fetched only when the reader is getting near it. With less motion asked for it waits on its last picture until played
+const reel = $("film"); reel.hidden = false;
+const near = (es, io) => { if (!es[es.length - 1].isIntersecting) return; io.disconnect(); import(new URL("film.js", import.meta.url)).then((m) => m.film(reel, { still: !moving })).catch(() => { reel.hidden = true; }); };
+if ("IntersectionObserver" in window) new IntersectionObserver(near, { rootMargin: "900px 0px" }).observe(reel); else reel.hidden = true;

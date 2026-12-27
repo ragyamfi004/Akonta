@@ -4,10 +4,13 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Added (27 Dec): a short film on the website
+- One fridge, sold on credit: 24 seconds, drawn in code in Akonta's colours. It is 15 KB, is fetched only as the reader gets near it, and plays only while it can be seen. It can be paused, and it waits on a still picture when a phone asks for less motion.
+
 ### Changed (27 Dec): every debt is a cloth on the loom
 - A customer's cloth is woven only as far as they have paid. Bare threads are what they still owe, and a red thread marks late. The amounts and dates stand beside it in words and figures.
 - Home shows the shop's loom, one strip for each customer who owes. A customer's page sets each payment beside its stretch of cloth. Stock is folded cloth on a shelf, and Insights shows what came in each week.
-- Recording a payment weaves the cloth on, and the payment sheet shows what will be left while the amount is typed. The gold coin now flips only when a sale is paid in full.
+- Recording a payment weaves the cloth on, and the payment sheet shows what will be left while the amount is typed. When a sale is paid in full its finished cloth unrolls down the screen, once, and never holds up a tap.
 - The cloth you tap travels to the customer's page and back. Phones set to reduce motion get the same screens, still.
 - Settings has an ordinary gear, Report a problem has its own icon in place of WhatsApp's, and Appearance has a half-dark circle.
 

@@ -1,5 +1,5 @@
 // Akonta app: a tiny hash router and one function per screen. Plain JS, no framework (decision 4).
-import { cover, edge } from "./cloth.js";
+import { cover, edge, yarnClass } from "./cloth.js";
 import { loom, shopLoom, saleLoom, customerShare, share, folds, weeksLoom, weaveAll } from "./loom.js";
 import * as db from "./db.js";
 import * as lock from "./lock.js";
@@ -33,12 +33,15 @@ const statusWord = (c) => c.status === "late" ? `<span class="late">${daysLate(c
 // a customer's cloth, woven as far as they have paid
 const custTile = (c, cls = "") => loom(c.customer.name, { paid: customerShare(c), late: c.status === "late", label: esc(initials(c.customer.name)), key: `${cls || "g"}:${c.customer.id}`, cls, esc });
 
-// A payment weaves more of the cloth. When the last one comes in, the cloth is finished and the gold cedi coin flips once.
-function coinFlip() {
+// A payment weaves more of the cloth. When the last one comes in, the cloth is finished: it unrolls down the screen with the gold cedi coin.
+// It never holds anyone up: the page underneath is ready, taps go through to it, and the first tap clears it.
+function paidInFull(name) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const c = document.createElement("div"); c.className = "coinflip"; c.setAttribute("aria-hidden", "true");
-  c.innerHTML = `<img src="coin.svg" alt="" width="96" height="96">`;
-  document.body.append(c); setTimeout(() => c.remove(), 1300);
+  document.querySelector(".paidfull")?.remove();
+  const c = document.createElement("div"); c.className = `paidfull ${yarnClass(name)}`; c.setAttribute("aria-hidden", "true");
+  c.innerHTML = `<i></i><p>${[..."PAID"].map((l, k) => `<b style="--k:${k}">${l}</b>`).join("")}<img src="coin.svg" alt="" width="60" height="60"></p>`;
+  const gone = () => { c.remove(); removeEventListener("pointerdown", gone); };
+  document.body.append(c); setTimeout(gone, 2000); addEventListener("pointerdown", gone);
 }
 
 function toast(msg, action, onAction, ms = 2600) {
@@ -811,7 +814,7 @@ async function paySheet(customerId) {
       await db.put("payments", { id: db.uid(), saleId: target.sale.id, customerId, amount, paidOn: f.get("date") || data.today, method: f.get("method"), createdAt: Date.now() });
       db.logChange("Payment recorded", `${ghs(amount)} from ${c.name} for ${target.sale.item}`);
       const last = amount >= target.balance - 0.004;
-      sheet.close(); if (last) coinFlip(); toast(last ? `${ghs(amount)} recorded. ${goods(target.sale)} is paid in full` : `${ghs(amount)} recorded`); render();
+      sheet.close(); if (last) paidInFull(c.name); toast(last ? `${ghs(amount)} recorded. ${goods(target.sale)} is paid in full` : `${ghs(amount)} recorded`); render();
       return true;
     }));
   });
