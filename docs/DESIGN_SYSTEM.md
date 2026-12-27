@@ -44,6 +44,7 @@ Robert's bar: Akonta is for established business people, so it must never look l
 - **The hem.** A narrow strip of the shop's or customer's own cloth (`edge()` in `app/js/cloth.js`) edges the Home page, the customer page and the website.
 - **The tied book.** A backup is drawn as the shop's own account book, bound in its cloth. The band pulls across as the password is typed, and the cedi coin closes it. Passwords are written on ledger lines.
 - **Tally marks.** How many were sold is counted on a ledger line in market tally marks, and the total is written like the foot of an account: dotted leader, double gold underline.
+- **The shop front.** Signing up is opening a shop (`app/js/front.js`, drawn with `app/js/folk.js`). The shutter shows how far along the form is, the sign and awning carry the typed name, and the gold coin is the lock. It is loaded only on these screens, repeats nothing the words don't say, and stands still for reduced motion.
 - **Paid in full.** When the last payment of a sale is recorded, the customer's finished cloth unrolls down the screen with PAID and the cedi coin, for two seconds (skipped for reduced motion). Taps go through it. It is the only celebration in the app.
 
 ## The loom (27 Dec 2026)
@@ -72,4 +73,4 @@ Flat fields of Ghana colour that run edge to edge: paper for Ama's notebook, the
 
 `website/src/film.js` draws one debt from sale to payment. Poster-sized words, flat colour, ink outlines and Akonta's own cloth. Every picture depends only on the time, so any moment can be drawn and checked. People move at 12 drawings a second. New scenes must read in both the wide and the tall frame.
 
-The film's people also stand on the page (`PEOPLE` and `shop()` in the same file): each acts out its band for five seconds when reached, then rests. The shop's signboard and awning carry the name the visitor typed at the top.
+The film's people also stand on the page (`PEOPLE` in the same file, `shop()` in `app/js/folk.js`): each acts out its band for five seconds when reached, then rests. The shop's signboard and awning carry the name the visitor typed at the top.

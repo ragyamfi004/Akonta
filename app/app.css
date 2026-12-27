@@ -525,9 +525,8 @@ body.gated .shell{max-width:none;padding:0;margin:0;overflow:hidden}
 .gform .gbody{padding-top:max(14px,env(safe-area-inset-top));align-content:start}.gform .gbody h1{font-size:clamp(30px,9vw,38px);letter-spacing:-.02em;margin:6px 0 2px}.gform .gbody .say{margin:0 0 8px}
 .gform form{gap:12px;margin-top:10px}.gform .field{padding:10px 16px 9px}.gform .field span{font-size:12.5px}.gform .btn[type=submit]{margin-top:4px}
 .gtop{display:flex;align-items:center;gap:16px;min-height:44px}.gtop:empty{display:none}
-.gsteps{display:flex;gap:6px;flex:1}.gsteps i{height:4px;flex:1;border-radius:4px;background:var(--s4)}.gsteps i.on{background:var(--acc2)}
+.gsteps{display:flex}.gsteps i{flex:1}
 .gpass{position:relative}.gpass input{padding-right:64px!important}.gshow{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-height:44px;padding:0 12px;background:none;border:0;color:var(--ink2);font:600 13.5px Archivo;cursor:pointer}
-.gshop{display:flex;align-items:center;gap:18px;margin-bottom:4px}.gshop p{margin:0;color:var(--ink2);font-size:14.5px;line-height:1.45}.gmini{width:104px;flex:none}
 .acard{display:grid;grid-template-columns:auto 1fr;gap:14px 14px;align-items:center;background:var(--s1);box-shadow:inset 0 0 0 1px var(--line);border-radius:var(--r3);padding:18px;margin:8px 0 18px}.acard h2{margin:0;font:700 21px/1.15 Archivo,system-ui,sans-serif;letter-spacing:-.02em}.acard .minicoin{width:56px;height:56px}
 .acard dl{grid-column:1/-1;margin:0}.acard dl div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-top:1px solid var(--line);font-size:14.5px}.acard dt{color:var(--ink2)}.acard dd{margin:0;text-align:right;overflow-wrap:anywhere}
 .gnote{margin:0;padding:12px 14px;border-radius:var(--r3);background:var(--accSoft);font-size:14px;line-height:1.45}
@@ -678,3 +677,13 @@ body.gated .shell{max-width:none;padding:0;margin:0;overflow:hidden}
 .paidfull b{animation:land .3s cubic-bezier(.2,.8,.2,1) calc(.4s + var(--k)*.07s) both}.paidfull img{width:min(17vw,102px);height:auto;margin:0 -2vw -2vw 0;clip-path:circle(37.5%);animation:stop .5s cubic-bezier(.3,.7,.3,1) .7s both}
 @keyframes unroll{from{transform:translateY(-101%)}}@keyframes rolloff{to{transform:translateY(-101%)}}@keyframes across{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
 @keyframes land{from{transform:translateY(-60vh);opacity:0}}@keyframes stop{from{transform:translateY(-50vh) rotateY(900deg)}}
+
+/* signing up is opening your shop (js/front.js). The gold coin hangs on the cloth first, then it is the lock on the shutter */
+.gcloth{position:absolute;inset:0;background:var(--woven) 50% 0/200px auto;image-rendering:pixelated;border-bottom:3px solid #f2c14e;animation:unroll .7s cubic-bezier(.2,.8,.2,1) both}.gcloth::after{content:"";position:absolute;inset:0;background:rgba(20,17,12,.42)}
+.gate.gbig{gap:24px}.gate.gbig .gcoin{overflow:clip}.gcoin .coin3.enter .coinbody{animation-delay:.15s}
+.gscene{flex:none;height:clamp(132px,100svh - 580px,330px);background:#0e4d36;border-bottom:3px solid #f2c14e;view-transition-name:shopfront}.gscene canvas{display:block;width:100%;height:100%}
+.few .gscene{height:clamp(180px,100svh - 460px,400px)}.gcoin .gscene{position:absolute;inset:0;height:auto}.gate:has(.gcoin .gscene){gap:24px}
+.gate.gform .gtop{position:absolute;inset:max(12px,env(safe-area-inset-top)) 0 auto;width:100%;max-width:460px;margin:0 auto;padding:0 24px;z-index:2}.gform .gtop:empty{display:none}.gscene{position:relative}.gscene .gsteps{position:absolute;inset:auto 0 -3px;width:auto;max-width:none;margin:0;gap:3px;padding:0;background:#14110c}.gscene .gsteps i{height:7px;border-radius:0;background:#5a2a14}.gscene .gsteps i.on{background:#f2c14e}
+.gready .acard{display:block;padding:4px 18px}.gready .acard .minicoin,.gready .acard h2{display:none}.gready .acard dl div:first-child{border-top:0}
+.gate.gform{position:relative}.gform .gbody{padding-top:18px}
+@media (min-width:900px){.gate.gform .gscene{flex:1 1 0;align-self:stretch;height:auto;border-bottom:0;border-right:3px solid #f2c14e}.gate.gform .gbody{padding:72px 40px 40px;margin:0}.gate.gform .gtop{left:auto;right:0;max-width:480px;margin:0;padding:0 40px;top:20px}.gate .gcoin:has(.gscene,.gcloth){position:relative}}

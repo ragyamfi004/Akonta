@@ -16,7 +16,7 @@ const live = (s) => s.replace("akonta-dev\";", "akonta-test\";"); // like the de
 async function serve() {
 const net = { delay: 0, status: 0, swap: {} };
 const server = http.createServer(async (req, res) => {
-  let p = decodeURIComponent(req.url.split("?")[0]); if (p.endsWith("/")) p += "index.html";
+  let p = decodeURIComponent(req.url.split("?")[0]); if (p.endsWith("/")) p += "index.html"; p = p.replace(/^\/testers\//, "/app/"); // the testers' version is the same files
   if (net.delay) await new Promise((r) => setTimeout(r, net.delay));
   if (net.status) { res.writeHead(net.status, { "content-type": "text/html" }); return res.end("<h1>Data bundle finished</h1>"); }
   try {
@@ -428,6 +428,31 @@ check("website: with less motion asked for, everything is there and still", asyn
   await page.emulateMedia({ reducedMotion: "reduce" }); await site(page); eq(await page.evaluate(() => [document.documentElement.classList.contains("moves"), document.querySelectorAll(".wait").length]), [false, 0], "moving");
 });
 check("the app's lettering is its own", async (page) => { ok(await page.evaluate(async () => { await document.fonts.ready; return [...document.fonts].some((f) => f.family === "Archivo" && f.status === "loaded"); }), "Archivo didn't load"); });
+
+// ---------- accounts, with a pretend online copy (tests/preview/online.js) ----------
+const accounts = async (page, net) => { net.swap["/app/js/online.js"] = () => fs.readFileSync(path.join(ROOT, "tests/preview/online.js"), "utf8"); await page.goto(page.url().split("?")[0].replace("/app/", "/testers/")); await page.waitForSelector('a[href="#/welcome/new"]'); };
+const PW = "market day kettle", submit = (page) => page.click("#gForm [type=submit]");
+const signUp = async (page) => {
+  await page.click('a[href="#/welcome/new"]'); await page.fill("[name=fullName]", "Ama Serwaa"); await page.fill("[name=email]", "ama@example.com"); await page.fill("[name=password]", PW); await page.click(".gcheck .switch"); await submit(page);
+  await page.waitForSelector("[name=shopName]"); await page.fill("[name=shopName]", "Adom Phones"); await page.fill("[name=phone]", "024 000 0000"); await page.fill("[name=area]", "Madina"); await submit(page); await page.waitForSelector("#gOpen");
+};
+const signOut = async (page) => { await page.click("#gOpen"); await page.waitForTimeout(700); if (await page.locator("#tourSkip").count()) await page.click("#tourSkip"); await go(page, "#/settings/online"); await page.click("#oOut"); await page.click('.askbox [data-a="1"]'); await page.waitForSelector('a[href="#/welcome/signin"]'); };
+const drawn = (page) => page.waitForFunction(() => document.querySelector(".gscene canvas")?.width > 0);
+check("accounts: sign up, sign out, a wrong password, then sign in again", async (page, _, net) => {
+  await accounts(page, net); await signUp(page); await drawn(page); await signOut(page); ok((await page.innerText("h1")).includes("Adom Phones"), "the closed shop isn't named");
+  await page.click('a[href="#/welcome/signin"]'); await page.fill("[name=email]", "ama@example.com"); await page.fill("[name=password]", "wrong one"); await submit(page); await page.waitForFunction(() => /match/.test(document.querySelector(".err").textContent));
+  await page.fill("[name=password]", PW); await submit(page); await page.waitForFunction(() => location.hash === "#/");
+});
+check("accounts: an easy password and a missing yes to the terms are refused", async (page, _, net) => {
+  await accounts(page, net); await page.click('a[href="#/welcome/new"]'); await page.fill("[name=fullName]", "Ama Serwaa"); await page.fill("[name=email]", "ama@example.com"); await page.fill("[name=password]", "12345678"); await submit(page);
+  ok(/easy to guess/.test(await page.innerText(".err")), "an easy password was taken"); await page.fill("[name=password]", PW); await submit(page); await page.waitForTimeout(300); ok(await page.locator("[name=fullName]").count(), "went on without a yes to the terms");
+});
+check("accounts: everything works when the shop front can't be loaded", async (page, _, net) => { net.swap["/app/js/front.js"] = () => "throw 1"; await accounts(page, net); await signUp(page); await signOut(page); });
+check("accounts: the shop front rests when nothing is happening", async (page, _, net) => {
+  await accounts(page, net); await page.click('a[href="#/welcome/new"]'); await drawn(page); await page.waitForTimeout(900);
+  const frames = () => page.evaluate(() => new Promise((r) => { const real = CanvasRenderingContext2D.prototype.fillRect; let n = 0; CanvasRenderingContext2D.prototype.fillRect = function (...a) { n++; return real.apply(this, a); }; setTimeout(() => { CanvasRenderingContext2D.prototype.fillRect = real; r(n); }, 500); }));
+  eq(await frames(), 0, "still drawing"); await page.locator("[name=fullName]").fill("Ama Serwaa"); ok(await frames() > 0, "the shutter doesn't answer the form");
+});
 
 // ---------- run ----------
 const only = process.argv[2], browser = await chromium.launch(), todo = checks.filter((x) => !only || x.name.includes(only)), total = todo.length;

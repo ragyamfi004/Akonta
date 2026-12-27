@@ -1,124 +1,14 @@
 // A short film about one debt, drawn in code: a fridge is sold on credit, the months go by, the notebook forgets, the loom remembers.
 // Every picture is worked out from the time alone (`frame(t)`), so it can be paused, replayed or tested at any moment. Nothing is
 // downloaded for it but this file, it is drawn only while it can be seen, and people move at 12 drawings a second, as in a drawn film.
-import { drawCloth } from "../../app/js/cloth.js";
+import { g, W, H, canvas, GOLD, SUN, GREEN, LEAF, RED, BROWN, PAPER, INK, PI, TAU, sin, cos, min, max, abs, floor, round, hypot, clamp, at, out, inn, both, back, mix, rnd, scope, fill, line, poly, oval, path, flat, cloth, FACE, word, person, fridge, coin, handset, shop } from "../../app/js/folk.js";
 
-const GOLD = "#e3a92b", SUN = "#f2c14e", GREEN = "#0e4d36", LEAF = "#1f8a5b", RED = "#b8351f", BROWN = "#5a2a14", PAPER = "#f3ead7", INK = "#14110c";
-const { PI, sin, cos, min, max, abs, floor, round, hypot, atan2 } = Math, TAU = PI * 2;
 export const LENGTH = 23.5;
 const CUTS = [0, 3.7, 7.7, 11.2, 15, 19.2, LENGTH];
 
-const clamp = (v) => min(1, max(0, v)), at = (t, a, d) => clamp((t - a) / d);
-const out = (x) => 1 - (1 - x) ** 3, inn = (x) => x * x * x, both = (x) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2);
-const back = (x) => 1 + 2.4 * (x - 1) ** 3 + 1.4 * (x - 1) ** 2, mix = (a, b, x) => a + (b - a) * x;
-const rnd = (n) => { const v = sin(n * 127.1 + 311.7) * 43758.5453; return v - floor(v); };
-
-let g, W, H, tall, cloths = {}, words = new Map();
-const scope = (fn, x = 0, y = 0, s = 1, r = 0, sy = s) => { g.save(); g.translate(x, y); g.rotate(r); g.scale(s, sy); fn(); g.restore(); };
-const fill = (c) => { g.fillStyle = c; g.fill(); }, line = (c, w) => { g.strokeStyle = c; g.lineWidth = w; g.stroke(); };
-const poly = (...p) => { g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); };
-const oval = (x, y, a, b = a, r = 0) => { g.beginPath(); g.ellipse(x, y, a, b, r, 0, TAU); };
-const path = (d) => { g.beginPath(); d(g); };
-const flat = (c) => { g.fillStyle = c; g.fillRect(0, 0, W, H); };
-
-function cloth(name, s = 4) { // a piece of real Akonta cloth, as a pattern to paint with
-  const key = name + s;
-  if (!cloths[key]) { const c = document.createElement("canvas"); c.width = c.height = 40 * s; drawCloth(c.getContext("2d"), name, { cols: 40, rows: 40, s }); cloths[key] = c; }
-  return g.createPattern(cloths[key], "repeat");
-}
-const FACE = (px) => `800 semi-expanded ${px}px Archivo, sans-serif`;
-// a word set as large as the space allows
-function word(text, cx, cy, w, h, color, { dx = () => 0, dy = () => 0, r = 0, letters = false } = {}) {
-  let m = words.get(text);
-  if (!m) { g.font = FACE(200); m = { w: g.measureText(text).width, at: [...text].map((_, i) => g.measureText(text.slice(0, i)).width) }; words.set(text, m); }
-  const px = min((w / m.w) * 200, h / 0.7), k = px / 200;
-  g.font = FACE(px); g.fillStyle = color; g.textBaseline = "alphabetic"; g.textAlign = "left";
-  scope(() => {
-    if (!letters) return g.fillText(text, (-m.w * k) / 2 + dx(0), px * 0.35 + dy(0));
-    [...text].forEach((ch, i) => g.fillText(ch, (-m.w / 2 + m.at[i]) * k + dx(i), px * 0.35 + dy(i)));
-  }, cx, cy, 1, r);
-  return { w: m.w * k, h: px * 0.7 };
-}
+let tall;
 const rays = (a, b, turn, x = W / 2, y = H * 0.62) => { flat(a); const R = hypot(W, H); g.beginPath(); for (let i = 0; i < 14; i++) { const q = (i / 14) * TAU + turn; g.moveTo(x, y); g.lineTo(x + cos(q) * R, y + sin(q) * R); g.lineTo(x + cos(q + TAU / 28) * R, y + sin(q + TAU / 28) * R); } fill(b); };
 
-// ---------- the people ----------
-const SKIN = "#7d4526", DARKSKIN = "#5f3119";
-function limb(x1, y1, x2, y2, bend, len, w, skin, sleeve) { // an arm or a leg: two straight bones, bent at the joint
-  let d = hypot(x2 - x1, y2 - y1), a = atan2(y2 - y1, x2 - x1); if (d > len * 1.98) { d = len * 1.98; x2 = x1 + cos(a) * d; y2 = y1 + sin(a) * d; }
-  const k = Math.acos(clamp(d / 2 / len)) * bend, ex = x1 + cos(a + k) * len, ey = y1 + sin(a + k) * len;
-  g.lineCap = g.lineJoin = "round";
-  const both2 = () => path((c) => { c.moveTo(x1, y1); c.lineTo(ex, ey); c.lineTo(x2, y2); });
-  both2(); line(INK, w + 9); both2(); line(skin, w);
-  if (sleeve) { const sx = mix(x1, ex, 0.72), sy = mix(y1, ey, 0.72); path((c) => { c.moveTo(x1, y1); c.lineTo(sx, sy); }); g.lineCap = "butt"; line(INK, w + 23); path((c) => { c.moveTo(x1, y1); c.lineTo(mix(x1, sx, 0.94), mix(y1, sy, 0.94)); }); line(sleeve, w + 14); g.lineCap = "round"; }
-  return [x2, y2];
-}
-// feet at 0,0 and about 560 tall. o: hands [lx,ly,rx,ry], look (-1..1), mood, step (walking), sway
-function person(who, x, y, s, o = {}) {
-  const ama = who === "ama", { hands = [-96, -250, 96, -250], look = 0, mood = "glad", step = null, sway = 0, blink = 0 } = o;
-  const dress = ama ? cloth("Akonta", 5) : RED, wrap = ama ? GOLD : cloth("Efua Asante", 5);
-  scope(() => {
-    // feet
-    const lift = step === null ? [0, 0] : [max(0, sin(step)) * 26, max(0, -sin(step)) * 26], go = step === null ? [-34, 34] : [cos(step) * 62, -cos(step) * 62];
-    [0, 1].forEach((i) => { limb(i ? 24 : -24, -150, go[i], -14 - lift[i], look < 0 ? 1 : -1, 72, 26, i ? DARKSKIN : SKIN); path((c) => c.ellipse(go[i] + (look >= 0 ? 12 : -12), -8 - lift[i], 34, 13, 0, 0, TAU)); fill(INK); });
-    const hip = sway * 10, bob = step === null ? 0 : abs(sin(step)) * -9;
-    g.translate(0, bob);
-    const swing = step === null ? 0 : cos(step) * 16;
-    // the arm behind
-    limb(-58, -372, hands[0], hands[1], hands[1] > -372 ? 1 : -1, 82, 27, SKIN, dress);
-    // skirt, then the top
-    path((c) => { c.moveTo(-50 + hip, -262); c.bezierCurveTo(-92 + hip, -200, -104, -110, -92 - swing, -62); c.quadraticCurveTo(0, -44, 92 - swing, -62); c.bezierCurveTo(104, -110, 92 + hip, -200, 50 + hip, -262); c.closePath(); });
-    fill(ama ? dress : cloth("Efua Asante", 5)); line(INK, 7);
-    path((c) => { c.moveTo(-30, -400); c.quadraticCurveTo(-80, -398, -76, -352); c.quadraticCurveTo(-46, -310, -52 + hip, -256); c.quadraticCurveTo(hip, -244, 52 + hip, -256); c.quadraticCurveTo(46, -310, 76, -352); c.quadraticCurveTo(80, -398, 30, -400); c.closePath(); });
-    fill(dress); line(INK, 7);
-    path((c) => { c.moveTo(-52 + hip, -270); c.quadraticCurveTo(hip, -256, 52 + hip, -270); }); line(ama ? GOLD : SUN, 15);
-    // neck, beads and head
-    path((c) => { c.moveTo(-19, -424); c.lineTo(-23, -398); c.quadraticCurveTo(0, -376, 23, -398); c.lineTo(19, -424); }); fill(DARKSKIN);
-    for (let i = -3; i <= 3; i++) { oval(i * 9.5, -384 - i * i * 1.4 + 7, 6); fill(i % 2 ? RED : SUN); }
-    const hx = look * 9;
-    oval(-44, -462, 9, 13); fill(SKIN); oval(44, -462, 9, 13); fill(SKIN);
-    path((c) => { c.moveTo(-45, -480); c.bezierCurveTo(-46, -426, -22, -406, 0, -406); c.bezierCurveTo(22, -406, 46, -426, 45, -480); c.bezierCurveTo(42, -520, -42, -520, -45, -480); }); fill(SKIN); line(INK, 6);
-    [-46, 46].forEach((e) => { oval(e, -440, 9); line(SUN, 5); });
-    // face
-    g.lineCap = "round"; const worried = mood === "worried";
-    [-17, 17].forEach((e, i) => {
-      if (mood === "joy" || blink) path((c) => c.arc(hx + e, -462, 9, PI * 1.1, PI * 1.9)); else { oval(hx + e, -463, 5.5, 7.5); fill(INK); path((c) => c.arc(hx + e, -463, 9.5, PI * 1.15, PI * 1.85)); }
-      line(INK, 5);
-      path((c) => { c.moveTo(hx + e - 10, -482 + (worried ? (i ? -5 : 5) : 0)); c.lineTo(hx + e + 10, -482 + (worried ? (i ? 5 : -5) : 0)); }); line(INK, 5);
-    });
-    path((c) => { c.moveTo(hx + 1, -458); c.lineTo(hx + 7, -444); c.lineTo(hx - 2, -443); }); line(DARKSKIN, 4);
-    if (mood === "joy") { path((c) => { c.moveTo(hx - 17, -434); c.quadraticCurveTo(hx, -408, hx + 17, -434); c.closePath(); }); fill("#fff"); line(INK, 4.5); }
-    else { path((c) => { c.moveTo(hx - 12, worried ? -424 : -431); c.quadraticCurveTo(hx, worried ? -434 : -420, hx + 12, worried ? -424 : -431); }); line(INK, 5); }
-    // Ama's headwrap, tied high; Efua's hair with a band
-    if (ama) {
-      path((c) => { c.moveTo(-52, -478); c.bezierCurveTo(-76, -560, -30, -596, 8, -588); c.bezierCurveTo(66, -594, 74, -540, 52, -478); c.quadraticCurveTo(0, -512, -52, -478); }); fill(wrap); line(INK, 7);
-      path((c) => { c.moveTo(6, -560); c.bezierCurveTo(-8, -632, 44, -640, 34, -574); c.bezierCurveTo(88, -618, 108, -566, 30, -548); c.closePath(); }); fill(wrap); line(INK, 7);
-      path((c) => { c.moveTo(-50, -506); c.quadraticCurveTo(-8, -540, 22, -562); c.moveTo(-34, -540); c.quadraticCurveTo(-8, -560, 14, -566); c.moveTo(50, -508); c.quadraticCurveTo(42, -540, 30, -556); }); line(BROWN, 5);
-    } else {
-      oval(0, -548, 47, 40); fill(INK);
-      path((c) => { c.moveTo(-48, -474); c.bezierCurveTo(-54, -530, 54, -530, 48, -474); c.quadraticCurveTo(0, -512, -48, -474); }); fill(INK);
-      path((c) => { c.moveTo(-46, -500); c.quadraticCurveTo(0, -540, 46, -500); }); line(INK, 25); path((c) => { c.moveTo(-46, -500); c.quadraticCurveTo(0, -540, 46, -500); }); line(SUN, 16);
-    }
-    if (o.head) o.head();
-    // the arm in front
-    const [rx, ry] = limb(58, -372, hands[2], hands[3], hands[3] > -372 ? -1 : 1, 82, 27, SKIN, dress);
-    if (o.holds) scope(o.holds, rx, ry);
-  }, x, y, s);
-}
-
-// ---------- the things ----------
-function fridge(x, y, s, r = 0, sy = s) { // stands on x,y; 230 by 400
-  scope(() => {
-    g.beginPath(); g.roundRect(-115, -400, 230, 392, 16); fill(PAPER); line(INK, 9);
-    g.fillStyle = "#d9cdb4"; g.fillRect(74, -390, 34, 372); g.fillStyle = INK; g.fillRect(-111, -262, 222, 8);
-    g.beginPath(); g.roundRect(-92, -340, 14, 58, 7); g.roundRect(-92, -232, 14, 96, 7); fill(INK);
-    g.fillStyle = cloth("Akonta", 3); g.fillRect(-30, -352, 74, 44); g.fillStyle = INK; g.fillRect(-90, -8, 30, 10); g.fillRect(60, -8, 30, 10);
-  }, x, y, s, r, sy);
-}
-function coin(x, y, r, turn) { // a cedi coin, spinning
-  const w = cos(turn), a = max(0.08, abs(w));
-  scope(() => { oval(7 / a, 0, r); fill(BROWN); oval(0, 0, r); fill(SUN); line(INK, r * 0.07); oval(0, 0, r * 0.78); line("#b97f17", r * 0.07);
-    path((c) => { c.arc(r * 0.05, 0, r * 0.36, PI * 0.28, PI * 1.72); }); g.lineCap = "round"; line(INK, r * 0.14); path((c) => { c.moveTo(r * 0.12, -r * 0.56); c.lineTo(-r * 0.08, r * 0.56); }); line(INK, r * 0.1); }, x, y, a, 0, 1);
-}
 function stamp(text, x, y, w, k, r = -0.1) {
   if (k <= 0) return; const s = mix(2.6, 1, inn(k));
   scope(() => { g.globalAlpha = clamp(k * 3); const m = 92; g.beginPath(); g.roundRect(-w / 2, -m, w, m * 2, 10); fill(RED); g.beginPath(); g.roundRect(-w / 2 + 12, -m + 12, w - 24, m * 2 - 24, 4); line(PAPER, 6); word(text, 0, 0, w - 70, 86, PAPER); }, x, y, s, r);
@@ -219,8 +109,7 @@ const SCENES = [
 ];
 
 export function frame(ctx, t, w, h) {
-  g = ctx; tall = w / h < 1.05; W = tall ? 1000 : 1600; H = (W * h) / w; t = min(max(t, 0), LENGTH - 0.001);
-  const k = w / W; g.setTransform(k, 0, 0, k, 0, 0);
+  tall = w / h < 1.05; canvas(ctx, tall ? 1000 : 1600, w, h); t = min(max(t, 0), LENGTH - 0.001);
   const i = CUTS.findIndex((c, n) => t < CUTS[n + 1]), u = t - CUTS[i];
   g.save(); SCENES[i](u, floor(u * 12) / 12); g.restore();
   const near = CUTS.slice(1, -1).find((c) => abs(t - c) < 0.42); if (near && near !== CUTS[3]) sweep((t - near) / 0.84 + 0.5);
@@ -249,7 +138,6 @@ export async function film(host, { still = false } = {}) {
 // Each acts for a few seconds when the reader reaches them, then rests; a tap or a pass of the mouse sets them going again.
 const ACT = 4.8;
 const board = (text, color, k) => scope(() => { g.beginPath(); g.roundRect(-108, -52, 216, 104, 6); fill(PAPER); line(INK, 7); word(text, 0, 0, 168, 54, color); }, 0, 0, k, 0, 1);
-const handset = () => { g.beginPath(); g.roundRect(-17, -36, 34, 64, 8); fill(INK); g.fillStyle = cloth("Akonta", 2); g.fillRect(-11, -29, 22, 44); };
 const PEOPLE = {
   // on the phone to the customer who is latest
   call: (d) => { const talk = floor(d * 4) % 3 && d < ACT;
@@ -267,32 +155,14 @@ const PEOPLE = {
     for (let i = 0; i < 3; i++) { const k = (run * 0.62 + i / 3) % 1, side = floor(run * 0.62 + i / 3) % 2, q = side ? 1 - k : k; coin(mix(74, 326, q), 296 - sin(k * PI) * 270, 30, k * 9 + i); }
     person("ama", 200, 640, 1, { mood: "joy", look: sin(run * 3.2) * 0.9, sway: sin(run * 6.4) * 0.5, hands: [-128, -322 + up(0), 128, -322 + up(PI)] }); },
 };
-// a painted shop with the reader's own name over the door. The shutter goes up and the first customer walks in
-function shop(d, name) {
-  const up = both(at(d, 0.25, 1.3)), own = name && name !== "Akonta", yarn = own ? name : "Akonta", sign = (own ? name : "Your shop").toUpperCase();
-  g.fillStyle = "#0a3b29"; g.fillRect(0, 806, W, 14); // the ground
-  g.fillStyle = BROWN; g.fillRect(96, 214, 808, 596); g.fillStyle = INK; g.fillRect(134, 250, 732, 556);
-  g.save(); g.beginPath(); g.rect(134, 250, 732, 556); g.clip();
-  g.fillStyle = "#c98f1c"; g.fillRect(134, 250, 732, 556);
-  [424, 560].forEach((y) => { g.fillStyle = BROWN; g.fillRect(134, y, 732, 16); }); // shelves
-  [0, 1, 2, 3].forEach((i) => { const x = 166 + i * 62; for (let k = 0; k < 2 + ((i * 7) % 4); k++) { g.fillStyle = cloth(["Ama Serwaa", "Efua Asante", "Kofi Mensah", yarn][i], 2); g.fillRect(x + (k % 2) * 3, 406 - k * 19, 50, 17); } });
-  [0, 1, 2].forEach((i) => { g.beginPath(); g.roundRect(172 + i * 58, 478, 40, 80, 7); fill(INK); g.fillStyle = [LEAF, RED, SUN][i]; g.fillRect(177 + i * 58, 486, 30, 58); });
-  g.beginPath(); g.roundRect(372, 500, 92, 58, 6); fill(RED); line(INK, 5); oval(394, 530, 13); fill(INK); oval(442, 530, 13); fill(INK); // a radio
-  fridge(776, 806, 1.12);
-  const wave = sin(min(d, ACT) * 9) * 18, hello = d > 1.5;
-  person("ama", 560, 850, 0.86, { mood: hello ? "joy" : "glad", look: -0.6, sway: sin(min(d, ACT) * 4) * 0.4, hands: hello ? [-128 - wave * 0.4, -492 + wave, 96, -250] : [-96, -250, 96, -250] });
-  g.fillStyle = BROWN; g.fillRect(392, 640, 284, 170); g.fillStyle = cloth(yarn, 4); g.fillRect(392, 662, 284, 144); g.fillStyle = SUN; g.fillRect(380, 632, 308, 20); g.fillStyle = INK; g.fillRect(380, 650, 308, 5);
-  const low = mix(806, 236, up); g.fillStyle = "#8f8a7c"; g.fillRect(134, 250, 732, low - 250); g.fillStyle = "#6f6a5e"; for (let y = low - 22; y > 240; y -= 26) g.fillRect(134, y, 732, 5); if (up < 1) { g.fillStyle = INK; g.fillRect(134, low - 8, 732, 10); g.fillRect(460, low - 34, 80, 14); }
-  g.restore();
-  // awning in the shop's own cloth, and the signboard
-  g.save(); g.beginPath(); g.moveTo(96, 214); g.lineTo(904, 214); g.lineTo(946, 300); for (let i = 7; i >= 0; i--) { const x = 54 + i * 111.5; g.quadraticCurveTo(x + 55.7, 346, x, 300); } g.closePath(); g.fillStyle = cloth(yarn, 6); g.fill(); line(INK, 8); g.restore();
-  g.fillStyle = INK; g.fillRect(180, 176, 16, 40); g.fillRect(804, 176, 16, 40);
-  g.beginPath(); g.roundRect(70, 20, 860, 166, 8); fill(PAPER); line(INK, 9); g.beginPath(); g.roundRect(88, 38, 824, 130, 4); line(RED, 7); word(sign, 500, 103, 760, 74, own ? GREEN : INK);
-  const walk = at(d, 1.7, 1.9), s = d * 7.4; if (walk > 0) person("efua", mix(-110, 262, out(walk) * 0.35 + walk * 0.65), 846, 0.86, { step: walk < 1 ? s : null, look: 0.8, mood: walk < 1 ? "glad" : "joy", hands: walk < 1 ? [-70 + sin(s) * 40, -240, 70 - sin(s) * 40, -240] : [-96, -250, 128, -440] });
+// the shutter goes up, she waves, and the first customer walks in
+function opening(d, name) {
+  const e = min(d, ACT); g.fillStyle = "#0a3b29"; g.fillRect(0, 806, W, 14);
+  shop({ up: both(at(d, 0.25, 1.3)), name: name === "Akonta" ? "" : name, wave: d > 1.5 ? e : null, sway: e, walk: at(d, 1.7, 1.9), step: d * 7.4 });
 }
 export function act(ctx, kind, d, w, h, name) {
-  g = ctx; W = kind === "shop" ? 1000 : 480; const k = w / W; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.setTransform(k, 0, 0, k, 0, 0);
-  g.save(); kind === "shop" ? shop(d, name) : PEOPLE[kind](d); g.restore();
+  canvas(ctx, kind === "shop" ? 1000 : 480, w, h, true);
+  g.save(); kind === "shop" ? opening(d, name) : PEOPLE[kind](d); g.restore();
 }
 export async function people(canvas, { still = false } = {}) {
   await document.fonts.load(FACE(100)).catch(() => {});
