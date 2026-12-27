@@ -497,6 +497,15 @@ check("waiting: a slow first opening shows the small loom, then the app takes it
   eq(await page.innerText(".opening"), "Opening Akonta…", "words"); ok(await page.evaluate(() => getComputedStyle(document.querySelector(".opening")).opacity === "1"), "the loom doesn't show");
   await page.waitForSelector("#view h1"); eq(await page.locator(".opening").count(), 0, "looms left");
 });
+check("waiting: on a very weak connection the app shows its loom, and the website its words, before any other file arrives", async (page) => {
+  await page.route(/\.(css|js|woff2|webp)$/, async (r) => { await new Promise((x) => setTimeout(x, 2500)); await r.continue().catch(() => {}); });
+  const looks = async (url, sel) => { await page.goto(url, { waitUntil: "commit" }); await page.waitForTimeout(1200); return page.evaluate((s) => { const e = document.querySelector(s), b = e.getBoundingClientRect(); return [performance.getEntriesByType("paint").length > 0, getComputedStyle(e).opacity, b.width > 0 && b.top >= 0 && b.bottom < innerHeight]; }, sel); };
+  const app = page.url(); eq(await looks(app, ".opening .wv"), [true, "1", true], "the app's loom: painted, opacity, on the screen");
+  eq(await looks(new URL("/", app).href, "h1"), [true, "1", true], "the website's words: painted, opacity, on the screen");
+});
+check("older phones: every height that needs a newer browser has a plain one before it", async () => {
+  for (const f of ["index.html", "app/app.css"]) { const bad = fs.readFileSync(path.join(ROOT, f), "utf8").match(/[;{][a-z-]+:[^;{}]*\dsvh[^;{}]*/g).length, fine = fs.readFileSync(path.join(ROOT, f), "utf8").match(/[a-z-]+:[^;{}]*\dvh[^;{}]*;[a-z-]+:[^;{}]*\dsvh/g).length; eq(fine, bad, f); }
+});
 check("waiting: pages and saves that are instant never show it", async (page) => {
   await seed(page); await seenBusy(page); for (const h of ["#/customers", "#/stock", "#/insights", "#/settings", "#/customer/c1"]) await go(page, h);
   await page.click("#pay"); await page.click("#pf [type=submit]"); await page.waitForTimeout(500); eq(await page.evaluate(() => window.busySeen), [], "shown");

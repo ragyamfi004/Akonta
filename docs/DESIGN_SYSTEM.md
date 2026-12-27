@@ -63,6 +63,7 @@ One drawing for every wait (`app/js/wait.js`): a shuttle at work. No spinners, g
 - **On a thing that is busy** (`working(el)`): a strip of cloth pulled along its lower edge. Every button that goes through `once()` has it already.
 - **Where a place is still empty** (`LOOM`): a small loom that keeps weaving, always with words saying what is coming.
 - **Only real waits.** Nothing shows in the first quarter of a second, nothing is held back so that it can be seen, and it stops as soon as the job does.
+- **Before anything else.** The loom's own styles are in `app/index.html`, and `app.css` is linked below the opening screen, so the loom shows on a weak signal while the rest is still coming. Keep it that way.
 - **It isn't a debt.** A loader has no name, amount or red thread, and never stands for a share of anything.
 
 ## What we don't use (26 Dec 2026)

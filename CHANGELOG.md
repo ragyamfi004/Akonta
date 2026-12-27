@@ -4,6 +4,10 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Fixed (27 Dec): no empty dark page on a weak signal
+- The app shows its small loom as soon as the page itself arrives. Before, a phone waited for the whole look of the app first: about 8 seconds of empty screen on a very weak connection.
+- Browsers from before 2022-23 that don't know the newer screen height (`svh`) get a plain one, so the website's opening doesn't fold away there.
+
 ### Changed (27 Dec): quick with hundreds of customers
 - Customers, Stock, Reminders, Home and Insights open much sooner in a big shop. Each sale now takes its own payments from piles sorted once, instead of reading every payment in the shop.
 - Cloths are drawn a few at a time while the phone is idle, folded cloths with the same yarn share one picture, and rows far down a list are worked out only when they come near the screen.

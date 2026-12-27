@@ -39,8 +39,8 @@ p{margin:0}
 .nav .go{font-weight:650;color:var(--gold)}
 
 /* hero: a tall block; the 3D stays pinned while you scroll through two beats */
-.hero{position:relative;height:230svh}
-.pin{position:sticky;top:0;height:100svh;overflow:clip}
+.hero{position:relative;height:230vh;height:230svh}
+.pin{position:sticky;top:0;height:100vh;height:100svh;overflow:clip}
 .bg3d,#hero3d{position:absolute;inset:0;width:100%;height:100%;display:block}
 .pin .wrap{position:relative;height:100%;pointer-events:none}
 .beat-copy{position:absolute;left:24px;top:50%;translate:0 -46%;width:min(520px,44vw);will-change:opacity,transform}
@@ -54,7 +54,7 @@ p{margin:0}
 .beat-copy small{min-height:3em}
 /* a still of the 3D's first moment, in the very same place, shown until the 3D is ready (and for good on phones without it) */
 .poster{position:absolute;inset:0;clip-path:inset(0 0 0 calc(max(24px,50% - 566px) + min(500px,44vw) + 30px))}
-.poster img{position:absolute;top:0;left:69%;height:100%;width:auto;max-width:none;translate:-50%}
+.poster img{position:absolute;top:0;left:69%;height:100%;width:auto;max-width:none;transform:translateX(-50%)}
 #hero3d{visibility:hidden}.live #hero3d{visibility:visible}.live .poster{display:none}
 
 /* Ama's notebook: a real page, dark ink on paper, with what goes wrong written beside each line */
@@ -71,7 +71,7 @@ p{margin:0}
 .size{margin-top:34px;max-width:46em;color:#544a3b}
 
 /* one debt, as a short drawn film (website/src/film.js). Its room is kept, so nothing jumps when it arrives */
-.film{background:var(--dark);position:relative}.film canvas{display:block;width:min(100%,calc((100svh - 150px)*16/9));height:auto;aspect-ratio:16/9;margin:0 auto;background:var(--gold);cursor:pointer}
+.film{background:var(--dark);position:relative}.film canvas{display:block;width:min(100%,calc((100vh - 150px)*16/9));width:min(100%,calc((100svh - 150px)*16/9));height:auto;aspect-ratio:16/9;margin:0 auto;background:var(--gold);cursor:pointer}
 .film .wrap{display:flex;justify-content:space-between;align-items:center;gap:20px;min-height:76px}.film h2{font-size:clamp(18px,2vw,24px)}
 .film button{flex:none;min-height:46px;padding:0 18px;border:2px solid var(--gold);border-radius:6px;background:none;color:var(--gold);font:650 16px Archivo,system-ui,sans-serif;cursor:pointer}.film button:hover{background:var(--gold);color:var(--dark)}
 @media (max-width:600px){.film canvas{width:100%;aspect-ratio:4/5}}
