@@ -54,7 +54,7 @@ python3 -m http.server 8000 # then visit http://localhost:8000/app/
 ```text
 akonta/
 ├── index.html              the website (front page), with the 3D scroll story
-├── website/src/            the 3D scene's source (three.js); `npm run build` makes assets/site/hero.js
+├── website/src/            the 3D scene's source (plain WebGL, no library); `npm run build` makes assets/site/hero.js
 ├── app/                    the Akonta app (offline web app)
 │   ├── index.html  app.css  sw.js  manifest.webmanifest
 │   └── js/                 main (screens), ledger, db (storage), insights (records to engine inputs),

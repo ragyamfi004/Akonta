@@ -6,7 +6,7 @@ import { models } from "./models.js";
 
 // everyone gets a 3D body where the phone can draw one. If the pictures then come too slowly, the bodies are drawn less finely, and if
 // that isn't enough the flat drawings take over, so the page never waits for them
-try { bring(models()); } catch { bring(null); }
+const cast = models().then(bring, () => bring(null));
 let late = 0;
 const pace = (gone) => { if (!solid) return; late = max(0, late + (gone > 55 ? 1 : -0.5)); if (late > 10) { late = 0; if (solid.detail > 0.6) solid.detail = 0.6; else bring(null); } };
 const beat12 = (t) => (solid ? t : floor(t * 12) / 12); // flat drawings move at 12 pictures a second, as in a drawn film; bodies move freely
@@ -125,7 +125,7 @@ export function frame(ctx, t, w, h) {
 
 export async function film(host, { still = false } = {}) {
   const canvas = host.querySelector("canvas"), button = host.querySelector("button"), ctx = canvas.getContext("2d", { alpha: false });
-  await document.fonts.load(FACE(100)).catch(() => {});
+  await Promise.all([cast, document.fonts.load(FACE(100)).catch(() => {})]);
   let t = still ? LENGTH - 0.5 : 0, last = 0, playing = !still, seen = false, raf = 0;
   const draw = () => frame(ctx, t, canvas.width, canvas.height);
   const size = () => { const b = canvas.getBoundingClientRect(), d = min(devicePixelRatio || 1, 2, 1600 / b.width); const w = round(b.width * d), h = round(b.height * d); if (w && (w !== canvas.width || h !== canvas.height)) { canvas.width = w; canvas.height = h; draw(); } };
@@ -173,7 +173,7 @@ export function act(ctx, kind, d, w, h, name) {
   g.save(); kind === "shop" ? opening(d, name) : PEOPLE[kind](d); g.restore();
 }
 export async function people(canvas, { still = false } = {}) {
-  await document.fonts.load(FACE(100)).catch(() => {});
+  await Promise.all([cast, document.fonts.load(FACE(100)).catch(() => {})]);
   const ctx = canvas.getContext("2d"), kind = canvas.dataset.who, root = document.documentElement; let t = still ? ACT : 0, last = 0, seen = false, raf = 0, begun = still, was = -1;
   const draw = () => { act(ctx, kind, kind === "shop" ? floor(t * 24) / 24 : beat12(t), canvas.width, canvas.height, root.dataset.shop); };
   const size = () => { const b = [canvas.clientWidth, canvas.clientHeight], q = min(devicePixelRatio || 1, 2), w = round(b[0] * q), h = round(b[1] * q); if (w && (w !== canvas.width || h !== canvas.height)) { canvas.width = w; canvas.height = h; draw(); } };

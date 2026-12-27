@@ -1,22 +1,15 @@
 // Ama, Efua, the fridge and the coin as real 3D models. They are modelled in code and drawn by the phone's graphics chip, with no 3D
 // library and nothing to download but this file. film.js decides where everyone stands and what they do; this only gives them bodies.
 // Where 3D isn't available, or turns out slow, models() gives nothing (or rest() is called) and the drawn people carry on.
-import { g, GOLD, SUN, GREEN, RED, PAPER, INK, BROWN, PI, TAU, sin, cos, min, max, abs, hypot, clamp, mix, coin, handset, scope, bring } from "../../app/js/folk.js";
+import { g, W, H, canvas, restore, GOLD, SUN, GREEN, RED, PAPER, INK, BROWN, PI, TAU, sin, cos, min, max, abs, hypot, clamp, mix, coin, handset, scope, bring } from "../../app/js/folk.js";
 import { drawCloth } from "../../app/js/cloth.js";
+import { mul, place, turnX, turnY, turnZ, all, sub, cross, unit, program, context, wait } from "./shapes.js";
 
 const SKIN = "#7a4323", SHADE = "#623318", LIP = "#5e2018", HAIR = "#1d1511", SHOE = "#33200f", FAR = 2200;
-const rgb = (hex) => [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2);
+const paints = {}, rgb = (hex) => (paints[hex] ||= [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2));
 
-// ---------- small matrices: three directions and a place, as 16 numbers ----------
-const mul = (a, b) => { const m = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) m[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return m; };
-const place = (x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) => new Float32Array([sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sz, 0, x, y, z, 1]);
-const turnY = (a) => new Float32Array([cos(a), 0, -sin(a), 0, 0, 1, 0, 0, sin(a), 0, cos(a), 0, 0, 0, 0, 1]);
-const turnX = (a) => new Float32Array([1, 0, 0, 0, 0, cos(a), sin(a), 0, 0, -sin(a), cos(a), 0, 0, 0, 0, 1]);
-const turnZ = (a) => new Float32Array([cos(a), sin(a), 0, 0, -sin(a), cos(a), 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
-const all = (...m) => m.reduce(mul);
 const go = (m, [x, y, z]) => [0, 1, 2].map((i) => m[i] * x + m[4 + i] * y + m[8 + i] * z + m[12 + i]);
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const unit = (a) => { const l = hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, lerp = (a, b, k) => a.map((v, i) => mix(v, b[i], k));
+const lerp = (a, b, k) => a.map((v, i) => mix(v, b[i], k));
 
 // ---------- shapes: any surface that can be written as f(u, v) ----------
 function surface(f, nu, nv, ru = 1, rv = 1) {
@@ -33,12 +26,13 @@ const ball = (bump = () => 1, nu = 22, nv = 16) => surface((u, v) => { const a =
 const ring = (r, n = 28) => surface((u, v) => { const a = u * TAU, b = -v * TAU; return [sin(a) * (1 + r * cos(b)), r * sin(b), cos(a) * (1 + r * cos(b))]; }, n, 8);
 const curve = (pts, v) => { const k = v * (pts.length - 1), i = min(pts.length - 2, Math.floor(max(0, k))), t = k - i, p = (n) => pts[max(0, min(pts.length - 1, n))]; return pts[0].map((_, c) => { const a = p(i - 1)[c], b = p(i)[c], d = p(i + 1)[c], e = p(i + 2)[c]; return b + 0.5 * t * (d - a + t * (2 * a - 5 * b + 4 * d - e + t * (3 * (b - d) + e - a))); }); };
 const spun = (profile, folds, ru, rv, nu = 44, nv = 14) => surface((u, v) => { const [r, y] = curve(profile, v), a = u * TAU, k = r * (1 + folds * (1 - v) ** 1.4 * sin(a * 9)); return [sin(a) * k, y, cos(a) * k]; }, nu, nv, ru, rv);
-// a tube through points [x, y, z, radius]; the arms and legs are made afresh for every picture
-function tube(pts, nu = 14, nv = 16, ru = 1, rv = 1) {
-  const v = new Float32Array((nu + 1) * (nv + 1) * 8); let o = 0;
+// a tube through points [x, y, z, radius]; the arms and legs are made afresh for every picture, so this is written to be quick
+const rounds = {}, circle = (n) => (rounds[n] ||= Array.from({ length: n + 1 }, (_, i) => [sin((i / n) * TAU), cos((i / n) * TAU)]));
+function tube(pts, nu = 14, nv = 16, ru = 1, rv = 1, v = new Float32Array((nu + 1) * (nv + 1) * 8)) {
+  const c = circle(nu); let o = 0;
   for (let j = 0; j <= nv; j++) {
-    const b = j / nv, p = curve(pts, b), d = unit(sub(curve(pts, min(1, b + 0.02)), curve(pts, max(0, b - 0.02)))), x = unit(cross(d, abs(d[2]) > 0.9 ? [0, 1, 0] : [0, 0, 1])), z = cross(x, d);
-    for (let i = 0; i <= nu; i++) { const a = (i / nu) * TAU, n = [0, 1, 2].map((c) => x[c] * sin(a) + z[c] * cos(a)); v.set([p[0] + n[0] * p[3], p[1] + n[1] * p[3], p[2] + n[2] * p[3], ...n, (i / nu) * ru, b * rv], o); o += 8; }
+    const b = j / nv, p = curve(pts, b), d = unit(sub(curve(pts, min(1, b + 0.02)), curve(pts, max(0, b - 0.02)))), x = unit(cross(d, abs(d[2]) > 0.9 ? [0, 1, 0] : [0, 0, 1])), z = cross(x, d), r = p[3];
+    for (let i = 0; i <= nu; i++) { const [s, k] = c[i], a = x[0] * s + z[0] * k, e = x[1] * s + z[1] * k, f = x[2] * s + z[2] * k; v[o] = p[0] + a * r; v[o + 1] = p[1] + e * r; v[o + 2] = p[2] + f * r; v[o + 3] = a; v[o + 4] = e; v[o + 5] = f; v[o + 6] = (i / nu) * ru; v[o + 7] = b * rv; o += 8; }
   }
   return { v, i: grid(nu, nv) };
 }
@@ -62,11 +56,10 @@ vec3 c=base*light+look.y*s*pow(max(dot(n,h),0.),look.z)*vec3(1.,.93,.8);
 float r=pow(1.-max(n.z,0.),3.);c+=r*(.10+base*.55)*smoothstep(-.6,.6,n.x+n.y*.5);
 c=c*(1.+c*.12)/(1.+c*.42);o=vec4(pow(c,vec3(1./2.2)),1.);}`;
 
-export function models() {
+export async function models() {
   const el = document.createElement("canvas"); el.width = el.height = 16;
-  const gl = el.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true, failIfMajorPerformanceCaveat: true, powerPreference: "low-power" }); if (!gl) return null;
-  const prog = gl.createProgram(); for (const [k, s] of [[gl.VERTEX_SHADER, V], [gl.FRAGMENT_SHADER, F]]) { const h = gl.createShader(k); gl.shaderSource(h, s); gl.compileShader(h); gl.attachShader(prog, h); }
-  gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null; gl.useProgram(prog);
+  const gl = context(el, { powerPreference: "low-power" }); if (!gl) return null;
+  const prog = await program(gl, V, F); gl.useProgram(prog);
   const U = {}; ["m", "nm", "view", "sun", "dark", "col", "L", "look", "tex", "shade"].forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
   // the light comes over the reader's left shoulder
   const L = unit([-0.5, 0.72, 0.62]), X = unit(cross([0, 1, 0], L)), Y = cross(L, X); gl.uniform3fv(U.L, L); gl.uniformMatrix3fv(U.sun, false, [X[0], Y[0], -L[0], X[1], Y[1], -L[1], X[2], Y[2], -L[2]]); gl.uniform1i(U.tex, 0); gl.uniform1i(U.shade, 1);
@@ -80,7 +73,7 @@ export function models() {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.i, gl.STATIC_DRAW); mesh.n = mesh.i.length; return mesh;
   };
   const limbs = {}; // one set of buffers for each arm, leg and sleeve, filled again for every picture
-  const bend = (key, pts, ...size) => { const t = tube(pts, ...size), k = limbs[key]; if (!k) return (limbs[key] = upload(t, true)); gl.bindBuffer(gl.ARRAY_BUFFER, k.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, t.v); return k; };
+  const bend = (key, pts, nu, nv, ru, rv) => { const k = limbs[key], t = tube(pts, nu, nv, ru, rv, k?.v); if (!k) return (limbs[key] = upload(t, true)); gl.bindBuffer(gl.ARRAY_BUFFER, k.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, t.v); return k; };
   const textures = {}, texture = (key, w, h, paint) => (textures[key] ||= (() => { const c = document.createElement("canvas"); c.width = w; c.height = h; paint(c.getContext("2d")); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); return t; })());
   const woven = (name) => texture(name, 320, 320, (c) => drawCloth(c, name, { cols: 40, rows: 40, s: 8 }));
 
@@ -107,7 +100,8 @@ export function models() {
   const dotSign = (a, b, c) => { const d = cross(a, b); return d[0] * c[0] + d[1] * c[1] + d[2] * c[2] < 0 ? -1 : 1; };
 
   // ---------- the shapes everyone shares ----------
-  const M = {}, mesh = (k, f) => (M[k] ||= upload(f()));
+  const M = {}, LATER = {}; let room = Infinity; // while they are being dressed, only a shape or two is made before the page gets its turn
+  const mesh = (k, f) => { if (!M[k]) { if (room-- <= 0) throw LATER; M[k] = upload(f()); } return M[k]; };
   const sphere = mesh("ball", () => ball(undefined, 20, 14)), pea = mesh("pea", () => ball(undefined, 10, 8));
   const wide = [46, 55, 47]; // the head, and how far forward its face is at a point
   const headShape = (u, v) => { const a = u * TAU, b = (v - 0.5) * PI, low = max(0, -sin(b)), w = 1 - 0.2 * low ** 2.2; return [sin(a) * cos(b) * wide[0] * w, sin(b) * wide[1], cos(a) * cos(b) * wide[2] * (1 - 0.1 * low * low)]; };
@@ -194,12 +188,19 @@ export function models() {
     return true;
   }
 
+  // the fridge itself never moves, so it is drawn once for each size and that picture is slid and tipped about
+  const kept = new Map();
   function fridge(x, y, s, r, sy) {
+    const t = g.getTransform(), k = hypot(t.a, t.b) * s * out.detail, key = Math.ceil(k * 100); let p = kept.get(key);
+    if (!p) { if (kept.size > 3) kept.clear(); p = document.createElement("canvas"); p.width = max(1, Math.ceil(320 * k)); p.height = max(1, Math.ceil(434 * k)); const back = [g, W, H]; canvas(p.getContext("2d"), 320, p.width, p.height); g.translate(160, 420); model(); restore(...back); if (key > 20) kept.set(key, p); }
+    scope(() => g.drawImage(p, -160, -420, 320, 434), x, y, s, r, sy); return true;
+  }
+  function model() {
     const m = mul(turnY(-0.36), place(0, 0, 0, 0.9, 1, 0.9)), grey = { shine: 0.8, tight: 50 };
     add(mesh("fridge", () => box(115, 196, 74, 14)), mul(m, place(0, 204, 0)), PAPER, { shine: 0.35, tight: 36 }); add(mesh("seam", () => box(116.5, 3, 75.5, 2)), mul(m, place(0, 262, 0)), "#3a3226");
     [[311, 27], [184, 46]].forEach(([yy, h]) => add(sphere, mul(m, place(-90, yy, 82, 6.5, h, 7)), "#8d8674", grey));
     add(mesh("patch", () => surface((u, v) => [(u - 0.5) * 84, (v - 0.5) * 50, 0], 1, 1, 0.84, 0.5)), mul(m, place(12, 330, 75.5)), null, { tex: woven("Akonta") }); [-80, 80].forEach((q) => add(sphere, mul(m, place(q, 5, 40, 16, 8, 16)), INK));
-    scope(() => { show(-160, -14, 160, 420); }, x, y, s, r, sy); return true;
+    show(-160, -14, 160, 420);
   }
   const minted = () => texture("coin", 256, 256, (c) => { const old = c; old.fillStyle = SUN; old.fillRect(0, 0, 256, 256); old.lineCap = "round"; old.strokeStyle = "#b97f17"; old.lineWidth = 9; old.beginPath(); old.arc(128, 128, 98, 0, TAU); old.stroke(); old.strokeStyle = INK; old.lineWidth = 18; old.beginPath(); old.arc(134, 128, 46, PI * 0.28, PI * 1.72); old.stroke(); old.lineWidth = 13; old.beginPath(); old.moveTo(143, 57); old.lineTo(118, 199); old.stroke(); });
   function spin(x, y, r, turn) {
@@ -208,5 +209,11 @@ export function models() {
     [0, PI].forEach((f) => add(mesh("side", () => { const q = surface((u, v) => { const a = u * TAU; return [sin(a) * v * 90, cos(a) * v * 90, 9]; }, 36, 2); for (let i = 0; i < q.v.length; i += 8) { q.v.set([0, 0, 1], i + 3); q.v[i + 6] = q.v[i] / 200 + 0.5; q.v[i + 7] = q.v[i + 1] / 200 + 0.5; } return q; }), mul(m, turnY(f)), null, { ...gold, tex: minted() }));
     scope(() => { show(-112, -112, 112, 112, false); }, x, y, r / 100); return true;
   }
-  Object.assign(out, { person, fridge, coin: spin }); el.addEventListener("webglcontextlost", () => bring(null)); return out;
+  Object.assign(out, { person, fridge, coin: spin }); el.addEventListener("webglcontextlost", () => bring(null));
+  // everyone is dressed once, out of sight and a piece at a time, so the first time they are seen costs nothing extra
+  const slip = document.createElement("canvas"); slip.width = 60; slip.height = 90; const c = slip.getContext("2d");
+  const dress = async (f) => { for (let done = false; !done; await wait()) { room = 2; canvas(c, 480, 60, 90); try { f(); done = true; } catch (e) { parts = []; if (e !== LATER) throw e; } } };
+  for (const who of ["ama", "efua"]) { await dress(() => woven(who === "ama" ? "Akonta" : "Efua Asante")); for (const mood of ["glad", "joy", "worried"]) await dress(() => person(who, 240, 640, 1, { mood, holds: mood === "glad" ? handset : null })); }
+  await dress(() => fridge(240, 640, 1, 0)); await dress(() => spin(240, 300, 50, 0)); room = Infinity; if (gl.isContextLost()) return null;
+  return out;
 }

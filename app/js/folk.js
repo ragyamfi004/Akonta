@@ -16,6 +16,7 @@ export let g, W, H;
 export let solid = null; export const bring = (models) => { solid = models; };
 const cloths = new Map(), words = new Map();
 export function canvas(ctx, units, w, h, clear) { g = ctx; W = units; H = (W * h) / w; const k = w / W; if (clear) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); } g.setTransform(k, 0, 0, k, 0, 0); }
+export function restore(ctx, w, h) { g = ctx; W = w; H = h; } // back to the picture that was being painted
 export const scope = (fn, x = 0, y = 0, s = 1, r = 0, sy = s) => { g.save(); g.translate(x, y); g.rotate(r); g.scale(s, sy); fn(); g.restore(); };
 export const fill = (c) => { g.fillStyle = c; g.fill(); }, line = (c, w) => { g.strokeStyle = c; g.lineWidth = w; g.stroke(); };
 export const poly = (...p) => { g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); };

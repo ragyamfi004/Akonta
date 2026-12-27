@@ -4,6 +4,11 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Changed (27 Dec): a lighter website
+- The gold cedi, its cloth and the 3D phone are drawn by Akonta's own code (7 KB compressed) in place of a general 3D library (152 KB). On a slow phone the opening no longer freezes, and the 3D arrives about two seconds sooner on a slow connection.
+- Left alone, the opening draws 30 pictures a second, and every frame again as soon as the reader moves. Phones that would have to draw 3D with their processor keep the still picture.
+- Ama and Efua are prepared a piece at a time before they are reached, and the fridge is drawn once and reused.
+
 ### Changed (27 Dec): Ama and Efua in 3D
 - On the website Ama, Efua, the fridge and the coins are now 3D models, in the film, beside the app's pictures and at the shop. They keep their cloth and everything they do. Ama's headwrap is tied in a pleated fan.
 - They are modelled in code and drawn without a 3D library: 8 KB more to fetch, and only when the reader gets near them. They rest when nothing is happening.
