@@ -29,18 +29,18 @@ const read = (el) => { const v = Number(String(el.value).replace(/[^\d.]/g, ""))
 const gh = (x) => `GH₵${money(x)}`, plus = (x) => `+ ${money(x)}`, plain = (x) => money(x);
 let lines = [], lastSafe = null, added = !moving; // the four lines of the sum, and whether the reader has seen it add up
 function sum() {
-  const cost = read(f.cost), price = read(f.price), count = Number(f.months.value), target = Number(f.profit.value) / 100;
-  $("monthsOut").textContent = count === 0 ? "pays now" : count === 1 ? "1 month" : `${count} months`; $("profitOut").textContent = `${f.profit.value}%`;
-  $("wLabel").textContent = count ? `Waiting ${count === 1 ? "1 month" : `up to ${count} months`} for the money, at 12% a year` : "No waiting: they pay now"; $("pLabel").textContent = `The ${f.profit.value}% profit you want`;
+  const cost = read(f.cost), price = read(f.price), months = Number(f.months.value), target = Number(f.profit.value) / 100;
+  $("monthsOut").textContent = months === 0 ? "pays now" : months === 1 ? "1 month" : `${months} months`; $("profitOut").textContent = `${f.profit.value}%`;
+  $("wLabel").textContent = months ? `Waiting ${months === 1 ? "1 month" : `up to ${months} months`} for the money, at 12% a year` : "No waiting: they pay now"; $("pLabel").textContent = `The ${f.profit.value}% profit you want`;
   if (!cost) { $("verdict").textContent = "Type what you paid."; return; }
-  const base = cost * (1 + target), wait = waitingCost(base, 0, count, 0.12), safe = lowestSafePrice({ cost, targetMargin: target, deposit: 0, count, yearlyRate: 0.12 }).answer;
+  const base = cost * (1 + target), wait = waitingCost(base, 0, months, 0.12), safe = lowestSafePrice({ cost, targetMargin: target, deposit: 0, count: months, yearlyRate: 0.12 }).answer;
   lines = [[$("sCost"), cost, gh], [$("sProfit"), cost * target, plus], [$("sWait"), wait, plus], [$("sAll"), base + wait, plain]];
   for (const [el, x, show] of lines) { still(el); el.textContent = show(x); }
   $("sSafe").style.minWidth = "";
   if (moving && added && lastSafe !== null && lastSafe !== safe) count($("sSafe"), safe, (x) => `GH₵${whole(Math.round(x))}`, lastSafe, 260); else { still($("sSafe")); $("sSafe").textContent = `GH₵${whole(safe)}`; }
   lastSafe = safe;
   const v = $("verdict"); if (!price) { v.textContent = "Type your price to check it."; return; }
-  const real = profitCheck({ cost, price, deposit: 0, count, targetMargin: target, yearlyRate: 0.12 }).answer; // what is left once the wait is counted
+  const real = profitCheck({ cost, price, deposit: 0, count: months, targetMargin: target, yearlyRate: 0.12 }).answer; // what is left once the wait is counted
   v.className = real < 0 ? "bad" : real >= cost * target - 0.005 ? "ok" : "";
   v.textContent = real < 0 ? `At GH₵${whole(price)} you lose GH₵${whole(roundMoney(-real))}.` : real >= cost * target - 0.005 ? `GH₵${whole(price)} works. You keep GH₵${whole(roundMoney(real))}.` : `At GH₵${whole(price)} you keep only GH₵${whole(roundMoney(real))}.`;
 }

@@ -4,6 +4,9 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Fixed (27 Dec)
+- Website: "Try it with something you sell" answers new numbers again after the sum has added itself up on screen.
+
 ### Changed (27 Dec): signing up is opening your shop
 - A painted shop front stands above the sign-up and sign-in screens. The shutter rises as the form is filled in, the sign and the awning's cloth follow the shop name as it is typed, and on "Your account is ready" the shop opens and the first customer walks in.
 - The gold coin is the lock on the shutter: it turns while Akonta works, and a wrong password rattles it. Signed out, the shutter is down with a Closed sign. On a new phone the shutter lifts as the book arrives.
