@@ -424,6 +424,12 @@ check("website: every part has moved into place by the end, and the sum is right
   eq(await page.evaluate(() => [document.querySelectorAll(".wait").length, document.querySelectorAll(".act").length]), [0, 0], "left unfinished");
   eq(await page.evaluate(() => ["sCost", "sProfit", "sWait", "sAll", "sSafe"].map((i) => document.getElementById(i).textContent)), ["GH₵1,450.00", "+ 217.50", "+ 41.69", "1,709.19", "GH₵1,750"], "the sum");
 });
+check("website: the sum still answers after it has added itself up", async (page) => {
+  await site(page); await scrollDown(page); await page.locator("#sSafe").scrollIntoViewIfNeeded(); await page.waitForTimeout(3600);
+  const read = () => page.evaluate(() => [document.body.innerText.match(/(At GH₵[\d,.]+ you keep only GH₵[\d,.]*\d|GH₵[\d,.]+ works)/)?.[0], document.getElementById("sSafe").textContent]);
+  await page.fill("[name=cost]", "100"); await page.fill("[name=price]", "105"); await page.waitForTimeout(600); eq(await read(), ["At GH₵105 you keep only GH₵2.38", "GH₵120"], "at 105");
+  await page.fill("[name=price]", "130"); await page.waitForTimeout(400); eq((await read())[0], "GH₵130 works", "at 130");
+});
 check("website: with less motion asked for, everything is there and still", async (page) => {
   await page.emulateMedia({ reducedMotion: "reduce" }); await site(page); eq(await page.evaluate(() => [document.documentElement.classList.contains("moves"), document.querySelectorAll(".wait").length]), [false, 0], "moving");
 });
