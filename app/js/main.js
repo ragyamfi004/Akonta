@@ -1,6 +1,7 @@
 // Akonta app: a tiny hash router and one function per screen. Plain JS, no framework (decision 4).
 import { cover, edge, yarnClass } from "./cloth.js";
 import { loom, shopLoom, saleLoom, customerShare, share, folds, weeksLoom, weaveAll } from "./loom.js";
+import { working, LOOM, SOON } from "./wait.js";
 import * as db from "./db.js";
 import * as lock from "./lock.js";
 import { CONTACT, privacyText, termsText } from "./legal.js";
@@ -68,8 +69,10 @@ const once = (job) => {
     e?.preventDefault?.();
     if (busy) return;
     busy = true;
+    // the button that was tapped shows it, if the job takes long enough to notice
+    const rest = working(e?.submitter || (e?.type === "submit" ? e.target.querySelector("[type=submit]") : e?.currentTarget));
     let done = false;
-    try { done = (await job(e)) === true; } catch (err) { failed(err); }
+    try { done = (await job(e)) === true; } catch (err) { failed(err); } finally { rest(); }
     if (!done) busy = false;
   };
 };
@@ -156,7 +159,7 @@ function pinPad({ title, sub = "", cancel = true, check = null }) {
       pin += k; dots(); box.querySelector(".pinerr").textContent = "";
       if (pin.length < 4) return;
       if (!check) return done(pin);
-      busy = true; const msg = await check(pin); busy = false;
+      busy = true; const rest = working(box.querySelector(".dots")), msg = await check(pin).finally(rest); busy = false;
       if (msg === true) return done(pin);
       box.querySelector(".pinerr").textContent = msg; box.querySelector(".dots").classList.add("shake");
       setTimeout(() => { box.querySelector(".dots")?.classList.remove("shake"); pin = ""; dots(); }, 450);
@@ -1536,7 +1539,8 @@ async function itemSheet(it, start = {}) {
     showPhoto();
     const fromFile = async (e) => {
       const file = e.target.files[0]; e.target.value = ""; if (!file) return;
-      try { photo = await shrinkImage(file); credit = null; showPhoto(); $("#itPics", el).innerHTML = ""; } catch (err) { toast(err.message); }
+      const rest = working($("#itPhoto", el));
+      try { photo = await shrinkImage(file); credit = null; showPhoto(); $("#itPics", el).innerHTML = ""; } catch (err) { toast(err.message); } finally { rest(); }
     };
     $("#itCam", el).addEventListener("change", fromFile);
     $("#itGal", el).addEventListener("change", fromFile);
@@ -1544,7 +1548,7 @@ async function itemSheet(it, start = {}) {
       const term = f.name.value.trim(), box = $("#itPics", el);
       if (!term) { $("#iterr", el).textContent = "Type the item's name first, then find a picture."; return; }
       if (!navigator.onLine) { box.innerHTML = `<p class="hint">Finding pictures needs internet. You can take a photo instead.</p>`; return; }
-      box.innerHTML = `<p class="hint">Looking for “${esc(term)}”…</p>`;
+      box.innerHTML = `<div class="weaves" role="status">${LOOM}<p>Looking for “${esc(term)}”…</p></div>`;
       let pics;
       try { pics = await findPictures(term); } catch (err) { box.innerHTML = `<p class="hint">${esc(err.message && !/fetch/i.test(err.message) ? err.message : "Couldn't reach the picture search. Check your internet.")}</p>`; return; }
       if (!pics.length) { box.innerHTML = `<p class="hint">No pictures found for “${esc(term)}”. Try a shorter name, or take a photo.</p>`; return; }
@@ -1555,9 +1559,9 @@ async function itemSheet(it, start = {}) {
         if (!box.querySelector(".picgrid button")) box.innerHTML = `<p class="hint">The pictures couldn't load. Try again in a few minutes, or take a photo.</p>`;
       }));
       box.querySelectorAll("[data-pic]").forEach((b) => b.addEventListener("click", async () => {
-        const p = pics[+b.dataset.pic]; b.classList.add("busy");
+        const p = pics[+b.dataset.pic], rest = working(b); b.classList.add("busy");
         try { photo = await keepPicture(p.thumb); credit = p.credit; showPhoto(); box.innerHTML = ""; }
-        catch { b.classList.remove("busy"); toast("Couldn't save that picture. Try another one."); }
+        catch { rest(); b.classList.remove("busy"); toast("Couldn't save that picture. Try another one."); }
       }));
     });
     f.addEventListener("submit", once(async () => {
@@ -1719,7 +1723,7 @@ function mountSettings(m) {
     await db.patchSettings({ backupLock: null, backupOpen: true }); await db.logChange("Backup password removed", "New backup files open without a password"); toast("Password removed"); render();
   });
   $("#imp")?.addEventListener("change", async (e) => {
-    const file = e.target.files[0]; e.target.value = ""; if (file) restoreSheet(file);
+    const file = e.target.files[0]; e.target.value = ""; if (file) restoreSheet(file).finally(working($('label[for="imp"]')));
   });
   $("#sample2")?.addEventListener("click", once(async () => { await sampleShop("Sample shop loaded"); location.hash = "#/"; return true; }));
   $("#wipe")?.addEventListener("click", once(async () => {
@@ -1845,11 +1849,14 @@ async function render() {
   if (route[1] !== "gate" && route[1] !== "open" && await account.locked()) { location.hash = "#/welcome"; return; }
   if (!hash.startsWith("#/remind")) tone = null;
   let html, broken = false;
+  // most pages are made from what is on the phone; the few that ask the internet first say so along the top
+  const slow = setTimeout(() => { if (mine === turn) document.body.classList.add("fetching"); }, SOON);
   try { html = await route[2](match); }
   catch (e) { // one page failing must not leave a blank app
     console.error(e); broken = true;
     html = `<div class="top"><a class="iconbtn" href="#/" aria-label="Back">${ico("back")}</a><h1>This page didn't open</h1></div><div class="empty">Your records are still on this phone. Close Akonta and open it again. If it keeps happening, use “Report a problem” in Settings.</div>`;
   }
+  finally { clearTimeout(slow); if (mine === turn) document.body.classList.remove("fetching"); }
   if (mine !== turn || !html) return; // an empty page means: go to another one instead
   shownDay = todayISO(); keepPlace();
   const changed = hash !== lastRoute, turned = deep(hash) - deep(lastRoute);
@@ -1899,8 +1906,11 @@ addEventListener("keydown", (e) => { if (e.key === "/" && !/INPUT|TEXTAREA|SELEC
 function startSyncing() {
   if (!online.ready) return;
   // the line on Home changes by itself; the page is only redrawn when another phone's records arrived
-  let drawn = "";
+  let drawn = "", first = false;
   sync.onState((st) => {
+    const copying = st.busy && !st.last, over = first && !st.busy; first = copying || (first && st.busy);
+    if (over && location.hash === "#/settings/online" && quiet()) render(); // the first copy has just finished
+    $("#syncline")?.classList.toggle("busy", copying);
     const el = $("#syncline"); if (!el) return;
     const text = account.line(st); if (text === drawn && $("span", el).textContent === text) return;
     drawn = text; $("span", el).textContent = text; el.classList.toggle("wait", !!(st.waiting || st.needsSignIn));

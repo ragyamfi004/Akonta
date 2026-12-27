@@ -162,6 +162,22 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px 28px;flex-wrap:
 @keyframes woven{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
 @keyframes roll{from{transform:translateX(-420px) rotate(-1.3turn)}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.busyline{position:relative;overflow:clip}
+.busyline::before,.busyline::after{content:"";position:absolute;inset:auto 0 0;height:8px;pointer-events:none}
+.busyline::before{background:#2a1409}
+.busyline::after{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='8'%3E%3Cellipse cx='12' cy='4' rx='11' ry='3' fill='%23f3ead7' stroke='%235a2a14' stroke-width='2'/%3E%3C/svg%3E") 100% 0 no-repeat,url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAKAgMAAAC79PTDAAAADFBMVEXz6tfywU4OTTbEPSjiR0LdAAAAc0lEQVR42mNcuTaEgYHB4cIHBqY/8xkYGP4zHGBgYPnEsfsDQ8D/36sZmE4IfQ0N/fCHNTSUoYb5/v//oVfr//9nYoADZsV7j/9dEzM48e4ak8U77tWrBVh+r17NwvfDlYHhPyNrKAMTSyIDAwMjgwMDAwBU5ieLYiMiRwAAAABJRU5ErkJggg==) 0 0/40px 10px repeat-x content-box;padding-right:22px;box-sizing:border-box;image-rendering:pixelated;animation:carry 1.3s linear infinite}
+@keyframes carry{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.wv{position:relative;width:90px;height:96px;overflow:hidden;border-top:8px solid #5a2a14;background:linear-gradient(90deg,#8d7f68 1px,#0000 1px) 0 0/3px 100% repeat-x}
+.wv i{position:absolute;inset:28px 0 0;overflow:hidden}
+.wv i::before{content:"";position:absolute;inset:-120px 0 0;background:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAoAgMAAACUfaKBAAAADFBMVEXz6tfywU4OTTbEPSjiR0LdAAAA7klEQVR42oXOoU9CURSA8e8dro7A8I5/QJOFQmJEEnMmg9VAtTgDjUBwM2q2ENhkwNhuNN7ixtzcyCSVzu5IjHfxGs7rnvRt57ezk03m1+916zoSh0CKyLbsISZkUQsQ8PRLq7uXlIIBYOY6sq4MFLc2VnF114aAF9MFbqfPchhxvhzvnQE+ckAgnfU14v2phiwvNHQEfhtvGubpWyP7eihM0wJiuqwapRskRSAOkZiAbdlLwMOiFrJE3qv/PH6ambvSyykC68pAcWtjFVd3bcUn80sZ713THkYIEDxgAH9UPE/UOJ5OdJW/Fqt/8R+AyWLpN6DxkAAAAABJRU5ErkJggg==) 0 0/90px 120px;image-rendering:pixelated;animation:beat 8s steps(20) infinite}
+@keyframes beat{to{transform:translateY(120px)}}
+.wv b{position:absolute;left:0;top:23px;width:26px;height:10px;box-sizing:border-box;border-radius:50%;background:#f3ead7;border:3px solid #5a2a14;animation:throw .4s ease-in-out infinite alternate}
+@keyframes throw{from{transform:translateX(-26px)}to{transform:translateX(90px)}}
+@media(prefers-reduced-motion:reduce){.busyline::after,.wv i::before,.wv b{animation:none!important}.wv b{left:32px}}
+.soon{display:none}.coming .soon{position:absolute;inset:0 0 76px;display:grid;place-content:center;justify-items:center;gap:16px;color:var(--dark);font-weight:600;animation:appear .2s .3s both}
+.hold{position:relative}.hold .wv{border:solid #5a2a14;border-width:8px 3px 0}.hold .soon{inset:44px 0 0;color:var(--ink)}
+@keyframes appear{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){.soon{animation:none!important}}
 </style>
 </head>
 <body>
@@ -204,7 +220,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px 28px;flex-wrap:
 </section>
 
 <section class="film" id="film" aria-labelledby="filmTitle" hidden>
-  <canvas width="16" height="9" role="img" aria-label="A drawn film. Efua buys a fridge on credit and carries it home while four months go by with nothing paid. Ama holds her head among scraps of paper and asks who owes her. The scraps turn into threads, the threads are woven into cloth, and the cloth says Akonta remembers. A kind reminder reaches Efua on the day, she pays, and the two of them dance under the word Paid."></canvas>
+  <canvas width="16" height="9" role="img" aria-label="A drawn film. Efua buys a fridge on credit and carries it home while four months go by with nothing paid. Ama holds her head among scraps of paper and asks who owes her. The scraps turn into threads, the threads are woven into cloth, and the cloth says Akonta remembers. A kind reminder reaches Efua on the day, she pays, and the two of them dance under the word Paid."></canvas><div class="soon" role="status"><div class="wv" aria-hidden="true"><i></i><b></b></div><span>Setting up the film…</span></div>
   <div class="wrap"><h2 id="filmTitle">One fridge, sold on credit</h2><button type="button">Play</button></div>
 </section>
 
@@ -259,7 +275,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px 28px;flex-wrap:
 
 <section class="start" id="how">
   <div class="wrap">
-    <div><h2>Ready before your first customer walks in</h2><canvas class="front" data-who="shop" width="0" height="0" role="img" aria-label="A painted shop with a signboard and an awning of its own cloth. The shutter is up, the shopkeeper waves, and the first customer walks in."></canvas></div>
+    <div><h2>Ready before your first customer walks in</h2><div class="hold"><canvas class="front" data-who="shop" width="0" height="0" role="img" aria-label="A painted shop with a signboard and an awning of its own cloth. The shutter is up, the shopkeeper waves, and the first customer walks in."></canvas><div class="soon"><div class="wv" aria-hidden="true"><i></i><b></b></div></div></div></div>
     <dl class="steps">
       <div><dt><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="m4 13 5 6L20 5"/></svg>Open it in your browser</dt><dd>There is no app store and no sign-up. Add it to your home screen and it works offline from then on.</dd></div>
       <div><dt><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="m4 13 5 6L20 5"/></svg>Your records stay on your phone</dt><dd>They go nowhere unless you send them. Back them up to a file whenever you like.</dd></div>
