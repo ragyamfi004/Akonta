@@ -438,6 +438,11 @@ check("website: the people have 3D bodies, and lose them without a fuss if the p
   eq(await page.evaluate(() => [solids.length, solids[0].getError()]), [1, 0], "3D pictures and errors"); ok((await painted(page)).every(Boolean), "somebody is missing");
   await page.evaluate(() => solids[0].getExtension("WEBGL_lose_context").loseContext()); await page.waitForTimeout(200); await page.evaluate(() => document.querySelectorAll("canvas[data-who]").forEach((c) => c.click())); await scrollDown(page); await page.waitForTimeout(800); ok((await painted(page)).every(Boolean), "somebody vanished with the 3D");
 });
+check("website: the 3D cedi takes over from its picture, weaves a typed name, and gives the picture back if the phone drops it", async (page) => {
+  await anyway(page); await page.goto(new URL("/", page.url()).href); await page.waitForFunction(() => document.documentElement.classList.contains("live"), null, { timeout: 15000 });
+  await page.fill("#shop", "Adom Phones"); await page.waitForTimeout(1500); await page.evaluate(() => scrollTo({ top: innerHeight, behavior: "instant" })); await page.waitForTimeout(500);
+  eq(await page.evaluate(() => solids[0].getError()), 0, "3D errors"); await page.evaluate(() => solids[0].getExtension("WEBGL_lose_context").loseContext()); await page.waitForFunction(() => !document.documentElement.classList.contains("live"));
+});
 check("website: with less motion asked for, everything is there and still", async (page) => {
   await page.emulateMedia({ reducedMotion: "reduce" }); await site(page); eq(await page.evaluate(() => [document.documentElement.classList.contains("moves"), document.querySelectorAll(".wait").length]), [false, 0], "moving");
 });

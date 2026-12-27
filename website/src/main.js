@@ -3,6 +3,4 @@ import { mountStory } from "./story.js";
 import { scrollBeat } from "./beats.js";
 const canvas = document.getElementById("hero3d");
 const screen = new Image(); screen.src = canvas.dataset.screen; // a real picture of the app's Home, for the 3D phone
-let failed = false;
-mountStory(canvas, { screen, beat: scrollBeat(), onFail: () => { failed = true; } });
-if (!failed) requestAnimationFrame(() => document.documentElement.classList.add("live")); // swap the still picture for the real thing
+mountStory(canvas, { screen, beat: scrollBeat() }).then((drawn) => { if (drawn) requestAnimationFrame(() => document.documentElement.classList.add("live")); }).catch(() => {}); // swap the still picture for the real thing

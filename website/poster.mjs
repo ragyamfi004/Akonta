@@ -16,6 +16,8 @@ const H = 1000, STILLS = [["hero-wide", 2000, 1240, 0.69, 72], ["hero-tablet", 1
 try {
   await Promise.all(STILLS.map(async ([name, width, keep, middle, quality]) => {
     const page = await (await browser.newContext({ viewport: { width, height: H }, reducedMotion: "reduce" })).newPage();
+    // this drawing is done by the processor, which the page itself would refuse
+    await page.addInitScript(() => { const real = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, o) { if (o) delete o.failIfMajorPerformanceCaveat; return real.call(this, kind, o); }; });
     // no words, no top bar, and no cut in the cloth: the page makes the cut itself
     await page.route("http://localhost:8129/", async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace('class="shop"', 'class="x"').replace("</style>", ".nav,.beat-copy{visibility:hidden}</style>") }); });
     await page.goto("http://localhost:8129/"); await page.waitForSelector("html.live", { timeout: 15000 }); await page.waitForTimeout(600);

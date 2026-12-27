@@ -6,7 +6,6 @@
     "build": "esbuild hero=src/main.js page=src/page.js film=src/film.js --bundle --format=esm --minify --outdir=../assets/site"
   },
   "devDependencies": {
-    "esbuild": "^0.28.2",
-    "three": "^0.188.0"
+    "esbuild": "^0.28.2"
   }
 }
