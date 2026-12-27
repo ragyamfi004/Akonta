@@ -7,7 +7,7 @@
 // Stock goes up as plus or minus, never as a count, so two phones selling without internet both count.
 const ORDER = ["customers", "items", "sales", "payments", "settings", "history"]; // a sale needs its customer first
 const PHONE_ONLY = ["pin", "backupLock", "backupOpen", "lockAfter", "theme", "toured", "lastBackup", "backupSnooze"]; // each phone keeps its own
-const ALL = [...ORDER, "online", "copied"], AT_ONCE = 200;
+const ALL = [...ORDER, "online", "copied"], AT_ONCE = 200, LONGEST = 300000, BACK_WITHIN = 30000;
 
 // the same record always gives the same text, whatever order its fields are in
 export const plain = (v) => JSON.stringify(v, (_, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
@@ -129,18 +129,18 @@ export function makeSync(db, server) {
   }
 
   // ---------- one round: finish what was being sent, fetch, send, fetch what that changed ----------
-  let going = null, again = false;
+  let going = null, again = false, news = () => {};
   async function round({ onRows, retry } = {}) {
-    let a = await account(), news = 0;
+    let a = await account(), got = 0;
     if (!a?.shop || !a.signedIn) return 0;
     if (retry) await db.together(["copied"], "readwrite", async (t) => { for (const c of await t.all("copied")) if (c.refused) { const { refused, ...rest } = c; t.put("copied", rest); } });
     const left = await db.get("online", "sending");
     if (left) await send(a.shop);
-    const get = async () => { const n = await fetchNews(a.shop, (await account()).since || 0, onRows); if (n.rows.length) news += await keep(n.rows, n.since); };
+    const get = async () => { const n = await fetchNews(a.shop, (await account()).since || 0, onRows); if (n.rows.length) got += await keep(n.rows, n.since); };
     await get();
     if (await send(a.shop)) await get();
     await db.together(["online"], "readwrite", async (t) => { const x = await t.get("online", "account"); if (x) t.put("online", { ...x, last: Date.now() }); });
-    return news;
+    return got;
   }
   // only one round at a time, also when Akonta is open in two tabs
   const alone = (job) => (globalThis.navigator?.locks ? navigator.locks.request("akonta-sync", job) : job());
@@ -156,29 +156,49 @@ export function makeSync(db, server) {
     going = (async () => {
       try {
         if (!(await count()).on) return { ok: false, news: 0 };
+        clearTimeout(timer); // this round takes whatever a waiting one would have
         set({ busy: true, error: null });
-        const news = await alone(() => round(opts)); await count(); return { ok: true, news };
+        const n = await alone(() => round(opts)); await count(); fails = 0; holdUntil = 0; return { ok: true, news: n };
       }
       catch (e) {
         if (e.signedOut) await db.together(["online"], "readwrite", async (t) => { const a = await t.get("online", "account"); if (a) t.put("online", { ...a, signedIn: false, expired: true }); });
-        await count(); set({ error: e.signedOut ? "signin" : e.offline ? "offline" : "trouble" });
+        await count(); set({ error: e.signedOut ? "signin" : e.full ? "full" : e.busy ? "busy" : e.offline ? "offline" : "trouble" });
+        if (!e.signedOut) { fails++; holdUntil = Date.now() + spread(Math.min(LONGEST, 15000 * 2 ** (fails - 1))); soon(0); }
         return { ok: false, news: 0, error: e };
       } finally { set({ busy: false }); going = null; }
     })().finally(() => { if (again && state.on && !state.error) soon(); });
     return going;
   }
-  let timer = null, waits = 0;
-  // shortly after the last change; if it fails, try again after 15 seconds, then longer and longer, up to 5 minutes
+
+  // ---------- when to sync by itself ----------
+  // Thousands of phones share one database, so a phone that got no answer doesn't keep knocking. It waits about 15 seconds,
+  // then 30, then 60, up to 5 minutes ("backoff"). Each wait is partly luck ("jitter"): phones that failed together don't come back together.
+  // Only the owner's own tap on "Sync now" goes straight through.
+  let timer = null, fails = 0, holdUntil = 0;
+  const spread = (ms) => ms / 2 + Math.random() * (ms / 2), held = () => Date.now() < holdUntil;
+  // shortly after the last change, but never before the wait is over
   function soon(ms = 1500) {
     clearTimeout(timer);
-    timer = setTimeout(async () => { const r = await now(); waits = r.error && !r.error.signedOut ? waits + 1 : 0; if (waits) soon(Math.min(300000, 15000 * 2 ** (waits - 1))); }, ms);
+    timer = setTimeout(async () => { const r = await now(); if (r.news) news(r.news); }, Math.max(ms, holdUntil - Date.now()));
+  }
+  // the regular look for news, once a minute
+  const check = async () => { if (going || held()) return; const r = await now(); if (r.news) news(r.news); };
+  // The owner opened Akonta again. No internet a moment ago says nothing about now, so look again, unless the database itself asked for time.
+  const opened = async () => { if (state.error === "offline") holdUntil = 0; return check(); };
+  // The internet is back, perhaps for a whole town at once: each phone picks its own moment in the next half minute.
+  // Going on and off again never pushes that moment further away.
+  function back() {
+    const mine = Date.now() + Math.random() * BACK_WITHIN;
+    if (!held() || (state.error === "offline" && mine < holdUntil)) holdUntil = mine;
+    if (state.error === "offline") fails = 0;
+    soon(0);
   }
 
   // ---------- joining and leaving ----------
   // Which shop's book is on this phone from before, if it isn't this one
   const otherShop = async (shop) => { const a = await account(); return a?.shop && a.shop !== shop ? a.shopName || "another shop" : null; };
   async function join(shop, shopName, who = {}) {
-    clearTimeout(timer); await going;
+    clearTimeout(timer); await going; clearTimeout(timer); fails = 0; holdUntil = 0;
     await db.together(ALL, "readwrite", async (t) => {
       const a = await t.get("online", "account");
       if (a?.shop && a.shop !== shop) { // the owner was asked first: this phone changes books
@@ -192,7 +212,7 @@ export function makeSync(db, server) {
   }
   // Signing out keeps the book on this phone, and remembers what was copied, so signing in again carries on from there
   async function leave({ forget = false, wipe = false } = {}) {
-    clearTimeout(timer); await going;
+    clearTimeout(timer); await going; clearTimeout(timer); fails = 0; holdUntil = 0;
     await db.together(ALL, "readwrite", async (t) => {
       const a = await t.get("online", "account");
       if (wipe) for (const s of ORDER) for (const v of await t.all(s)) t.del(s, v.id); // the owner deleted the account
@@ -202,5 +222,5 @@ export function makeSync(db, server) {
     });
     return count();
   }
-  return { now, soon, count, join, leave, otherShop, state: () => state, onState: (fn) => { tell = fn; } };
+  return { now, soon, check, opened, back, count, join, leave, otherShop, state: () => state, onState: (fn) => { tell = fn; }, onNews: (fn) => { news = fn; } };
 }

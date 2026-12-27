@@ -54,4 +54,6 @@ Every test says in a comment where its hand answer came from.
 ## Syncing
 
 - `pytest tests/database/test_two_phones.py` runs the app's own syncing code as two phones against the real tables and rules: no internet, lost replies, both phones selling the last one, undo, restored backups and changing shops.
+- `node tests/js/rush.test.mjs` runs the syncing code as 2,000 phones on a pretend clock: an ordinary five minutes, a whole country's internet coming back, and a database that is overloaded and recovers. It is part of `pytest` and takes about 8 seconds. On 27 December the internet coming back meant 272 requests in the busiest second; without spreading out it was 6,023.
+- `tests/database/test_fair_share.py` checks the limits: a shop that asks too much waits, a full shop keeps its book, and the others notice nothing.
 - `tests/preview/online.js` is a pretend online database for looking at the screens. Copy `app/` somewhere, put this file over `js/online.js`, and open it.

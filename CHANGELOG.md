@@ -4,6 +4,11 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Added (27 Dec): ready for a rush of shops
+- Phones spread themselves out. When the internet comes back, each phone picks its own moment in the next half minute. After a failed try it waits longer each time, up to 5 minutes, and partly by luck, so phones that failed together don't return together. "Sync now" still goes straight through.
+- Database: one person can make 300 requests in a rush, then 2 a second. One shop can store about 50 MB and 300 pictures. The limits are in `private.limits`.
+- Account says when Akonta is very busy, or when the online copy is full, instead of blaming the internet.
+
 ### Fixed (27 Dec)
 - Website: "Try it with something you sell" answers new numbers again after the sum has added itself up on screen.
 
