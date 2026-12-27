@@ -2,6 +2,7 @@
 import { edge } from "../../app/js/cloth.js";
 import { scrollBeat } from "./beats.js";
 import { moves, moving, count, still } from "./moves.js";
+import { working } from "../../app/js/wait.js";
 import { lowestSafePrice, profitCheck, waitingCost, roundMoney } from "../../app/js/maths.js";
 const $ = (id) => document.getElementById(id);
 const tidy = (s) => s.trim().replace(/\s+/g, " ").slice(0, 60);
@@ -69,6 +70,11 @@ moves({ addUp() {
   if (lastSafe !== null) { $("sSafe").style.minWidth = `${$("sSafe").offsetWidth}px`; count($("sSafe"), lastSafe, (x) => `GH₵${whole(Math.round(x))}`, 0, 800, 1300); }
 } });
 
+// 4b. Opening the app: the link that was tapped shows it until the app's first page arrives
+let left = () => {};
+document.addEventListener("click", (e) => { const a = e.target.closest('a[href="app/"]'); if (a && !e.defaultPrevented && !e.ctrlKey && !e.metaKey && !e.shiftKey) { left(); left = working(a); } });
+addEventListener("pagehide", () => left());
+
 // 5. The 3D is the biggest download, so it comes last, after the words, lettering and pictures
 const load3d = () => { const s = document.createElement("script"); s.type = "module"; s.src = new URL("hero.js", import.meta.url).href; document.head.append(s); };
 const soon = () => ("requestIdleCallback" in window ? requestIdleCallback(load3d, { timeout: 1500 }) : setTimeout(load3d, 200));
@@ -81,7 +87,15 @@ if ("IntersectionObserver" in window) {
   reel.hidden = false;
   const io = new IntersectionObserver((es) => es.forEach((e) => {
     if (!e.isIntersecting) return; io.unobserve(e.target);
-    import(new URL("film.js", import.meta.url)).then((m) => (e.target === reel ? m.film(reel, opts) : m.people(e.target, opts))).catch(() => { if (e.target === reel) reel.hidden = true; });
+    // a small loom weaves where the film and the shop will be, until they are drawn
+    const place = e.target === reel ? reel : e.target.closest(".hold"); place?.classList.add("coming");
+    import(new URL("film.js", import.meta.url)).then((m) => (e.target === reel ? m.film(reel, opts) : m.people(e.target, opts))).catch(() => { if (e.target === reel) reel.hidden = true; }).finally(() => place?.classList.remove("coming"));
   }), { rootMargin: "900px 0px" });
   [reel, ...folk].forEach((el) => io.observe(el));
+  // the app's pictures, on a slow connection
+  const near = new IntersectionObserver((es) => es.forEach(({ isIntersecting, target: img }) => {
+    if (!isIntersecting) return; near.unobserve(img); if (img.complete) return;
+    const rest = working(img.parentElement); img.decode().catch(() => {}).then(rest);
+  }));
+  document.querySelectorAll(".shot img").forEach((img) => near.observe(img));
 }

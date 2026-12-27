@@ -56,6 +56,15 @@ A debt is a cloth on the loom (`app/js/loom.js`). It is woven as far as the cust
 - **Movement is the news.** A cloth moves only when its share has changed since it was last seen, once on opening Home, and when it travels between a list and the customer's page. With reduced motion it is simply in its new place.
 - **Keep it light.** A cloth is one small repeating picture kept as a style rule. The first few are drawn at once, the rest while the phone is idle.
 
+## Waiting (27 Dec 2026)
+
+One drawing for every wait (`app/js/wait.js`): a shuttle at work. No spinners, grey blocks or percentages.
+
+- **On a thing that is busy** (`working(el)`): a strip of cloth pulled along its lower edge. Every button that goes through `once()` has it already.
+- **Where a place is still empty** (`LOOM`): a small loom that keeps weaving, always with words saying what is coming.
+- **Only real waits.** Nothing shows in the first quarter of a second, nothing is held back so that it can be seen, and it stops as soon as the job does.
+- **It isn't a debt.** A loader has no name, amount or red thread, and never stands for a share of anything.
+
 ## What we don't use (26 Dec 2026)
 
 These are the signs of a template. Leave them out of anything new:

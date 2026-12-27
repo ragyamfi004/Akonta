@@ -2,6 +2,7 @@
 // main.js hands over the few helpers these screens share with the rest of the app.
 import { coin, coinSide, spin } from "./coin.js";
 import { yarnClass } from "./cloth.js";
+import { LOOM } from "./wait.js";
 import { TERMS_DATE } from "./legal.js";
 import { weakness } from "./lock.js";
 
@@ -209,13 +210,13 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
     <div class="pg"><h3>Online</h3>${ROWS.map(([k]) => { const r = rows[k] || { here: 0, waiting: 0 }; return `<div class="row">${!signedIn ? "" : r.waiting ? `<em>${r.waiting} to send</em>` : `<b>${r.here}</b>${TICK}`}</div>`; }).join("")}</div></div>`;
   const line = (st) => st.needsSignIn ? "Sign in again" : st.busy && !st.last ? "Syncing" : st.waiting ? `${st.waiting} to send` : st.last ? `Synced ${new Date(st.last).toDateString() === new Date().toDateString() ? clock(st.last) : new Date(st.last).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : "Syncing";
   // the small line on Home: two pages, filled when both copies match
-  const homeLine = async () => { const st = sync.state(); return st.on || st.needsSignIn ? `<a class="syncline ${st.waiting || st.needsSignIn ? "wait" : ""}" href="#/settings/online" id="syncline"><i aria-hidden="true"></i><span>${line(st)}</span></a>` : ""; };
+  const homeLine = async () => { const st = sync.state(); return st.on || st.needsSignIn ? `<a class="syncline ${st.busy && !st.last ? "busy" : ""} ${st.waiting || st.needsSignIn ? "wait" : ""}" href="#/settings/online" id="syncline"><i aria-hidden="true"></i><span>${line(st)}</span></a>` : ""; };
   const summary = () => { const st = sync.state(); return st.email ? `${st.email} · ${line(st)}` : line(st); };
   async function onlineView() {
     const st = await sync.count(), top = `<div class="top"><a class="iconbtn" href="#/settings" aria-label="Back to settings">${ico("back")}</a><h1>Account</h1></div>`;
     const lead = !st.on ? "Sign in again to keep syncing." : st.busy && !st.last ? "Copying your book…" : st.waiting ? `${plural(st.waiting, "record is", "records are")} waiting${["trouble", "busy", "full"].includes(st.error) ? "." : " for internet."}` : "Your book is synced.";
-    const say = !st.on ? "Your records are safe on this phone, and new ones wait until you sign in." : st.waiting && st.error === "full" ? "They are safe on this phone, but your online copy is full. Save a backup, then tell us with Report a problem in Settings." : st.waiting && st.error === "busy" ? "They are safe on this phone. Akonta is very busy right now, so they go online by themselves in a few minutes." : st.waiting ? "They are safe on this phone. They go online by themselves when you have data again." : st.last ? `Last synced ${when(st.last)}.` : "This is the first copy, so it takes a little longer.";
-    return `${top}${await card()}<h2 class="lead">${lead}</h2><p class="say">${say}</p>${book(st.rows, st.on)}
+    const say = !st.on ? "Your records are safe on this phone, and new ones wait until you sign in." : st.waiting && st.error === "full" ? "They are safe on this phone, but your online copy is full. Save a backup, then tell us with Report a problem in Settings." : st.waiting && st.error === "busy" ? "They are safe on this phone. Akonta is very busy right now, so they go online by themselves in a few minutes." : st.waiting && (st.last || !st.busy) ? "They are safe on this phone. They go online by themselves when you have data again." : st.last ? `Last synced ${when(st.last)}.` : "This is the first copy, so it takes a little longer.";
+    return `${top}${await card()}${st.on && st.busy && !st.last ? `<div class="weaves">${LOOM}</div>` : ""}<h2 class="lead">${lead}</h2><p class="say">${say}</p>${book(st.rows, st.on)}
       ${st.stuck ? `<p class="hint">${plural(st.stuck, "record")} couldn't be copied, because something in ${st.stuck === 1 ? "it is" : "them is"} missing or too big. ${st.stuck === 1 ? "It is" : "They are"} still on this phone.</p>` : ""}
       <div class="stack">${st.on ? `<button class="btn pri" type="button" id="oNow">${st.waiting ? "Try now" : "Sync now"}</button>` : `<a class="btn pri" href="#/welcome/signin">Sign in</a>`}</div>
       <p class="hint">Photos of your stock stay on this phone. Your PIN never leaves it.</p>

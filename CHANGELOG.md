@@ -4,6 +4,11 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Added (27 Dec): you can see Akonta working
+- Wherever somebody really waits, a shuttle carries a strip of Akonta's cloth along the button or picture that is busy: saving, backups, the PIN, photos, signing in, syncing. Where a place is still empty, a small loom weaves with a few words: a slow first opening, finding pictures, the first online copy, the website's film and shop.
+- It appears only after a quarter of a second, so anything instant looks as it did, and it never adds time. With reduced motion it stands still.
+- The Account page redraws itself when the first online copy is finished.
+
 ### Changed (27 Dec): a lighter website
 - The gold cedi, its cloth and the 3D phone are drawn by Akonta's own code (7 KB compressed) in place of a general 3D library (152 KB). On a slow phone the opening no longer freezes, and the 3D arrives about two seconds sooner on a slow connection.
 - Left alone, the opening draws 30 pictures a second, and every frame again as soon as the reader moves. Phones that would have to draw 3D with their processor keep the still picture.

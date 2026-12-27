@@ -473,6 +473,42 @@ check("accounts: the shop front rests when nothing is happening", async (page, _
   eq(await frames(), 0, "still drawing"); await page.locator("[name=fullName]").fill("Ama Serwaa"); ok(await frames() > 0, "the shutter doesn't answer the form");
 });
 
+// ---------- waiting ----------
+const seenBusy = (page) => page.evaluate(() => { window.busySeen = []; new MutationObserver((ms) => ms.forEach((m) => { if (/busyline|fetching/.test(m.target.className)) window.busySeen.push(m.target.id || m.target.className); })).observe(document.documentElement, { subtree: true, attributeFilter: ["class"] }); });
+check("waiting: a slow first opening shows the small loom, then the app takes its place", async (page) => {
+  await page.route("**/js/main.js", async (r) => { await new Promise((x) => setTimeout(x, 2000)); await r.continue(); }); await page.reload({ waitUntil: "commit" }); await page.waitForTimeout(1000);
+  eq(await page.innerText(".opening"), "Opening Akonta…", "words"); ok(await page.evaluate(() => getComputedStyle(document.querySelector(".opening")).opacity === "1"), "the loom doesn't show");
+  await page.waitForSelector("#view h1"); eq(await page.locator(".opening").count(), 0, "looms left");
+});
+check("waiting: pages and saves that are instant never show it", async (page) => {
+  await seed(page); await seenBusy(page); for (const h of ["#/customers", "#/stock", "#/insights", "#/settings", "#/customer/c1"]) await go(page, h);
+  await page.click("#pay"); await page.click("#pf [type=submit]"); await page.waitForTimeout(500); eq(await page.evaluate(() => window.busySeen), [], "shown");
+});
+check("waiting: a slow save shows on its own button and stops when a question covers it", async (page) => {
+  await go(page, "#/settings/backup"); const r = await page.evaluate(async () => {
+    const { working } = await import("./js/wait.js"), b = document.querySelector("#exp"), nap = (t) => new Promise((x) => setTimeout(x, t)), on = () => b.classList.contains("busyline") && b.ariaBusy === "true", out = [];
+    let rest = working(b); await nap(100); out.push(on()); await nap(300); out.push(on()); rest(); out.push(on());
+    const d = document.createElement("dialog"); document.body.append(d); d.showModal(); rest = working(b); await nap(700); out.push(on()); d.close(); await nap(400); out.push(on()); rest(); d.remove(); return out;
+  }); eq(r, [false, true, false, false, true], "at 100 ms, 400 ms, done, under a question, after it");
+});
+const slowNet = async (page, net) => { net.swap["/app/js/online.js"] = () => fs.readFileSync(path.join(ROOT, "tests/preview/online.js"), "utf8").replace("wait(180)", "wait(900)"); await page.goto(page.url().split("?")[0].replace("/app/", "/testers/")); await page.waitForSelector('a[href="#/welcome/new"]'); };
+check("waiting: signing up on a slow connection, and coming back to the book, say so", async (page, _, net) => {
+  page.setDefaultTimeout(15000); await slowNet(page, net); await page.click('a[href="#/welcome/new"]'); await page.fill("[name=fullName]", "Ama Serwaa"); await page.fill("[name=email]", "ama@example.com"); await page.fill("[name=password]", PW); await page.click(".gcheck .switch"); await submit(page);
+  await page.waitForSelector("#gForm .btn.busyline[aria-busy=true]"); await page.waitForSelector("[name=shopName]"); await page.fill("[name=shopName]", "Adom Phones"); await page.fill("[name=phone]", "024 000 0000"); await page.fill("[name=area]", "Madina"); await submit(page); await page.waitForSelector("#gOpen");
+  await go(page, "#/settings/online"); await page.waitForFunction(() => !document.querySelector(".weaves, .busyline") && !document.body.classList.contains("fetching")); // nothing is left weaving once the first copy is done
+  await page.click("#oNow"); await page.waitForSelector("#oNow.busyline"); await page.waitForFunction(() => !document.querySelector(".busyline"));
+});
+check("waiting: the website shows a loom where the film will be, and on the link that opens the app", async (page) => {
+  let go = () => {}; const held = new Promise((r) => { go = r; }); await page.route("**/film.js", async (r) => { await held; await r.continue(); }); await site(page);
+  await page.evaluate(() => document.querySelector("#film").scrollIntoView({ behavior: "instant" })); await page.waitForSelector("#film.coming .wv", { state: "visible" }); go(); await page.waitForSelector("#film.ready:not(.coming)"); ok(!(await page.locator("#film .wv").isVisible()), "the loom stays");
+  // stop the tap from leaving the page, so the link can be looked at
+  await page.evaluate(() => { addEventListener("click", (e) => e.preventDefault()); document.querySelector("#openbook").click(); }); await page.waitForSelector("#openbook.busyline"); await page.evaluate(() => dispatchEvent(new Event("pagehide"))); eq(await page.locator(".busyline").count(), 0, "links still busy after coming back");
+});
+check("waiting: with less motion asked for, the loom stands still", async (page) => {
+  await page.emulateMedia({ reducedMotion: "reduce" }); await page.evaluate(async () => { const { working, LOOM } = await import("./js/wait.js"); document.querySelector("#view").innerHTML = LOOM + "<button class='btn'>Save</button>"; working(document.querySelector(".btn"), 0); }); await page.waitForTimeout(200);
+  eq(await page.evaluate(() => document.getAnimations().filter((a) => /carry|beat|throw/.test(a.animationName)).length), 0, "moving parts");
+});
+
 // ---------- run ----------
 const only = process.argv[2], browser = await chromium.launch(), todo = checks.filter((x) => !only || x.name.includes(only)), total = todo.length;
 let bad = 0;

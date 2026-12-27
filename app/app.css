@@ -687,3 +687,29 @@ body.gated .shell{max-width:none;padding:0;margin:0;overflow:hidden}
 .gready .acard{display:block;padding:4px 18px}.gready .acard .minicoin,.gready .acard h2{display:none}.gready .acard dl div:first-child{border-top:0}
 .gate.gform{position:relative}.gform .gbody{padding-top:18px}
 @media (min-width:900px){.gate.gform .gscene{flex:1 1 0;align-self:stretch;height:auto;border-bottom:0;border-right:3px solid #f2c14e}.gate.gform .gbody{padding:72px 40px 40px;margin:0}.gate.gform .gtop{left:auto;right:0;max-width:480px;margin:0;padding:0 40px;top:20px}.gate .gcoin:has(.gscene,.gcloth){position:relative}}
+
+/* ===== Waiting (js/wait.js): a shuttle carries cloth along what is busy; a small loom weaves where a place is still empty ===== */
+.busyline{position:relative;overflow:clip}
+.busyline::before,.busyline::after,body.fetching::before,body.fetching::after{content:"";position:absolute;inset:auto 0 0;height:8px;pointer-events:none}
+.busyline::before,body.fetching::before{background:#2a1409}
+.busyline::after,body.fetching::after{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='8'%3E%3Cellipse cx='12' cy='4' rx='11' ry='3' fill='%23f3ead7' stroke='%235a2a14' stroke-width='2'/%3E%3C/svg%3E") 100% 0 no-repeat,url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAKAgMAAAC79PTDAAAADFBMVEXz6tfywU4OTTbEPSjiR0LdAAAAc0lEQVR42mNcuTaEgYHB4cIHBqY/8xkYGP4zHGBgYPnEsfsDQ8D/36sZmE4IfQ0N/fCHNTSUoYb5/v//oVfr//9nYoADZsV7j/9dEzM48e4ak8U77tWrBVh+r17NwvfDlYHhPyNrKAMTSyIDAwMjgwMDAwBU5ieLYiMiRwAAAABJRU5ErkJggg==) 0 0/40px 10px repeat-x content-box;padding-right:22px;box-sizing:border-box;image-rendering:pixelated;animation:carry 1.3s linear infinite}
+@keyframes carry{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.wv{position:relative;width:90px;height:96px;overflow:hidden;border-top:8px solid #5a2a14;background:linear-gradient(90deg,#8d7f68 1px,#0000 1px) 0 0/3px 100% repeat-x}
+.wv i{position:absolute;inset:28px 0 0;overflow:hidden}
+.wv i::before{content:"";position:absolute;inset:-120px 0 0;background:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAoAgMAAACUfaKBAAAADFBMVEXz6tfywU4OTTbEPSjiR0LdAAAA7klEQVR42oXOoU9CURSA8e8dro7A8I5/QJOFQmJEEnMmg9VAtTgDjUBwM2q2ENhkwNhuNN7ixtzcyCSVzu5IjHfxGs7rnvRt57ezk03m1+916zoSh0CKyLbsISZkUQsQ8PRLq7uXlIIBYOY6sq4MFLc2VnF114aAF9MFbqfPchhxvhzvnQE+ckAgnfU14v2phiwvNHQEfhtvGubpWyP7eihM0wJiuqwapRskRSAOkZiAbdlLwMOiFrJE3qv/PH6ambvSyykC68pAcWtjFVd3bcUn80sZ713THkYIEDxgAH9UPE/UOJ5OdJW/Fqt/8R+AyWLpN6DxkAAAAABJRU5ErkJggg==) 0 0/90px 120px;image-rendering:pixelated;animation:beat 8s steps(20) infinite}
+@keyframes beat{to{transform:translateY(120px)}}
+.wv b{position:absolute;left:0;top:23px;width:26px;height:10px;box-sizing:border-box;border-radius:50%;background:#f3ead7;border:3px solid #5a2a14;animation:throw .4s ease-in-out infinite alternate}
+@keyframes throw{from{transform:translateX(-26px)}to{transform:translateX(90px)}}
+@media(prefers-reduced-motion:reduce){.busyline::after,body.fetching::after,.wv i::before,.wv b{animation:none!important}.wv b{left:32px}}
+.btn.busyline[disabled]{opacity:1}
+.opening,.weaves{display:grid;justify-items:center;gap:16px;text-align:center;color:var(--ink2);font-size:15px;animation:appear .2s .45s both}
+.opening{padding-top:26svh}.opening p,.weaves p{margin:0}
+.weaves{padding:18px 0 6px}.weaves.now{animation:none}
+@keyframes appear{from{opacity:0}}
+.pinpad .dots{padding-bottom:18px;margin-bottom:-10px}
+.picgrid button{background:var(--s3) linear-gradient(90deg,var(--s4) 2px,#0000 2px) 0 0/8px}
+/* a page that has to ask the internet first */
+body.fetching::before,body.fetching::after{position:fixed;inset:0 0 auto;z-index:60}
+.syncline.busy i::before{animation:page .6s steps(2,jump-none) infinite alternate}.syncline.busy i::after{animation:page .6s steps(2,jump-none) infinite alternate-reverse}
+@keyframes page{from{opacity:.2}}
+@media(prefers-reduced-motion:reduce){.syncline.busy i::before,.syncline.busy i::after,.opening,.weaves{animation:none}}
