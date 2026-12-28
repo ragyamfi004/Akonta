@@ -4,6 +4,9 @@ All notable changes to Akontaa. Newest first.
 
 ## [Unreleased]
 
+### Documentation (28 Dec)
+- The README, system design, product, roadmap and testing pages describe Akontaa as it is today: offline and online, accounts and syncing in the testers' version, and maths that runs on the phone as JavaScript checked against the Python.
+
 ### Changed (28 Dec): Akonta becomes Akontaa
 - The app, the website, the film, the privacy and terms pages and the backup file's name all say **Akontaa**, the Twi word for calculations. "Akonta" also means brother-in-law.
 - Records, sign-ins, PINs and old backup files carry on as before: the names the phone stores things under (`akonta`, `akonta-session` and so on) stay as they were on purpose, and so do the web addresses.
