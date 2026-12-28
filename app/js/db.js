@@ -111,7 +111,12 @@ export const clear = (store) => tx(store, "readwrite", (os, mem) => (mem ? mem.c
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 export const DEFAULT_SETTINGS = { id: "shop", shopName: "", ownerName: "", momo: "", targetMargin: 0.15, yearlyRate: 0.12, creditLimit: 1000, lateDays: 14, travel: {}, shopPlace: "Shop", defaultCount: 4, planEvery: "month", firstDueDays: 30, laterDays: 14, reminderLang: "en", payByDays: 3, reorderAtDefault: 5, tripCost: 40, leadDays: 3, theme: "auto", lastBackup: null };
-export async function settings() { return { ...DEFAULT_SETTINGS, ...((await get("settings", "shop")) || {}) }; }
+// A setting that should be a number but isn't (from a damaged or made-up backup) goes back to the usual one
+export async function settings() {
+  const s = { ...DEFAULT_SETTINGS, ...((await get("settings", "shop")) || {}) };
+  for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) if (typeof v === "number" && !Number.isFinite(s[k])) s[k] = v;
+  return s;
+}
 // Change some settings and leave the rest alone. Read and write happen in one step, so two quick changes can't undo each other.
 export const patchSettings = (patch) => tx("settings", "readwrite", (os, mem) => {
   const merge = (was) => ({ ...DEFAULT_SETTINGS, ...(was || {}), ...patch, id: "shop" });

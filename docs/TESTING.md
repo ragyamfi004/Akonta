@@ -37,6 +37,7 @@ Every test says in a comment where its hand answer came from.
 
 ## What else gets tested
 
+- **Security:** `tests/test_security.py` (no keys in the files, page rules, pinned build steps), `tests/database/test_break_in.py` (one shop trying to reach another's records) and the "code planted in every…" checks in `tests/e2e/shop.mjs`. `.github/workflows/security.yml` scans the code daily.
 - **Bad input:** negative amounts, zero years and blanks raise a clear `ValueError`, never a crash.
 - **Steps:** every `Result` has at least one working step.
 - **Edge cases:** the last repayment row ends at a balance of exactly 0.00; weekly plans land exactly 7 days apart, across the new year too.

@@ -4,6 +4,12 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Security (28 Dec): a full check, and checks that repeat
+- A made-up backup file could plant its own content in a few boxes (cost, stock warning, settings) through figures the app didn't check. Those are now shown as plain words, and a setting that should be a number but isn't goes back to the usual one. The app already refused to run code planted that way.
+- New database tables and functions start closed. Before, each one had to be closed by hand.
+- The testers' address tells browsers never to show Akonta inside another website, and that it doesn't use the camera feed, microphone or location.
+- Every change is now tested for leaked keys, loosened page rules and code planted in a book, and GitHub's CodeQL scans the code daily. The outside steps that publish Akonta are fixed to exact versions.
+
 ### Fixed (27 Dec): no empty dark page on a weak signal
 - The app shows its small loom as soon as the page itself arrives. Before, a phone waited for the whole look of the app first: about 8 seconds of empty screen on a very weak connection.
 - Browsers from before 2022-23 that don't know the newer screen height (`svh`) get a plain one, so the website's opening doesn't fold away there.

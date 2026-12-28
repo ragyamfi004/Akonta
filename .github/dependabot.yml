@@ -1,0 +1,6 @@
+# Once a month: one pull request per group when something Akonta is built or tested with has a newer version
+version: 2
+updates:
+  - { package-ecosystem: github-actions, directory: "/", schedule: { interval: monthly }, groups: { actions: { patterns: ["*"] } } }
+  - { package-ecosystem: npm, directory: "/website", schedule: { interval: monthly }, groups: { website: { patterns: ["*"] } } }
+  - { package-ecosystem: pip, directory: "/", schedule: { interval: monthly }, groups: { tests: { patterns: ["*"] } } }
