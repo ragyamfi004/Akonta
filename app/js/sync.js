@@ -6,7 +6,7 @@
 //
 // Stock goes up as plus or minus, never as a count, so two phones selling without internet both count.
 const ORDER = ["customers", "items", "sales", "payments", "settings", "history"]; // a sale needs its customer first
-const PHONE_ONLY = ["pin", "backupLock", "backupOpen", "lockAfter", "theme", "toured", "lastBackup", "backupSnooze"]; // each phone keeps its own
+const PHONE_ONLY = ["pin", "backupLock", "backupOpen", "lockAfter", "theme", "toured", "lastBackup", "backupSnooze", "moveSnooze"]; // each phone keeps its own
 const ALL = [...ORDER, "online", "copied"], AT_ONCE = 200, LONGEST = 300000, BACK_WITHIN = 30000;
 
 // the same record always gives the same text, whatever order its fields are in

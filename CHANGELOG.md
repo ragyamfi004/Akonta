@@ -4,6 +4,11 @@ All notable changes to Akontaa. Newest first.
 
 ## [Unreleased]
 
+### Prepared (28 Dec): accounts in the normal app, switched off
+- A shop that already uses Akontaa keeps opening its book as before. Home offers an account, and the whole book is copied into it. Nothing is taken off the phone.
+- After signing up, the shop sees how many records are left to copy, then that the whole book is online. If the internet goes in the middle, the rest goes up later.
+- `OPEN` in `app/js/place.js` switches it on. The roadmap lists what must be done first.
+
 ### Documentation (28 Dec)
 - The README, system design, product, roadmap and testing pages describe Akontaa as it is today: offline and online, accounts and syncing in the testers' version, and maths that runs on the phone as JavaScript checked against the Python.
 

@@ -395,9 +395,10 @@ async function home() {
   }).join("");
   const due = backupDue(data), since = daysSinceBackup(s, data.today);
   const copied = sync.state().on && Date.now() - (sync.state().last || 0) < 7 * 86400000; // an online copy from this week does the same job
-  const backupCard = due && !copied ? `<div class="check thin backupnote" role="note"><b>${since == null ? "Save your first backup" : `Last backup ${since} days ago`}</b>Your records live only on this phone. If it is lost or broken, a backup file brings them back. <div><button type="button" id="homeBackup">Save backup now</button> <button type="button" id="laterBackup">Tomorrow</button></div></div>` : "";
+  const moveCard = await account.moveCard(s);
+  const backupCard = moveCard ? "" : due && !copied ? `<div class="check thin backupnote" role="note"><b>${since == null ? "Save your first backup" : `Last backup ${since} days ago`}</b>Your records live only on this phone. If it is lost or broken, a backup file brings them back. <div><button type="button" id="homeBackup">Save backup now</button> <button type="button" id="laterBackup">Tomorrow</button></div></div>` : "";
   return `${head}
-    ${backupCard}
+    ${moveCard}${backupCard}
     <label class="search">${ico("search")}<span class="sr">Search customers</span><input id="q" placeholder="Find a customer" autocomplete="off"><kbd>/</kbd></label>
     <div class="results" id="results"></div>
     <section class="feature ledger${cash(o.owed).length > 5 ? " long" : ""}${cash(o.owed).length > 8 ? " longer" : ""}" aria-label="Summary">
@@ -427,6 +428,7 @@ async function home() {
 }
 function mountHome() {
   rollOwed();
+  account.mountMove();
   $("#sample")?.addEventListener("click", once(async () => { await sampleShop("Sample shop loaded. Clear it in Settings."); render(); return true; }));
   $("#tourBtn")?.addEventListener("click", startTour);
   view.querySelectorAll("[data-pay]").forEach((b) => b.addEventListener("click", () => paySheet(b.dataset.pay)));
@@ -1911,6 +1913,7 @@ function startSyncing() {
   sync.onState((st) => {
     const copying = st.busy && !st.last, over = first && !st.busy; first = copying || (first && st.busy);
     if (over && location.hash === "#/settings/online" && quiet()) render(); // the first copy has just finished
+    account.progress(st);
     $("#syncline")?.classList.toggle("busy", copying);
     const el = $("#syncline"); if (!el) return;
     const text = account.line(st); if (text === drawn && $("span", el).textContent === text) return;

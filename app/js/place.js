@@ -3,4 +3,6 @@
 export const TESTERS = /\/testers\//.test(globalThis.location?.pathname || "");
 // The company whose computers hand this copy of Akontaa to the phone, named on the Privacy page
 export const HOST = /\.vercel\.app$/.test(globalThis.location?.hostname || "") ? "Vercel" : "GitHub";
+// Accounts for every shop, in the normal app too. Turning this on is the launch: docs/ROADMAP.md lists what must be done first.
+export const OPEN = false;
 export const named = (key) => (TESTERS ? `${key}-testers` : key);
