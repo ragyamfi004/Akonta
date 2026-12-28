@@ -4,6 +4,10 @@ All notable changes to Akontaa. Newest first.
 
 ## [Unreleased]
 
+### Added (28 Dec): nightly backups of the online database
+- A locked copy of the testers' database is made every night in a private repository, kept for 30 days, and proved to open each time.
+- The testers' privacy page says so, and says that a deleted account leaves the backups within 30 days.
+
 ### Documentation (28 Dec)
 - The README, system design, product, roadmap and testing pages describe Akontaa as it is today: offline and online, accounts and syncing in the testers' version, and maths that runs on the phone as JavaScript checked against the Python.
 

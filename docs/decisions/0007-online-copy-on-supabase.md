@@ -22,4 +22,4 @@ A lost phone means a lost debt book, and an owner with two phones can't see the 
 
 - Only made-up shops go online until Akontaa is registered with the Data Protection Commission.
 - Whoever runs the Supabase account can read every shop's records, so the privacy page must say so and that account needs two-step login.
-- The free plan has no automatic backups and pauses after a week without use, so the paid plan starts with the first real shop.
+- The free plan has no automatic backups and pauses after a week without use, so the paid plan starts with the first real shop. Until then, and after it too, a private repository makes a locked nightly copy (since 28 December 2026).
