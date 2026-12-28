@@ -13,6 +13,10 @@ All notable changes to Akontaa. Newest first.
 - After signing up, the shop sees how many records are left to copy, then that the whole book is online. If the internet goes in the middle, the rest goes up later.
 - `OPEN` in `app/js/place.js` switches it on. The roadmap lists what must be done first.
 
+### Added (28 Dec): nightly backups of the online database
+- A locked copy of the testers' database is made every night in a private repository, kept for 30 days, and proved to open each time.
+- The testers' privacy page says so, and says that a deleted account leaves the backups within 30 days.
+
 ### Documentation (28 Dec)
 - The README, system design, product, roadmap and testing pages describe Akontaa as it is today: offline and online, accounts and syncing in the testers' version, and maths that runs on the phone as JavaScript checked against the Python.
 

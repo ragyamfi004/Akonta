@@ -16,11 +16,13 @@ async function serve() {
   const server = http.createServer((req, res) => {
     let p = decodeURIComponent(req.url.split("?")[0]); if (p.endsWith("/")) p += "index.html";
     if (p === "/app/js/online.js" && net.accounts) p = "/tests/preview/online.js";
-    try { const body = fs.readFileSync(path.join(ROOT, p)); res.writeHead(200, { "content-type": TYPES[path.extname(p)] || "application/octet-stream", "cache-control": "no-store" }); res.end(body); }
+    const file = path.resolve(ROOT, `.${p}`);
+    if (!file.startsWith(ROOT + path.sep)) { res.writeHead(403); return res.end("no"); } // only this project's files
+    try { const body = fs.readFileSync(file); res.writeHead(200, { "content-type": TYPES[path.extname(p)] || "application/octet-stream", "cache-control": "no-store" }); res.end(body); }
     catch { res.writeHead(404); res.end("no"); }
   });
-  await new Promise((r) => server.listen(0, r));
-  return { net, server, url: `http://localhost:${server.address().port}/app/` };
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  return { net, server, url: `http://127.0.0.1:${server.address().port}/app/` };
 }
 const EMPTY = JSON.stringify({ shops: [], rows: {}, seq: 0, signedIn: false });
 const STORES = ["customers", "items", "sales", "payments", "history"], PHONE_ONLY = ["pin", "backupLock", "backupOpen", "lockAfter", "theme", "toured", "lastBackup", "backupSnooze", "moveSnooze"];

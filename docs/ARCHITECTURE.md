@@ -194,7 +194,7 @@ sequenceDiagram
 
 - **Lost phone.** In the app, records live on one phone, so Home asks for a backup every 7 days. In the testers' version, signing in on a new phone brings the book back.
 - **Whoever runs the database account can read every shop's records.** The testers' privacy page says so.
-- **Free plans have limits.** Supabase's makes no automatic backups and pauses after a week without use; Vercel's is for non-commercial use.
+- **Free plans have limits.** Supabase's makes no automatic backups and pauses after a week without use, so a job in a separate private repository makes a locked copy every night, keeps it 30 days and proves that it opens. Putting a copy back is not enough yet: phones remember what they already sent, so the app first needs a "the online copy was restored" signal; Vercel's is for non-commercial use.
 - **Previews block some phone features.** Inside an embedded preview, pop-ups, print and the browser's confirm box are blocked, so the app uses its own confirm box and shows WhatsApp messages to copy there.
 
 ## Deployment
