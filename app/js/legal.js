@@ -2,8 +2,8 @@
 // If Akonta starts keeping or sending anything new, change this file in the same release.
 import { HOST } from "./place.js";
 export const CONTACT = "ragyamfi003@gmail.com";
-export const TERMS_DATE = "2026-12-26"; // saved with each new account, so it is clear which terms were agreed to
-const UPDATED = "26 December 2026";
+export const TERMS_DATE = "2026-12-28"; // saved with each new account, so it is clear which terms were agreed to
+const UPDATED = "28 December 2026";
 const mail = `<a href="mailto:${CONTACT}">${CONTACT}</a>`;
 
 // `accounts`: true in the version that has sign-in and an online copy
@@ -15,7 +15,8 @@ export const privacyText = ({ accounts = false } = {}) => `
     <li>The date of the terms you agreed to.</li>
     <li>No other shop can open your book. The person who runs Akonta's database could, and does so only to fix a problem you report.</li>
     <li>Your PIN and the photos of your stock are never sent.</li>
-    <li>Your account is kept until you delete it. Settings → Account → Delete account removes all of it.</li></ul>`
+    <li>Your account is kept until you delete it. Settings → Account → Delete account removes all of it from the database at once, and from our backups within 30 days.</li>
+    <li><b>Backups of the database.</b> Every night a copy is locked with a password and kept for 30 days by GitHub, a company outside Ghana, in case the database is ever damaged. GitHub can't open it.</li></ul>`
   : `<p><b>In short: your records stay on your phone.</b> The app has no account and keeps no online copy. Nobody at Akonta can see your customers, sales or payments.</p>`}
   <h2>Who runs Akonta</h2>
   <p>Robert Adjei Gyamfi, in Accra, Ghana. For any question about your information, write to ${mail}.</p>
@@ -27,7 +28,7 @@ export const privacyText = ({ accounts = false } = {}) => `
     <li><b>Backups</b> are files you save or share. With a backup password, only someone who knows it can open them. Without one, anyone who has the file can read your book.</li>
     <li><b>Report a problem</b> opens your email app with your message and your phone's app details. No customer records are added.</li></ul>
   <h2>Other companies your phone contacts</h2>
-  <p>Like every website, these see your phone's internet address when it connects to them. None of them gets your records.</p>
+  <p>Like every website, these see your phone's internet address when it connects to them. Your phone sends none of them your records.</p>
   <ul><li><b>${HOST}</b> stores ${HOST === "GitHub" ? "the website and the app, and sends them" : "this version of the app, and sends it"} to your phone.</li>
     <li><b>Find online</b> (stock photos) sends only the item's name to the Wikimedia Commons picture search, or to Openverse if that one is busy.</li></ul>
   <h2>Cookies</h2>

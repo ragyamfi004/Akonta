@@ -4,6 +4,10 @@ All notable changes to Akonta. Newest first.
 
 ## [Unreleased]
 
+### Added (28 Dec): nightly backups of the online database
+- A locked copy of the testers' database is made every night in a private repository, kept for 30 days, and proved to open each time.
+- The testers' privacy page says so, and says that a deleted account leaves the backups within 30 days.
+
 ### Security (28 Dec): a full check, and checks that repeat
 - A made-up backup file could plant its own content in a few boxes (cost, stock warning, settings) through figures the app didn't check. Those are now shown as plain words, and a setting that should be a number but isn't goes back to the usual one. The app already refused to run code planted that way.
 - New database tables and functions start closed. Before, each one had to be closed by hand.
