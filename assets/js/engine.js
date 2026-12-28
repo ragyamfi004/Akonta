@@ -1,3 +1,4 @@
+// Not used by the app or the website now: phones run the JavaScript copies in app/js (docs/decisions/0001).
 // Engine bridge: loads Pyodide once, loads the akonta Python package, calls a function.
 // See docs/ARCHITECTURE.md. The maths lives in py/akonta; nothing here knows any formula.
 

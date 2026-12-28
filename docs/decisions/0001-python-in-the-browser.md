@@ -1,6 +1,6 @@
 # 1. Run the Python maths in the browser with Pyodide
 
-- **Status:** Accepted
+- **Status:** Changed. The Python is still the tested source of truth, but the app runs the JavaScript copies and doesn't load Pyodide
 - **Date:** 22 December 2026
 
 ## Context
@@ -21,6 +21,8 @@ Run the Python inside the visitor's browser with [Pyodide](https://pyodide.org),
 - Pyodide is a large first download on slow data. If testing with shop owners shows that is too slow, the hot paths (the debt book itself) stay in plain JavaScript and only the heavier maths loads Pyodide on demand.
 - Update, 22 Dec: the price check and plan maths run on every keystroke, so they also exist as a JavaScript copy in `app/js/`. A parity test runs both on the same inputs, so the Python stays the source of truth.
 - If we ever need saved data or accounts, we add a small server then, without rewriting the maths.
+
+- Update, 28 Dec: every engine the app needs now has a JavaScript copy checked by the parity tests, so phones never download Pyodide.
 
 ## Options considered
 

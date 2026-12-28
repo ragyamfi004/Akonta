@@ -1,6 +1,6 @@
 # 5. Offline first, records stay on the owner's phone
 
-- **Status:** Accepted
+- **Status:** Accepted, changed by [0007](0007-online-copy-on-supabase.md): the phone is still the main copy, and accounts add an online one
 - **Date:** 22 December 2026
 
 ## Context

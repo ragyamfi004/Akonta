@@ -23,13 +23,21 @@ The one job version 1 must do so well that owners open it every week: **know who
 | --- | --- | --- |
 | 1 | Home | Total owed, late now, due this week, "Chase first", money recovered by reminders, and a backup reminder |
 | 2 | Customers | Each customer's balance, payment timeline, details (phone, area, note, reminder language) and checks; edit or delete any sale or payment, with undo |
-| 3 | New sale | Customer, item (from stock), cost and price, full, weekly, monthly or later; a live price check; the plan |
+| 3 | New sale | Customer, item (from stock), how many, cost and price, full, weekly, monthly or later; a live price check; the plan |
 | 4 | Stock | Every item with photo, cost, price and count; low-stock and below-target warnings; when to reorder |
 | 5 | Reminders | Today's list, one tap each; messages in English, Twi, Ga, Ewe or Hausa; voice notes |
 | 6 | Insights | Forecast, payer groups, bought together, a till that totals items and works out the change, seven calculators (four in front, three under "More calculators"), and the shop health report |
-| 7 | Settings | A list of groups like a phone's: shop, prices, new sales, credit, stock, appearance, PIN lock, backup, data, plus the tour, change history, privacy and "Report a problem" |
+| 7 | Settings | A list of groups like a phone's: shop, prices, new sales, credit, stock, appearance, PIN lock, backup (with a password), data, plus the tour, change history, privacy, terms and "Report a problem" |
 
-Version 1 has no accounts, takes no payments and has no server. Records stay on the phone. A new shop attendant gets a one-minute tour the first time the app opens.
+Version 1 takes no payments. In the app there is no account and records stay on the phone. In the testers' version, for invited testers only, everyone has an account and the book has an online copy:
+
+| Screen | What it does |
+| --- | --- |
+| Create account | Name, email, password and "I agree", then the shop's name, phone number and area. The painted shop opens as the form is filled in |
+| Sign in | Brings the whole book back on a new phone; signing out closes the shop |
+| Settings → Account | Shows both copies and what is waiting, syncs now, signs out other phones, deletes the account |
+
+Work done with no internet goes up when it is back, and Home says when everything is synced. A new shop attendant gets a one-minute tour the first time the app opens.
 
 The Ga, Ewe and Hausa reminder wordings (and the Twi one) must be checked by a native speaker before real shops use them.
 
@@ -37,8 +45,9 @@ The Ga, Ewe and Hausa reminder wordings (and the Twi one) must be checked by a n
 
 | Feature | Needs | When |
 | --- | --- | --- |
-| Customer accounts and each shop's own page: customers browse the stock, ask to buy on credit, the owner approves | A database, customer sign-in, Data Protection Commission registration | After the owner's app is finished and tested with shops |
-| Accounts, cloud sync across phones, staff access, active-shops dashboard | A database plan Robert approves, then registration | After the beta |
+| Customer accounts and each shop's own page: customers browse the stock, ask to buy on credit, the owner approves | Customer sign-in, Data Protection Commission registration | After the owner's app is finished and tested with shops |
+| Accounts and syncing for every shop | Built; needs Data Protection Commission registration and email sending | After the testers' version is proven |
+| Staff access, active-shops dashboard | Accounts open to every shop | After that |
 | MoMo number check digits | `routes`: number theory | After launch |
 
 ## How we learn

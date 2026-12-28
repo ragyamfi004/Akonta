@@ -1,26 +1,35 @@
 # System design
 
-Akontaa is an **offline-first web app** (a progressive web app) with a **Python maths engine that runs on the phone**. There is no server, no account and no database of ours. GitHub Pages serves plain files once; after that the phone does everything, even with no data.
+Akontaa is an **offline-first web app** (a progressive web app). Every screen reads and writes the phone's own book, so it works with no data. In the testers' version that book also has an online copy, which syncs when there is internet. The maths is written and tested in **Python**, and the phone runs JavaScript copies of it that must give the same answers.
+
+There is no server of ours. GitHub Pages and Vercel serve plain files, and Supabase runs the database.
 
 ## The big picture
 
 ```mermaid
 flowchart TB
     O[Shop owner's phone] --> APP[Akontaa screens<br/>HTML, CSS, JS]
-    APP --> DB[(IndexedDB on the phone<br/>customers, sales, payments)]
-    APP --> E[engine.js<br/>starts Pyodide once, calls Python]
-    E --> PY[Pyodide<br/>Python compiled to WebAssembly]
-    PY --> M[py/akonta engines]
-    M --> F[finance · MATH 363]
-    M --> S[solvers · MATH 353]
-    M --> FC[forecast · MATH 351]
-    M --> R[routes · MATH 359]
-    M --> ST[stock · MATH 355]
+    APP --> DB[(IndexedDB on the phone<br/>the main copy)]
+    APP --> JS[Phone maths<br/>maths.js, rules.js, engines.js]
+    PY[py/akonta engines<br/>the tested source of truth] -. same answers, checked on every push .-> JS
+    DB <-->|testers' version, when online| SY[sync.js and online.js]
+    SY <--> SB[(Supabase, London<br/>PostgreSQL and sign-in)]
     APP --> WA[WhatsApp<br/>reminder opens ready to send]
-    SW[Service worker] -. caches app and engine for offline .-> APP
-    GH[GitHub Pages] -. first visit and updates .-> SW
-    T[GitHub Actions] -. pytest on every push .-> M
+    SW[Service worker] -. keeps the app's files for offline .-> APP
+    H[GitHub Pages or Vercel] -. first visit and updates .-> SW
+    T[GitHub Actions] -. tests on every push .-> PY
 ```
+
+## Two versions, one code
+
+| | The app | The testers' version |
+| --- | --- | --- |
+| Path | `/app/` on GitHub Pages | `/testers/` on Vercel and GitHub Pages |
+| Account | None; nothing is sent | Needed, invited emails only |
+| Records | On the phone | On the phone, plus the online copy |
+| Made by | `app/` as it is | `website/testers.sh`, a copy of `app/` |
+
+`app/js/place.js` tells the code which one it is, and gives each its own storage names so their books never mix.
 
 ## The layers
 
@@ -32,6 +41,8 @@ flowchart TB
 | Storage | `app/js/db.js` | IndexedDB on the phone; backup file export and import | The maths |
 | Phone maths | `app/js/maths.js`, `app/js/rules.js`, `app/js/engines.js` | Fast copies of the Python functions the screens need | Screens |
 | Insights glue | `app/js/insights.js` | Turns records into engine inputs: weekly sales, payer records, baskets, areas to visit, money recovered | Screens, storage |
+| Accounts and syncing | `app/js/account.js`, `app/js/sync.js`, `app/js/online.js` | Sign-in screens; what waits to go up or come down; the only file that talks to the database | The maths |
+| Online database | `supabase/migrations/` | Tables, the rules that keep each shop's records to itself, and limits | Screens |
 | Maths engines | `py/akonta/**` | The tested source of truth: pure Python functions that return a `Result` | HTML, the browser, storage |
 | Offline | `app/sw.js`, `app/manifest.webmanifest` | Opens the app from the phone, with or without data; downloads each new version whole, then switches (the version is filled in at deploy) | Everything else |
 
@@ -39,15 +50,15 @@ The most important rule: **the maths never imports anything web-related or stora
 
 ### Python and the phone
 
-The price check runs on every keystroke, on cheap phones, offline. Waiting for Pyodide there would break the "sale in 20 seconds" target, so the functions the screens need live twice:
+The price check runs on every keystroke, on cheap phones, offline. Downloading Python to the phone (Pyodide, the [first plan](decisions/0001-python-in-the-browser.md)) was too heavy for that, so the functions live twice:
 
 - `py/akonta/` is the **source of truth**, tested against hand-worked answers.
-- `app/js/maths.js` and `app/js/rules.js` are line-by-line copies for the phone.
+- `app/js/maths.js`, `app/js/rules.js` and `app/js/engines.js` are line-by-line copies for the phone.
 - `tests/test_parity.py`, `tests/test_engines_parity.py` and `tests/test_routes_reminders.py` run the JavaScript and the Python on the same inputs and fail if any answer, figure or working step differs.
 
-## The data model (version 1)
+## The data model
 
-All records live on the owner's phone, in IndexedDB (database `akonta`, version 3). The app is called Akontaa, but this name, the `akonta-…` keys and the `app: "akonta"` mark inside backup files must never be renamed: a phone would look in a new, empty place and an old backup would be refused.
+The phone's copy is in IndexedDB (database `akonta`, version 4; `akonta-testers` in the testers' version). The app is called Akontaa, but this name, the `akonta-…` keys and the `app: "akonta"` mark inside backup files must never be renamed: a phone would look in a new, empty place and an old backup would be refused.
 
 ```mermaid
 erDiagram
@@ -56,16 +67,68 @@ erDiagram
     SALE ||--o{ PAYMENT : receives
     SALE ||--o{ REMINDER : "was reminded"
     ITEM ||--o{ SALE : "is sold in"
-    CUSTOMER { string id; string name; string phone; string area; string note; string lang }
-    ITEM { string id; string name; number cost; number price; number qty; number reorderAt; string photo }
-    SALE { string id; date soldOn; number price; number cost; number deposit; string how; string every; string itemId }
-    INSTALMENT { date due; number amount }
-    PAYMENT { date paidOn; number amount; string method; string kind }
-    REMINDER { date on; string key }
-    HISTORY { string at; string action; string what }
+    CUSTOMER {
+        string id
+        string name
+        string phone
+        string area
+        string note
+        string lang
+    }
+    ITEM {
+        string id
+        string name
+        number cost
+        number price
+        number qty
+        number reorderAt
+        string photo
+    }
+    SALE {
+        string id
+        date soldOn
+        number count
+        number price
+        number cost
+        number deposit
+        string how
+        string every
+        string itemId
+    }
+    INSTALMENT {
+        date due
+        number amount
+    }
+    PAYMENT {
+        date paidOn
+        number amount
+        string method
+        string kind
+    }
+    REMINDER {
+        date on
+        string key
+    }
+    HISTORY {
+        string at
+        string action
+        string what
+    }
 ```
 
 Stores: `customers`, `sales` (with their plan and reminders), `payments`, `items`, `settings` and `history`. A sale's balance, lateness and status are always **calculated** from its instalments and payments, never stored, so they can't drift out of step. Every change is added to `history`, which can't be edited and goes into backups. The PIN is kept only as a salted PBKDF2 hash.
+
+## Accounts and syncing
+
+Only in the testers' version for now. The reasons are in [decision 7](decisions/0007-online-copy-on-supabase.md).
+
+- **The phone is the main copy.** A sale is saved on the phone first and never waits for the internet. Changes queue there and go up when there is a connection; other phones' changes come down.
+- **Everyone has an account.** The first sign-in needs internet. After that the app works offline, and a sign-in that runs out doesn't stop the shop from selling.
+- **Each record carries its shop**, and the database refuses anyone who isn't in that shop.
+- **Stock goes up as changes** (+20, -1), not as a final count, so two phones selling offline both count.
+- **History and stock changes can be added but never rewritten.**
+- **Never sent:** the PIN, the backup password, and stock photos.
+- **Who can join:** `private.testers` holds the invited emails, and `private.launch.open_to_all` opens it to everyone.
 
 ## The Result contract
 
@@ -103,15 +166,16 @@ class Result:
 sequenceDiagram
     participant P as Phone
     participant SW as Service worker
-    participant GH as GitHub Pages
+    participant GH as GitHub Pages or Vercel
     P->>GH: first visit (needs data once)
     GH-->>P: app files
     P->>SW: install
-    SW->>GH: cache app, Pyodide and py/akonta
+    SW->>GH: save every file of the app
     Note over P,SW: from now on it works with no data
     P->>SW: later visits
-    SW-->>P: cached app instantly
+    SW-->>P: saved app instantly
     SW->>GH: check for a new version when online
+    Note over P,SW: a new version downloads whole, then switches in one go
 ```
 
 ## Quality targets
@@ -120,15 +184,16 @@ sequenceDiagram
 | --- | --- | --- |
 | Correctness | Every answer matches its hand-worked example to the pesewa | pytest on every push |
 | Speed | A new sale saved in under 20 seconds of tapping; answers under 100 ms | All maths runs locally |
-| Offline | Every version 1 screen works in airplane mode | Service worker, IndexedDB |
+| Offline | Every screen works in airplane mode after the first visit (and first sign-in) | Service worker, IndexedDB |
 | Cheap phones | Smooth on a 2 GB Android at 360 px wide | Phone-first CSS, no framework |
-| Privacy | No personal data leaves the phone | No server, no analytics with personal data |
-| Cost | GH₵0 a month | GitHub Pages and Actions |
+| Privacy | The app sends no records. The testers' version sends them only to the shop's own online copy | Rules in the database for each shop; no analytics |
+| Cost | GH₵0 a month while testing | Free plans of GitHub, Vercel and Supabase |
 
 ## Known risks
 
-- **Pyodide size.** It's a large first download on slow data. If interviews show that's a problem, the debt book runs in plain JavaScript and Pyodide loads only for the heavier insights.
-- **Lost phone.** Records live on one phone. Home asks for a backup every 7 days; sync across phones comes later.
+- **Lost phone.** In the app, records live on one phone, so Home asks for a backup every 7 days. In the testers' version, signing in on a new phone brings the book back.
+- **Whoever runs the database account can read every shop's records.** The testers' privacy page says so.
+- **Free plans have limits.** Supabase's makes no automatic backups and pauses after a week without use; Vercel's is for non-commercial use.
 - **Previews block some phone features.** Inside an embedded preview, pop-ups, print and the browser's confirm box are blocked, so the app uses its own confirm box and shows WhatsApp messages to copy there.
 
 ## Deployment
@@ -140,7 +205,7 @@ flowchart LR
     B -- fail --> D[Stays on the last good version]
 ```
 
-The testers' version can also be served from Vercel (project `akonta`, address <https://akonta-beige.vercel.app>), which gives it a web address of its own. (Every site on `ragyamfi004.github.io` shares one browser storage.) Vercel reads `vercel.json` and runs `website/build-vercel.sh` on each push to `main`; it publishes only `/testers/`, not the website or the app, and ignores other branches. Vercel does not wait for the tests, so merge only when they pass. Its free plan is for personal, non-commercial use: move to a paid plan or another host before Akontaa earns money.
+The testers' version is also served from Vercel (project `akonta`, address <https://useakonta.vercel.app>), which gives it a web address of its own. (Every site on `ragyamfi004.github.io` shares one browser storage.) Vercel reads `vercel.json` and runs `website/build-vercel.sh` on each push to `main`; it publishes only `/testers/`, not the website or the app, and ignores other branches. Vercel does not wait for the tests, so merge only when they pass. Its free plan is for personal, non-commercial use: move to a paid plan or another host before Akontaa earns money.
 
 ## Many shops at once
 
