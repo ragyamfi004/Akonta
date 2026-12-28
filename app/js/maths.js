@@ -1,4 +1,4 @@
-// The phone's copy of the Akonta maths. It mirrors py/akonta exactly:
+// The phone's copy of the Akontaa maths. It mirrors py/akonta exactly:
 //   finance/plans.py   → instalmentPlan, addMonths, addWeeks
 //   stock/pricing.py   → periodRate, waitingCost, cleanStep, lowestSafePrice, profitCheck
 // tests/test_parity.py runs this file and the Python side by side, so the two can't drift.

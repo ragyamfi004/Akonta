@@ -142,7 +142,7 @@ export function makeSync(db, server) {
     await db.together(["online"], "readwrite", async (t) => { const x = await t.get("online", "account"); if (x) t.put("online", { ...x, last: Date.now() }); });
     return got;
   }
-  // only one round at a time, also when Akonta is open in two tabs
+  // only one round at a time, also when Akontaa is open in two tabs
   const alone = (job) => (globalThis.navigator?.locks ? navigator.locks.request("akonta-sync", job) : job());
   async function count() {
     const a = await account(), { out, stuck, rows } = await db.together(ALL, "readonly", differences);
@@ -183,7 +183,7 @@ export function makeSync(db, server) {
   }
   // the regular look for news, once a minute
   const check = async () => { if (going || held()) return; const r = await now(); if (r.news) news(r.news); };
-  // The owner opened Akonta again. No internet a moment ago says nothing about now, so look again, unless the database itself asked for time.
+  // The owner opened Akontaa again. No internet a moment ago says nothing about now, so look again, unless the database itself asked for time.
   const opened = async () => { if (state.error === "offline") holdUntil = 0; return check(); };
   // The internet is back, perhaps for a whole town at once: each phone picks its own moment in the next half minute.
   // Going on and off again never pushes that moment further away.

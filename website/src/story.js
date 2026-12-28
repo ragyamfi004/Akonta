@@ -1,4 +1,4 @@
-// Akonta hero: one 3D world that the camera moves through as you scroll.
+// Akontaa hero: one 3D world that the camera moves through as you scroll.
 // Beat 0: the gold cedi.  Beat 1: the phone, large, with the cedi behind it.
 // Drawn straight on the graphics chip. A general 3D library did this until 27 Dec: it was 600 KB and froze a slow phone for two seconds.
 // Each object has one pose per beat; scroll progress blends between them. Draws only while the hero is on screen.
@@ -102,7 +102,7 @@ export async function mountStory(canvas, { screen, beat }) {
   }
   const setRunning = () => { const on = visible && !reduced && !document.hidden; if (on === running) return; running = on; if (on) { last = performance.now(); raf = requestAnimationFrame(loop); } else cancelAnimationFrame(raf); };
 
-  weave(document.documentElement.dataset.shop || "Akonta", true); resize(); frame(0);
+  weave(document.documentElement.dataset.shop || "Akontaa", true); resize(); frame(0);
   addEventListener("shopname", (e) => { weave(e.detail); if (!running) frame(0); });
   addEventListener("scroll", () => { poke(); if (!running && visible) frame(0); }, { passive: true });
   new ResizeObserver(() => { resize(); frame(0); }).observe(canvas); document.addEventListener("visibilitychange", setRunning);

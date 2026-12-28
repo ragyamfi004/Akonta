@@ -1,4 +1,4 @@
-// The phone's copy of the newer Akonta engines. Each function mirrors the Python line by line:
+// The phone's copy of the newer Akontaa engines. Each function mirrors the Python line by line:
 //   finance/credit.py     → weeklyPlan, creditCost, supplierDiscount          (MATH 363)
 //   routes/logic.py       → creditRule, bestRoute, giveChange                  (MATH 359)
 //   solvers/analysis.py   → breakEvenSales, willItClear                       (MATH 353)

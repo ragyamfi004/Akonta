@@ -1,6 +1,6 @@
 // Every shop and every customer has their own cloth, woven from their name: the same name always gives the same cloth.
 // It is built the way strip cloth is: narrow strips side by side, each one changing between plain weave and a pattern,
-// with the pattern of one strip lying beside the plain of the next. The patterns are Akonta's own, not copies of named cloths.
+// with the pattern of one strip lying beside the plain of the next. The patterns are Akontaa's own, not copies of named cloths.
 // Used by the app (covers, page edges, the backup book) and by the website. A cell is one thread crossing.
 
 const GOLD = "#e3a92b", SUN = "#f2c14e", GREEN = "#0e4d36", LEAF = "#1f8a5b", RED = "#c43d28", BLACK = "#14110c", BROWN = "#5a2a14", CREAM = "#f3ead7";
@@ -25,7 +25,7 @@ const PATTERNS = [
 const PLAIN = [(x) => (x === 1 || x === 8 ? 1 : 0), (x) => (x === 4 || x === 5 ? 2 : x === 2 || x === 7 ? 1 : 0), (x) => (x < 2 || x > 7 ? 1 : x === 3 || x === 6 ? 2 : 0)];
 
 export function yarnOf(name) {
-  if (name === "Akonta") return { colours: YARN[0], a: PATTERNS[0], b: PATTERNS[1], plain: PLAIN[1] }; // our own: forest, gold, kente red
+  if (name === "Akontaa") return { colours: YARN[0], a: PATTERNS[0], b: PATTERNS[1], plain: PLAIN[1] }; // our own: forest, gold, kente red
   const h = hashOf(name), a = (h >>> 4) % PATTERNS.length, b = (a + 1 + ((h >>> 8) % (PATTERNS.length - 1))) % PATTERNS.length;
   return { colours: YARN[h % YARN.length], a: PATTERNS[a], b: PATTERNS[b], plain: PLAIN[(h >>> 12) % PLAIN.length] };
 }

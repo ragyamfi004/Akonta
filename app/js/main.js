@@ -1,4 +1,4 @@
-// Akonta app: a tiny hash router and one function per screen. Plain JS, no framework (decision 4).
+// Akontaa app: a tiny hash router and one function per screen. Plain JS, no framework (decision 4).
 import { cover, edge, yarnClass } from "./cloth.js";
 import { loom, shopLoom, saleLoom, customerShare, share, folds, weeksLoom, weaveAll } from "./loom.js";
 import { working, LOOM, SOON } from "./wait.js";
@@ -80,16 +80,16 @@ const once = (job) => {
 
 // ---------- a guided tour for a new shop attendant ----------
 const TOUR = [
-  { t: "Welcome to Akonta", b: "This is the shop's debt book. You'll use it to record sales on credit, take payments, remind customers and keep the stock right. This tour takes about a minute." },
+  { t: "Welcome to Akontaa", b: "This is the shop's debt book. You'll use it to record sales on credit, take payments, remind customers and keep the stock right. This tour takes about a minute." },
   { sel: '.tabbar [data-tab="home"]', t: "Home", b: "Start here every day. It shows how much customers owe and who to chase first. Each customer is a strip of cloth, woven as far as they have paid, with bare threads for what they still owe. Below are quick buttons for a payment, a reminder or a price check." },
-  { sel: '.tabbar [data-tab="sale"]', t: "New sale", b: "When a customer takes something on credit, record it here: the customer, the item, the price, then how many payments. If the price is too low, Akonta warns you before you save. Don't go below it without asking the owner." },
+  { sel: '.tabbar [data-tab="sale"]', t: "New sale", b: "When a customer takes something on credit, record it here: the customer, the item, the price, then how many payments. If the price is too low, Akontaa warns you before you save. Don't go below it without asking the owner." },
   { sel: "#qaPay", alt: '.tabbar [data-tab="home"]', t: "Taking a payment", b: "When a customer pays, tap Payment (or Paid next to their name), enter the amount and save. Do it straight away, while the money is still in your hand." },
   { sel: "#qaRemind", alt: '.tabbar [data-tab="home"]', t: "Reminders", b: "Remind opens today's list of who is late. Tap Send and WhatsApp opens with the message already written in the customer's language. Or tap Send a voice note to open their chat and speak." },
   { sel: '.tabbar [data-tab="customers"]', t: "Customers", b: "Everyone who owes, most urgent first. Open a customer to see every payment, change their phone number under Details, or check whether to give them more credit." },
   { sel: '.tabbar [data-tab="stock"]', t: "Stock", b: "Every item in the shop, with its photo, cost and price. Each sale takes one off. When new goods arrive, open the item and fill in “Just received”." },
   { sel: '.tabbar [data-tab="insights"]', t: "Insights", b: "Helpers for the owner: likely sales, the best price, when to reorder. You don't need these for daily work." },
   { sel: '.tabbar [data-tab="settings"]', t: "Settings", b: "The owner's prices, credit limit and backups live here. Ask the owner before changing anything in Settings, and never tap “Delete everything”." },
-  { t: "Your day with Akonta", list: ["Morning: open Home and send today's reminders.", "All day: record every credit sale and every payment the moment it happens.", "Evening: check “Chase first” matches what really happened.", "When Home asks, save a backup."], b: "You can take this tour again any time from Settings." },
+  { t: "Your day with Akontaa", list: ["Morning: open Home and send today's reminders.", "All day: record every credit sale and every payment the moment it happens.", "Evening: check “Chase first” matches what really happened.", "When Home asks, save a backup."], b: "You can take this tour again any time from Settings." },
 ];
 let tourAt = -1;
 async function startTour() {
@@ -117,7 +117,7 @@ function drawTour() {
       ${st.list ? `<ol class="tourlist">${st.list.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
       <p>${esc(st.b)}</p>
       <div class="tourbtns"><button type="button" class="linkbtn" id="tourSkip">${last ? "" : "Skip tour"}</button>
-        <span>${tourAt ? `<button type="button" class="pillbtn sm" id="tourBack">Back</button>` : ""}<button type="button" class="pillbtn sm pri" id="tourNext">${last ? "Start using Akonta" : "Next"}</button></span></div>
+        <span>${tourAt ? `<button type="button" class="pillbtn sm" id="tourBack">Back</button>` : ""}<button type="button" class="pillbtn sm pri" id="tourNext">${last ? "Start using Akontaa" : "Next"}</button></span></div>
     </div>`;
   box.querySelector("#tourNext").onclick = () => { if (last) endTour(); else { tourAt++; drawTour(); } };
   box.querySelector("#tourBack")?.addEventListener("click", () => { tourAt--; drawTour(); });
@@ -190,7 +190,7 @@ async function lockNow() {
   locked = true;
   const s = await db.settings(); if (!s.pin) { locked = false; return; }
   const boxOpen = sheet.open, place = location.hash;
-  await pinPad({ title: s.shopName || "Akonta", sub: "Enter your PIN", cancel: false, check: checkPin });
+  await pinPad({ title: s.shopName || "Akontaa", sub: "Enter your PIN", cancel: false, check: checkPin });
   locked = false;
   // Back pressed on the lock screen can also close the box behind it: open it again, as it was
   if (boxOpen && !sheet.open && location.hash === place) sheet.showModal();
@@ -213,7 +213,7 @@ document.addEventListener("visibilitychange", async () => {
 
 // ---------- keeping records safe ----------
 const BACKUP_EVERY = 7; // days
-// ask the phone not to clear Akonta's storage when space runs low (Chrome on Android usually says yes for installed apps)
+// ask the phone not to clear Akontaa's storage when space runs low (Chrome on Android usually says yes for installed apps)
 async function protectStorage() {
   try { if (navigator.storage?.persisted && !(await navigator.storage.persisted())) await navigator.storage.persist(); } catch {}
 }
@@ -232,11 +232,11 @@ async function saveBackup() {
   if (!(await db.settings()).backupLock && !(await db.settings()).backupOpen && !(await tieSheet())) return false; // the first time, offer a password
   const before = await db.settings(), stamp = new Date().toISOString();
   await db.patchSettings({ lastBackup: stamp, backupSnooze: null }); // so the file itself knows when it was made
-  const data = await db.exportAll(), text = before.backupLock ? JSON.stringify(await lock.lockFile(data, before.backupLock)) : JSON.stringify(data, null, 1), name = `akonta-backup-${todayISO()}.json`;
+  const data = await db.exportAll(), text = before.backupLock ? JSON.stringify(await lock.lockFile(data, before.backupLock)) : JSON.stringify(data, null, 1), name = `akontaa-backup-${todayISO()}.json`;
   const file = new File([text], name, { type: "application/json" });
   let shared = false;
   if (navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: "Akonta backup" }); shared = true; }
+    try { await navigator.share({ files: [file], title: "Akontaa backup" }); shared = true; }
     catch (e) { if (e.name === "AbortError") { await db.patchSettings({ lastBackup: before.lastBackup, backupSnooze: before.backupSnooze ?? null }); return false; } }
   }
   if (!shared) {
@@ -247,7 +247,7 @@ async function saveBackup() {
 }
 // The backup password. The backup is drawn as the shop's own account book: bound in its woven cloth, and tied shut with
 // a gold band and the cedi coin once the password is good.
-const book = (s, tied) => `<div class="tbook" data-tied="${tied}" aria-hidden="true"><span class="tcloth" style="background:${cover(s.shopName || "Akonta").bg}"></span><span class="tlabel"><b>${esc(s.shopName || "Akonta")}</b><i></i><i></i></span><span class="tband"></span><img class="tcoin" src="coin.svg" alt=""></div>`;
+const book = (s, tied) => `<div class="tbook" data-tied="${tied}" aria-hidden="true"><span class="tcloth" style="background:${cover(s.shopName || "Akontaa").bg}"></span><span class="tlabel"><b>${esc(s.shopName || "Akontaa")}</b><i></i><i></i></span><span class="tband"></span><img class="tcoin" src="coin.svg" alt=""></div>`;
 const passLine = (name, label, auto) => `<label class="tline-in"><span>${label}</span><input name="${name}" type="password" autocomplete="${auto}" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="100"></label>`;
 const showWords = (el, f) => $("#tShow", el).addEventListener("click", (e) => { const on = e.target.getAttribute("aria-pressed") !== "true"; e.target.setAttribute("aria-pressed", on); e.target.textContent = on ? "Hide" : "Show"; f.querySelectorAll("input").forEach((i) => { i.type = on ? "text" : "password"; }); });
 // opens a sheet and waits for an answer; closing it any other way answers null
@@ -261,7 +261,7 @@ async function tieSheet({ change = false } = {}) {
   return askSheet(`<div class="tiehead">${book(s, 0)}<div><h2 id="sheetTitle">${change ? "Tie it with a new password" : "Tie your book shut"}</h2><p>Only someone with the password can open the backup file.</p></div></div>
     <form id="tief" novalidate><div class="tlines">${passLine("pass", "Password", "new-password")}${passLine("again", "Write it again", "new-password")}</div>
       <div class="tfoot"><p id="tieNote" role="status">At least 8 letters or numbers. A few words you'll remember work well.</p><button type="button" class="linkbtn" id="tShow" aria-pressed="false">Show</button></div>
-      <p class="twarn"><b>Write it down somewhere safe.</b> If you forget it, nobody can open the file, not even Akonta.${change ? " Files you saved before still need the old password." : ""}</p>
+      <p class="twarn"><b>Write it down somewhere safe.</b> If you forget it, nobody can open the file, not even Akontaa.${change ? " Files you saved before still need the old password." : ""}</p>
       <button class="btn pri" type="submit">${change ? "Use this password" : "Tie it and save"}</button>
       ${change ? "" : `<button class="btn ghost" type="button" id="tieSkip">Save without a password</button>`}</form>`, (el, done) => {
     const f = $("#tief", el), bk = $(".tbook", el), note = $("#tieNote", el), names = [s.shopName, s.ownerName];
@@ -311,7 +311,7 @@ async function restoreSheet(file) {
     const read = JSON.parse(await file.text()), inside = lock.isLocked(read) ? await untieSheet(read) : read;
     if (!inside) return; // closed without the password
     data = db.checkBackup(inside);
-  } catch (err) { toast(err instanceof SyntaxError ? "That file isn't an Akonta backup." : err.message); return; }
+  } catch (err) { toast(err instanceof SyntaxError ? "That file isn't an Akontaa backup." : err.message); return; }
   const n = (st) => data[st].filter((v) => db.readable(st, v)).length, bad = db.unreadable(data), when = data.exportedAt ? nice(data.exportedAt.slice(0, 10)) : "an unknown date";
   const now = await db.exportAll();
   const badNote = bad ? `<p class="err">${bad} damaged record${bad === 1 ? "" : "s"} in this file can't be read and will be left out.</p>` : "";
@@ -381,7 +381,7 @@ async function home() {
   const head = `<header class="lt"><div><small class="eyebrow">${dateLine}</small><h1>Today</h1></div>${await account.homeLine()}</header>`;
   if (!data.customers.length) {
     return `${head}
-      <section class="feature empty-feature"><div class="shoploom"><div class="beam" aria-hidden="true"></div><div class="strips"><span class="strip">${loom(s.shopName || "Akonta", { paid: 0.12, key: "empty" }).replace("data-loom", "data-first data-loom")}</span></div></div><small class="eyebrow">Akwaaba${name || (s.shopName ? ", " + esc(s.shopName) : "")}</small><h2>Your debt book is empty</h2><p>Record a sale on credit and Akonta keeps every payment, tells you who to chase, and checks your price.</p>
+      <section class="feature empty-feature"><div class="shoploom"><div class="beam" aria-hidden="true"></div><div class="strips"><span class="strip">${loom(s.shopName || "Akontaa", { paid: 0.12, key: "empty" }).replace("data-loom", "data-first data-loom")}</span></div></div><small class="eyebrow">Akwaaba${name || (s.shopName ? ", " + esc(s.shopName) : "")}</small><h2>Your debt book is empty</h2><p>Record a sale on credit and Akontaa keeps every payment, tells you who to chase, and checks your price.</p>
         <div class="pills"><a class="pillbtn pri" href="#/sale/new?fresh">${ico("plus")} New sale</a><button class="pillbtn" id="sample">Try a sample shop</button><button class="pillbtn" id="tourBtn">Show me around</button></div></section>`;
   }
   const states = data.customers.map((c) => customerState(c, data.sales, data.payments, data.today));
@@ -403,7 +403,7 @@ async function home() {
     <section class="feature ledger${cash(o.owed).length > 5 ? " long" : ""}${cash(o.owed).length > 8 ? " longer" : ""}" aria-label="Summary">
       <div class="fcopy"><small class="eyebrow">Owed to you by ${o.owing} customer${o.owing === 1 ? "" : "s"}</small>
         <div class="big num"><span class="sum2"><span>GH₵</span><b id="owed">${cash(o.owed)}</b></span></div>
-        ${o.owing ? shopLoom(states, { esc, ghs, initials, daysLate, shop: s.shopName || "Akonta" }) : `<div class="shoploom"><div class="beam" aria-hidden="true"></div><div class="strips"><span class="strip">${loom(s.shopName || "Akonta", { paid: 1 })}</span></div><p class="loomkey">Everybody has paid. Every cloth is finished.</p></div>`}
+        ${o.owing ? shopLoom(states, { esc, ghs, initials, daysLate, shop: s.shopName || "Akontaa" }) : `<div class="shoploom"><div class="beam" aria-hidden="true"></div><div class="strips"><span class="strip">${loom(s.shopName || "Akontaa", { paid: 1 })}</span></div><p class="loomkey">Everybody has paid. Every cloth is finished.</p></div>`}
         <dl class="lines"><div><dt>Late</dt><dd class="${o.late > 0 ? "late" : ""}">${o.late > 0 ? ghs(o.late) : "Nobody"}</dd></div>
           <div><dt>Due this week</dt><dd>${ghs(o.dueWeek)}</dd></div><div><dt>Came in this week</dt><dd>${ghs(o.inWeek)}</dd></div></dl></div>
     </section>
@@ -701,7 +701,7 @@ async function recoveredSheet() {
     <section class="hero" style="margin-top:0"><small>This month</small><div class="big num"><span>GH₵</span>${cash(month.total)}</div><small>${month.count} payment${month.count === 1 ? "" : "s"} · ${month.sent} reminder${month.sent === 1 ? "" : "s"} sent</small></section>
     <div class="tiles" style="margin-top:12px"><div class="tile"><small>Since you started</small><b class="num">${ghs(ever.total)}</b></div><div class="tile"><small>Customers who paid</small><b class="num">${ever.customers}</b></div></div>
     ${ever.rows.length ? `<div class="h"><h2>Payments after a reminder</h2></div><div class="list">${ever.rows.slice(0, 12).map((r) => `<div class="li hist"><span class="t"><b>${esc(name(r.customerId))} · ${esc(r.item)}</b><small>Reminded ${nice(r.remindedOn)}, paid ${nice(r.paidOn)} (${r.days} day${r.days === 1 ? "" : "s"} later)</small></span><span class="a num">${ghs(r.amount)}</span></div>`).join("")}</div>` : ""}
-    <p class="hint">A payment counts when it comes in within ${RECOVER_DAYS} days after you send a reminder for that sale from Akonta.</p>
+    <p class="hint">A payment counts when it comes in within ${RECOVER_DAYS} days after you send a reminder for that sale from Akontaa.</p>
     <button class="btn pri" data-close>Done</button>`);
 }
 
@@ -732,7 +732,7 @@ async function reportView() {
         <section><h2>Customers</h2><table>${R.groups instanceof Error ? row("Payer groups", "Not enough records yet") : row("Steady", R.groups.stats.Steady) + row("Slow", R.groups.stats.Slow) + row("Risky", R.groups.stats.Risky)}${R.forecast instanceof Error ? "" : row("Likely sales next week", ghs(R.forecast.answer))}</table></section>
       </div>
       <section><h2>Chase first</h2>${late.length ? `<table class="wide"><tr><th>Customer</th><th>Item</th><th>Days late</th><th>Late</th><th>Owes</th></tr>${late.map((c) => `<tr><td>${esc(c.customer.name)}</td><td>${esc(goods(c.worst.sale))}</td><td class="num">${c.daysLate}</td><td class="num">${ghs(c.lateAmount)}</td><td class="num">${ghs(c.balance)}</td></tr>`).join("")}</table>` : `<p>Nobody is late. Well done.</p>`}</section>
-      <footer>Made with Akonta from the records on this phone. Figures are estimates, not financial advice.</footer>
+      <footer>Made with Akontaa from the records on this phone. Figures are estimates, not financial advice.</footer>
     </article>`;
 }
 function mountReport() { $("#printBtn")?.addEventListener("click", () => print()); }
@@ -752,7 +752,7 @@ function reportProblemSheet() {
     <form id="rpf" class="stack" novalidate>
       <label class="field"><span>What went wrong?</span><textarea name="what" rows="4" placeholder="I recorded a payment but the balance didn't change…"></textarea></label>
       <label class="field"><span>What were you doing?</span><input name="doing" placeholder="Recording a payment for Kwame"></label>
-      <p class="hint">This opens your email app with your message and your phone's app details, addressed to the Akonta team. No customer records are included.</p>
+      <p class="hint">This opens your email app with your message and your phone's app details, addressed to the Akontaa team. No customer records are included.</p>
       <p class="err" id="rperr"></p>
       <button class="btn pri" type="submit">${SUPPORT_EMAIL ? "Send by email" : `${ico("wa")} Send on WhatsApp`}</button>
     </form>`, (el) => {
@@ -760,9 +760,9 @@ function reportProblemSheet() {
       e.preventDefault();
       const f = e.target, what = f.what.value.trim();
       if (!what) { $("#rperr", el).textContent = "Tell us what went wrong."; return; }
-      const info = `Akonta problem report\n\nWhat went wrong: ${what}\nDoing: ${f.doing.value.trim() || "-"}\n\nScreen: ${lastRoute || "#/"}\nPhone: ${navigator.userAgent}\nDate: ${new Date().toISOString()}`;
+      const info = `Akontaa problem report\n\nWhat went wrong: ${what}\nDoing: ${f.doing.value.trim() || "-"}\n\nScreen: ${lastRoute || "#/"}\nPhone: ${navigator.userAgent}\nDate: ${new Date().toISOString()}`;
       sheet.close();
-      if (SUPPORT_EMAIL) { location.href = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Akonta problem report")}&body=${encodeURIComponent(info)}`; toast("Thank you. Your email app is opening."); }
+      if (SUPPORT_EMAIL) { location.href = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Akontaa problem report")}&body=${encodeURIComponent(info)}`; toast("Thank you. Your email app is opening."); }
       else if (openOut(`https://wa.me/${SUPPORT_WA}?text=${encodeURIComponent(info)}`, info)) toast("Thank you. WhatsApp is opening.");
     });
   });
@@ -879,7 +879,7 @@ async function newSale(params) {
   }
   // layout A: three short steps. 1 who and what, 2 the price (with the price check), 3 how they pay
   return `<div class="top"><a class="iconbtn" href="#/" aria-label="Close" id="close">${ico("x")}</a><h1>New sale</h1><span class="stepno" id="stepNo">1 / 3</span></div>
-    <div class="stepbar" aria-hidden="true" style="--cloth:${edge(s.shopName || "Akonta", 8)}"><i class="on"></i><i></i><i></i></div>
+    <div class="stepbar" aria-hidden="true" style="--cloth:${edge(s.shopName || "Akontaa", 8)}"><i class="on"></i><i></i><i></i></div>
     <form id="sf" novalidate>
       <div class="stp" data-step="1">
         <h2 class="ask">Who is buying, and what?</h2>
@@ -895,7 +895,7 @@ async function newSale(params) {
         <label class="field"><span id="priceL">Selling for</span><input name="price" inputmode="decimal" value="${esc(draft.price)}" placeholder="0" required></label></div>
         <div id="sum" aria-live="polite"></div>
         <div id="check" aria-live="polite"></div>
-        <p class="hint" id="costHint">Add what you paid and Akonta checks your profit, counting the wait if they pay over time.</p>
+        <p class="hint" id="costHint">Add what you paid and Akontaa checks your profit, counting the wait if they pay over time.</p>
       </div>
       <div class="stp" data-step="3" hidden>
         <small class="ctx" id="ctx3"></small><h2 class="ask">How will they pay?</h2>
@@ -975,7 +975,7 @@ function mountNewSale(settings) {
       try {
         const p = instalmentPlan({ price, deposit: Math.min(num(draft.deposit) || 0, price), count: draft.count, firstDue: draft.firstDue || addDays(todayISO(), 30), every: draft.every });
         const dep = Math.min(num(draft.deposit) || 0, price), all = [...(dep > 0 ? [{ title: "Deposit", sub: "today", amount: ghs(dep), state: "done", part: 1 }] : []), ...p.table.map((r) => ({ title: `Payment ${r.n}`, sub: `due ${nice(r.due)}`, amount: ghs(r.amount), state: "", part: 0 }))];
-        ph = `<div class="newloom">${saleLoom(draft.customerName || "Akonta", all, { late: false, label: esc(initials(draft.customerName || "Akonta")), esc, head: `<span class="t"><h2>${ghs(p.answer)} a ${draft.every}</h2><small>${p.stats["Last payment"] !== p.answer ? `last ${ghs(p.stats["Last payment"])} · ` : ""}${ghs(p.stats["Left to pay"])} on credit</small></span>` })}</div>`;
+        ph = `<div class="newloom">${saleLoom(draft.customerName || "Akontaa", all, { late: false, label: esc(initials(draft.customerName || "Akontaa")), esc, head: `<span class="t"><h2>${ghs(p.answer)} a ${draft.every}</h2><small>${p.stats["Last payment"] !== p.answer ? `last ${ghs(p.stats["Last payment"])} · ` : ""}${ghs(p.stats["Left to pay"])} on credit</small></span>` })}</div>`;
       } catch (e) { ph = `<p class="err">${esc(e.message)}</p>`; }
     }
     if (pb.dataset.html !== ph) { pb.innerHTML = ph; pb.dataset.html = ph; }
@@ -1220,7 +1220,7 @@ async function reminders() {
   return `<div class="top"><a class="iconbtn" href="#/" aria-label="Back">${ico("back")}</a><h1>Reminders today</h1></div>
     ${list.length ? `<p class="hint" style="margin-top:0">${left ? `${left} to send.` : "All sent for today."} Each one opens WhatsApp with the message ready in the customer's language; tap a name to change the words or send a voice note.</p>
     <div class="tracks">${rows.join("")}</div>` : `<div class="empty">Nobody is late or due tomorrow. Nothing to send today.</div>`}
-    <p class="hint">WhatsApp only lets you send yourself, so Akonta gets each message ready and you press send. Fully automatic sending needs a paid service; see the plan.</p>`;
+    <p class="hint">WhatsApp only lets you send yourself, so Akontaa gets each message ready and you press send. Fully automatic sending needs a paid service; see the plan.</p>`;
 }
 function mountReminders() {
   view.querySelectorAll("[data-send]").forEach((b) => b.addEventListener("click", async () => {
@@ -1395,7 +1395,7 @@ async function insights() {
       <div class="tile"><small>Collected this month</small><b class="num">${ghs(o.monthIn)}</b></div>
       <div class="tile"><small>Average mark-up</small><b class="num">${o.avgMargin == null ? "–" : Math.round(o.avgMargin * 100) + "%"}</b></div>
     </div>
-    ${data.payments.length ? `<div class="h"><h2>What came in each week</h2></div>${weeksLoom(data.settings.shopName || "Akonta", Array.from({ length: 6 }, (_, k) => { const to = addDays(data.today, -7 * (5 - k)), from = addDays(to, -7); return { to: nice(to), sum: roundMoney(data.payments.filter((p) => p.paidOn > from && p.paidOn <= to).reduce((t, p) => t + p.amount, 0)) }; }), { ghs, cash })}` : ""}
+    ${data.payments.length ? `<div class="h"><h2>What came in each week</h2></div>${weeksLoom(data.settings.shopName || "Akontaa", Array.from({ length: 6 }, (_, k) => { const to = addDays(data.today, -7 * (5 - k)), from = addDays(to, -7); return { to: nice(to), sum: roundMoney(data.payments.filter((p) => p.paidOn > from && p.paidOn <= to).reduce((t, p) => t + p.amount, 0)) }; }), { ghs, cash })}` : ""}
     <a class="recov" href="#/report"><span><small>Shop health report</small><b>This month, ready to save as PDF</b></span><em>Open ›</em></a>
     <div class="h"><h2>From your records</h2></div>
     <div class="list">${cards.map(([id, i, t, sm]) => `<button class="li" data-rec="${id}"><span class="av" style="background:var(--s3)">${ico(i)}</span><span class="t"><b>${t}</b>${sm}</span></button>`).join("")}</div>
@@ -1472,7 +1472,7 @@ function shrinkImage(src, max = 360) {
     img.src = url;
   });
 }
-// free, openly licensed pictures; the owner picks one and Akonta keeps a small copy with its credit.
+// free, openly licensed pictures; the owner picks one and Akontaa keeps a small copy with its credit.
 // Wikimedia Commons is asked first. Openverse allows only 10 searches a day from one network, so it is the backup.
 const secure = (url) => String(url || "").replace(/^http:/, "https:"); // the app only loads pictures over https
 const plain = (html) => new DOMParser().parseFromString(String(html || ""), "text/html").body.textContent.replace(/\s+/g, " ").trim().slice(0, 80);
@@ -1628,14 +1628,14 @@ async function settingsView(open) {
     ${group("lock", s.pin ? "The app asks for the PIN when it opens, and again after it has been out of sight for a while. Give the PIN only to people you trust with the book." : "Ask for a PIN when the app opens, so nobody can read or change the book without it.",
       s.pin ? `<label class="field"><span>Lock again after</span><select name="lockAfter">${[[0, "Straight away"], [60, "1 minute"], [300, "5 minutes"], [900, "15 minutes"]].map(([v, t]) => `<option value="${v}" ${(s.lockAfter ?? 60) === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
         <div class="two"><button class="btn" type="button" id="pinChange">Change PIN</button><button class="btn ghost danger" type="button" id="pinOff">Turn off</button></div>
-        <p class="hint">Forgot the PIN? It can't be reset from here. Clear Akonta's data in your phone's settings, then restore your last backup.</p>`
+        <p class="hint">Forgot the PIN? It can't be reset from here. Clear Akontaa's data in your phone's settings, then restore your last backup.</p>`
       : `<button class="btn pri" type="button" id="pinOn">Set a PIN</button>`)}
     ${group("backup", `${lb}. ${sync.state().on ? "Your online copy doesn't include photos." : "Your records live only on this phone."} Save a backup file every week and keep it somewhere safe, such as your own WhatsApp chat.`,
       `<div class="two"><button class="btn" type="button" id="exp">Save backup</button><label class="btn" for="imp">Restore</label></div><input type="file" id="imp" hidden>
       <div class="tierow">${book(s, s.backupLock ? 1 : 0)}<div><b>${s.backupLock ? "Tied with a password" : "No password yet"}</b><p>${s.backupLock ? "Only someone with the password can open your backup files." : "Anyone who gets a backup file can read your customers and what they owe."}</p>
         <div class="pills"><button class="pillbtn sm${s.backupLock ? "" : " pri"}" type="button" id="tieSet">${s.backupLock ? "Change" : "Set a password"}</button>${s.backupLock ? `<button class="pillbtn sm" type="button" id="tieOff">Remove</button>` : ""}</div></div></div>
-      <p class="hint">${safe ? "This phone has agreed not to clear Akonta's records when it runs low on space." : "This phone may clear website data when it runs low on space. Adding Akonta to your home screen helps it keep your records."} Home reminds you when your last backup is ${BACKUP_EVERY} days old.</p>`)}
-    ${group("data", `${keep ? "Saved on this phone." : "This browser can't save data here, so nothing will be kept after you close it."} ${sync.state().on ? "Your records are also copied online." : "Akonta never sends your records anywhere."}`,
+      <p class="hint">${safe ? "This phone has agreed not to clear Akontaa's records when it runs low on space." : "This phone may clear website data when it runs low on space. Adding Akontaa to your home screen helps it keep your records."} Home reminds you when your last backup is ${BACKUP_EVERY} days old.</p>`)}
+    ${group("data", `${keep ? "Saved on this phone." : "This browser can't save data here, so nothing will be kept after you close it."} ${sync.state().on ? "Your records are also copied online." : "Akontaa never sends your records anywhere."}`,
       `<button class="btn ghost" type="button" id="sample2">Load a sample shop</button><button class="btn ghost danger" type="button" id="wipe">Delete everything</button>`)}`;
   const summary = { online: account.summary(), shop: s.shopName || s.ownerName || "Name, MoMo number", prices: `${pc("targetMargin")}% profit target · money worth ${pc("yearlyRate")}% a year`,
     sales: `${s.defaultCount} ${s.planEvery === "week" ? "weekly" : "monthly"} payments${s.planEvery === "week" ? " · first after 7 days" : ` · first after ${s.firstDueDays} days`}`, credit: `Limit ${ghs(s.creditLimit)} · ${s.lateDays} days late · ${LANGS.find((l) => l[0] === s.reminderLang)?.[1] || "English"}`,
@@ -1647,8 +1647,8 @@ async function settingsView(open) {
       : `<a class="li" href="#/settings/${id}"><span class="av" style="background:var(--s3)">${ico(i)}</span><span class="t"><b>${t}</b><small>${esc(summary[id])}</small></span><span class="a chev" aria-hidden="true">›</span></a>`).join("")}</div>
     <div class="list setlist" style="margin-top:14px"><button class="li" type="button" id="tourRow"><span class="av" style="background:var(--s3)">${ico("search")}</span><span class="t"><b>Show me around</b><small>A one-minute tour for anyone new in the shop</small></span><span class="a chev" aria-hidden="true">›</span></button>
       <a class="li" href="#/history"><span class="av" style="background:var(--s3)">${ico("clock")}</span><span class="t"><b>Change history</b><small>Every sale, payment and change, with the time</small></span><span class="a chev" aria-hidden="true">›</span></a>
-      <a class="li" href="#/privacy"><span class="av" style="background:var(--s3)">${ico("lock")}</span><span class="t"><b>Privacy</b><small>What Akonta keeps, and where</small></span><span class="a chev" aria-hidden="true">›</span></a>
-      <a class="li" href="#/terms"><span class="av" style="background:var(--s3)">${ico("edit")}</span><span class="t"><b>Terms</b><small>The rules for using Akonta</small></span><span class="a chev" aria-hidden="true">›</span></a>
+      <a class="li" href="#/privacy"><span class="av" style="background:var(--s3)">${ico("lock")}</span><span class="t"><b>Privacy</b><small>What Akontaa keeps, and where</small></span><span class="a chev" aria-hidden="true">›</span></a>
+      <a class="li" href="#/terms"><span class="av" style="background:var(--s3)">${ico("edit")}</span><span class="t"><b>Terms</b><small>The rules for using Akontaa</small></span><span class="a chev" aria-hidden="true">›</span></a>
       <button class="li" type="button" id="reportBtn"><span class="av" style="background:var(--s3)">${ico("report")}</span><span class="t"><b>Report a problem</b><small>Tell us what went wrong, by email</small></span><span class="a chev" aria-hidden="true">›</span></button></div>`;
   return `<div class="top"><a class="iconbtn" href="#/settings" aria-label="Back to settings">${ico("back")}</a><h1>${g[2]}</h1></div>
     <form id="setf" novalidate>${G[open]}</form>`;
@@ -1737,7 +1737,7 @@ function mountSettings(m) {
   }));
 }
 
-// A clearly-labelled sample shop, so people can try Akonta before typing their own records
+// A clearly-labelled sample shop, so people can try Akontaa before typing their own records
 async function sampleShop(msg) {
   const before = await db.exportAll();
   await loadSample(); db.logChange("Sample shop loaded", "Made-up customers and stock to try the app");
@@ -1825,7 +1825,7 @@ const routes = [
   [/^#\/privacy$/, "open", () => privacyView(), mountReading],
   [/^#\/terms$/, "open", () => termsView(), mountReading],
 ];
-// The screen someone is on, kept so that a phone that closes Akonta in the background can bring them back to it
+// The screen someone is on, kept so that a phone that closes Akontaa in the background can bring them back to it
 const BACK_WITHIN = 30 * 60000;
 const keepPlace = () => { try { localStorage.setItem(named("akonta-place"), JSON.stringify({ hash: location.hash, at: Date.now() })); } catch {} };
 function backToPlace() {
@@ -1855,7 +1855,7 @@ async function render() {
   try { html = await route[2](match); }
   catch (e) { // one page failing must not leave a blank app
     console.error(e); broken = true;
-    html = `<div class="top"><a class="iconbtn" href="#/" aria-label="Back">${ico("back")}</a><h1>This page didn't open</h1></div><div class="empty">Your records are still on this phone. Close Akonta and open it again. If it keeps happening, use “Report a problem” in Settings.</div>`;
+    html = `<div class="top"><a class="iconbtn" href="#/" aria-label="Back">${ico("back")}</a><h1>This page didn't open</h1></div><div class="empty">Your records are still on this phone. Close Akontaa and open it again. If it keeps happening, use “Report a problem” in Settings.</div>`;
   }
   finally { clearTimeout(slow); if (mine === turn) document.body.classList.remove("fetching"); }
   if (mine !== turn || !html) return; // an empty page means: go to another one instead
@@ -1933,7 +1933,7 @@ function startSyncing() {
     if (typed) { localStorage.removeItem("akonta-shop-name"); if (!(await db.settings()).shopName && !(await db.all("customers")).length) await db.patchSettings({ shopName: tidy(typed).slice(0, 60) }); }
   } catch {}
   if ((await db.settings()).pin) lockNow();
-  if (!(await db.persistent())) $("#banner").innerHTML = `<div class="banner">${inPreview ? "Preview mode: this browser can't save data here, so nothing is kept after you close it." : "Akonta can't save on this phone right now, so nothing you record will be kept. Close it, free some space, then open it again."}</div>`;
+  if (!(await db.persistent())) $("#banner").innerHTML = `<div class="banner">${inPreview ? "Preview mode: this browser can't save data here, so nothing is kept after you close it." : "Akontaa can't save on this phone right now, so nothing you record will be kept. Close it, free some space, then open it again."}</div>`;
   await db.repair().catch(() => {});
   await account.start().catch((e) => console.error(e));
   await render();

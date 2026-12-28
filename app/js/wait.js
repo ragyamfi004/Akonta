@@ -1,4 +1,4 @@
-// What a real wait looks like: a shuttle carrying a strip of Akonta's cloth along whatever is busy.
+// What a real wait looks like: a shuttle carrying a strip of Akontaa's cloth along whatever is busy.
 // It never adds time. A job that ends within a quarter of a second shows nothing at all.
 export const SOON = 250;
 

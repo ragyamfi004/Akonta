@@ -111,7 +111,7 @@ export async function models() {
   const smile = (top, bottom, w, lift) => surface((u, v) => { const x = (u * 2 - 1) * w, c = 1 - (x / w) ** 2, y = mix(top - 2.5 * c, bottom(c), v); return [x, y, face(x, y) + lift]; }, 14, 6);
 
   function person(who, x, y, s, o) {
-    const ama = who === "ama", { hands = [-96, -250, 96, -250], look = 0, mood = "glad", step = null, sway = 0 } = o, walking = step !== null, name = ama ? "Akonta" : "Efua Asante";
+    const ama = who === "ama", { hands = [-96, -250, 96, -250], look = 0, mood = "glad", step = null, sway = 0 } = o, walking = step !== null, name = ama ? "Akontaa" : "Efua Asante";
     const print = { tex: woven(name), shine: 0.05, tight: 10 }, skin = { shine: 0.16, tight: 22, skin: 1 }, top = ama ? [null, print] : [RED, { shine: 0.06, tight: 10 }];
     const face1 = walking ? look * 0.95 : look * 0.3, turn = turnY(face1), bob = walking ? abs(sin(step)) * 9 : 0, hip = sway * 10, up = place(0, bob, 0), body = mul(up, turn);
     // legs and shoes: a stride goes the way the body faces
@@ -177,7 +177,7 @@ export async function models() {
       add(sphere, mul(H, place(0, 10, 0, 11.5, 14.5, 7.5)), SKIN, skin);
       for (let f = 0; f < 4; f++) { const q = f - 1.5; add(sphere, all(H, place(q * 5.4, 19, holds ? 6 : 1), turnZ(-q * (open ? 0.17 : 0.03)), turnX(holds ? 1.0 : open ? 0.05 : 0.5), place(0, 9 - abs(q) * 1.4, 0, 3.6, 12.5 - abs(q), 3.8)), SKIN, skin); }
       add(sphere, all(H, place(-e * 9, 8, 4), turnZ(e * (open ? 0.95 : 0.55)), place(0, 9, 0, 4, 11.5, 4.4)), SKIN, skin);
-      if (i && phone) { const P = all(place(end[0] + Yh[0] * 14, end[1] + Yh[1] * 14 + 8, end[2] + (near ? 2 : 12)), turnZ(near ? -0.12 : -0.05), turnY(near ? -0.7 : -0.25)); add(mesh("phone", () => box(18, 36, 4.5, 3)), P, INK, { shine: 0.6, tight: 40 }); add(mesh("screen", () => surface((u, v) => [(u - 0.5) * 27, (v - 0.5) * 52, 0], 1, 1, 0.5, 1)), mul(P, place(0, 0, 5.2)), null, { tex: woven("Akonta"), shine: 0.3, tight: 40 }); }
+      if (i && phone) { const P = all(place(end[0] + Yh[0] * 14, end[1] + Yh[1] * 14 + 8, end[2] + (near ? 2 : 12)), turnZ(near ? -0.12 : -0.05), turnY(near ? -0.7 : -0.25)); add(mesh("phone", () => box(18, 36, 4.5, 3)), P, INK, { shine: 0.6, tight: 40 }); add(mesh("screen", () => surface((u, v) => [(u - 0.5) * 27, (v - 0.5) * 52, 0], 1, 1, 0.5, 1)), mul(P, place(0, 0, 5.2)), null, { tex: woven("Akontaa"), shine: 0.3, tight: 40 }); }
     });
     scope(() => {
       if (!o.afloat) { g.fillStyle = "rgba(10,8,5,.28)"; g.beginPath(); g.ellipse(8, 0, walking ? 92 : 84, 12, 0, 0, TAU); g.fill(); } // the shadow at their feet
@@ -199,7 +199,7 @@ export async function models() {
     const m = mul(turnY(-0.36), place(0, 0, 0, 0.9, 1, 0.9)), grey = { shine: 0.8, tight: 50 };
     add(mesh("fridge", () => box(115, 196, 74, 14)), mul(m, place(0, 204, 0)), PAPER, { shine: 0.35, tight: 36 }); add(mesh("seam", () => box(116.5, 3, 75.5, 2)), mul(m, place(0, 262, 0)), "#3a3226");
     [[311, 27], [184, 46]].forEach(([yy, h]) => add(sphere, mul(m, place(-90, yy, 82, 6.5, h, 7)), "#8d8674", grey));
-    add(mesh("patch", () => surface((u, v) => [(u - 0.5) * 84, (v - 0.5) * 50, 0], 1, 1, 0.84, 0.5)), mul(m, place(12, 330, 75.5)), null, { tex: woven("Akonta") }); [-80, 80].forEach((q) => add(sphere, mul(m, place(q, 5, 40, 16, 8, 16)), INK));
+    add(mesh("patch", () => surface((u, v) => [(u - 0.5) * 84, (v - 0.5) * 50, 0], 1, 1, 0.84, 0.5)), mul(m, place(12, 330, 75.5)), null, { tex: woven("Akontaa") }); [-80, 80].forEach((q) => add(sphere, mul(m, place(q, 5, 40, 16, 8, 16)), INK));
     show(-160, -14, 160, 420);
   }
   const minted = () => texture("coin", 256, 256, (c) => { const old = c; old.fillStyle = SUN; old.fillRect(0, 0, 256, 256); old.lineCap = "round"; old.strokeStyle = "#b97f17"; old.lineWidth = 9; old.beginPath(); old.arc(128, 128, 98, 0, TAU); old.stroke(); old.strokeStyle = INK; old.lineWidth = 18; old.beginPath(); old.arc(134, 128, 46, PI * 0.28, PI * 1.72); old.stroke(); old.lineWidth = 13; old.beginPath(); old.moveTo(143, 57); old.lineTo(118, 199); old.stroke(); });
@@ -213,7 +213,7 @@ export async function models() {
   // everyone is dressed once, out of sight and a piece at a time, so the first time they are seen costs nothing extra
   const slip = document.createElement("canvas"); slip.width = 60; slip.height = 90; const c = slip.getContext("2d");
   const dress = async (f) => { for (let done = false; !done; await wait()) { room = 2; canvas(c, 480, 60, 90); try { f(); done = true; } catch (e) { parts = []; if (e !== LATER) throw e; } } };
-  for (const who of ["ama", "efua"]) { await dress(() => woven(who === "ama" ? "Akonta" : "Efua Asante")); for (const mood of ["glad", "joy", "worried"]) await dress(() => person(who, 240, 640, 1, { mood, holds: mood === "glad" ? handset : null })); }
+  for (const who of ["ama", "efua"]) { await dress(() => woven(who === "ama" ? "Akontaa" : "Efua Asante")); for (const mood of ["glad", "joy", "worried"]) await dress(() => person(who, 240, 640, 1, { mood, holds: mood === "glad" ? handset : null })); }
   await dress(() => fridge(240, 640, 1, 0)); await dress(() => spin(240, 300, 50, 0)); room = Infinity; if (gl.isContextLost()) return null;
   return out;
 }

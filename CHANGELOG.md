@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Akonta. Newest first.
+All notable changes to Akontaa. Newest first.
 
 ## [Unreleased]
 
@@ -8,11 +8,18 @@ All notable changes to Akonta. Newest first.
 - A locked copy of the testers' database is made every night in a private repository, kept for 30 days, and proved to open each time.
 - The testers' privacy page says so, and says that a deleted account leaves the backups within 30 days.
 
+### Documentation (28 Dec)
+- The README, system design, product, roadmap and testing pages describe Akontaa as it is today: offline and online, accounts and syncing in the testers' version, and maths that runs on the phone as JavaScript checked against the Python.
+
+### Changed (28 Dec): Akonta becomes Akontaa
+- The app, the website, the film, the privacy and terms pages and the backup file's name all say **Akontaa**, the Twi word for calculations. "Akonta" also means brother-in-law.
+- Records, sign-ins, PINs and old backup files carry on as before: the names the phone stores things under (`akonta`, `akonta-session` and so on) stay as they were on purpose, and so do the web addresses.
+
 ### Security (28 Dec): a full check, and checks that repeat
 - A made-up backup file could plant its own content in a few boxes (cost, stock warning, settings) through figures the app didn't check. Those are now shown as plain words, and a setting that should be a number but isn't goes back to the usual one. The app already refused to run code planted that way.
 - New database tables and functions start closed. Before, each one had to be closed by hand.
-- The testers' address tells browsers never to show Akonta inside another website, and that it doesn't use the camera feed, microphone or location.
-- Every change is now tested for leaked keys, loosened page rules and code planted in a book, and GitHub's CodeQL scans the code daily. The outside steps that publish Akonta are fixed to exact versions.
+- The testers' address tells browsers never to show Akontaa inside another website, and that it doesn't use the camera feed, microphone or location.
+- Every change is now tested for leaked keys, loosened page rules and code planted in a book, and GitHub's CodeQL scans the code daily. The outside steps that publish Akontaa are fixed to exact versions.
 
 ### Fixed (27 Dec): no empty dark page on a weak signal
 - The app shows its small loom as soon as the page itself arrives. Before, a phone waited for the whole look of the app first: about 8 seconds of empty screen on a very weak connection.
@@ -22,13 +29,13 @@ All notable changes to Akonta. Newest first.
 - Customers, Stock, Reminders, Home and Insights open much sooner in a big shop. Each sale now takes its own payments from piles sorted once, instead of reading every payment in the shop.
 - Cloths are drawn a few at a time while the phone is idle, folded cloths with the same yarn share one picture, and rows far down a list are worked out only when they come near the screen.
 
-### Added (27 Dec): you can see Akonta working
-- Wherever somebody really waits, a shuttle carries a strip of Akonta's cloth along the button or picture that is busy: saving, backups, the PIN, photos, signing in, syncing. Where a place is still empty, a small loom weaves with a few words: a slow first opening, finding pictures, the first online copy, the website's film and shop.
+### Added (27 Dec): you can see Akontaa working
+- Wherever somebody really waits, a shuttle carries a strip of Akontaa's cloth along the button or picture that is busy: saving, backups, the PIN, photos, signing in, syncing. Where a place is still empty, a small loom weaves with a few words: a slow first opening, finding pictures, the first online copy, the website's film and shop.
 - It appears only after a quarter of a second, so anything instant looks as it did, and it never adds time. With reduced motion it stands still.
 - The Account page redraws itself when the first online copy is finished.
 
 ### Changed (27 Dec): a lighter website
-- The gold cedi, its cloth and the 3D phone are drawn by Akonta's own code (7 KB compressed) in place of a general 3D library (152 KB). On a slow phone the opening no longer freezes, and the 3D arrives about two seconds sooner on a slow connection.
+- The gold cedi, its cloth and the 3D phone are drawn by Akontaa's own code (7 KB compressed) in place of a general 3D library (152 KB). On a slow phone the opening no longer freezes, and the 3D arrives about two seconds sooner on a slow connection.
 - Left alone, the opening draws 30 pictures a second, and every frame again as soon as the reader moves. Phones that would have to draw 3D with their processor keep the still picture.
 - Ama and Efua are prepared a piece at a time before they are reached, and the fridge is drawn once and reused.
 
@@ -40,14 +47,14 @@ All notable changes to Akonta. Newest first.
 ### Added (27 Dec): ready for a rush of shops
 - Phones spread themselves out. When the internet comes back, each phone picks its own moment in the next half minute. After a failed try it waits longer each time, up to 5 minutes, and partly by luck, so phones that failed together don't return together. "Sync now" still goes straight through.
 - Database: one person can make 300 requests in a rush, then 2 a second. One shop can store about 50 MB and 300 pictures. The limits are in `private.limits`.
-- Account says when Akonta is very busy, or when the online copy is full, instead of blaming the internet.
+- Account says when Akontaa is very busy, or when the online copy is full, instead of blaming the internet.
 
 ### Fixed (27 Dec)
 - Website: "Try it with something you sell" answers new numbers again after the sum has added itself up on screen.
 
 ### Changed (27 Dec): signing up is opening your shop
 - A painted shop front stands above the sign-up and sign-in screens. The shutter rises as the form is filled in, the sign and the awning's cloth follow the shop name as it is typed, and on "Your account is ready" the shop opens and the first customer walks in.
-- The gold coin is the lock on the shutter: it turns while Akonta works, and a wrong password rattles it. Signed out, the shutter is down with a Closed sign. On a new phone the shutter lifts as the book arrives.
+- The gold coin is the lock on the shutter: it turns while Akontaa works, and a wrong password rattles it. Signed out, the shutter is down with a Closed sign. On a new phone the shutter lifts as the book arrives.
 - Accounts work exactly as before, and every screen works without the drawing. It rests whenever nothing is moving.
 - The website's film and the app now draw Ama, Efua and the shop from one file, `app/js/folk.js`.
 
@@ -57,7 +64,7 @@ All notable changes to Akonta. Newest first.
 
 ### Added (27 Dec): a short film on the website
 - The website's app pictures show the new screens.
-- One fridge, sold on credit: 24 seconds, drawn in code in Akonta's colours. It is 15 KB, is fetched only as the reader gets near it, and plays only while it can be seen. It can be paused, and it waits on a still picture when a phone asks for less motion.
+- One fridge, sold on credit: 24 seconds, drawn in code in Akontaa's colours. It is 15 KB, is fetched only as the reader gets near it, and plays only while it can be seen. It can be paused, and it waits on a still picture when a phone asks for less motion.
 
 ### Changed (27 Dec): every debt is a cloth on the loom
 - A customer's cloth is woven only as far as they have paid. Bare threads are what they still owe, and a red thread marks late. The amounts and dates stand beside it in words and figures.
@@ -98,7 +105,7 @@ All notable changes to Akonta. Newest first.
 - New accounts can't use a password that is easy to guess, such as 12345678 or the person's own name.
 
 ### Added (26 Dec): privacy, terms and consent
-- Privacy and Terms pages on the website and in the app (Settings → Terms), written once in `app/js/legal.js`. They name who runs Akonta, the other companies a phone contacts, and people's rights under Act 843.
+- Privacy and Terms pages on the website and in the app (Settings → Terms), written once in `app/js/legal.js`. They name who runs Akontaa, the other companies a phone contacts, and people's rights under Act 843.
 - Creating an account needs a clear "I agree", and the date of the terms is saved with it. The forms say what phone numbers are used for.
 - The website shows Privacy, Terms and Contact links.
 
@@ -121,21 +128,21 @@ All notable changes to Akonta. Newest first.
 
 ### Added (25 Dec)
 - Quantities: a sale can be for more than one, such as 3 bags of rice. Type the price of one; the total, the profit check, the payments and Stock follow. Sold-lately and reorder figures count every unit.
-- Backup files can be tied shut with a password, so only someone who knows it can read them. Akonta offers it at the first backup and in Settings → Backup. Files saved before still open.
+- Backup files can be tied shut with a password, so only someone who knows it can read them. Akontaa offers it at the first backup and in Settings → Backup. Files saved before still open.
 
 ### Changed (25 Dec)
-- Report a problem goes to Akonta's new email address, ragyamfi003@gmail.com.
+- Report a problem goes to Akontaa's new email address, ragyamfi003@gmail.com.
 
 ### Fixed (25 Dec)
 - Find online shows pictures again. They now come from Wikimedia Commons, because the service used before allows only 10 searches a day from one network; it stays as the backup. Pictures that can't load are taken away, with a message if none do.
 
 ### Security (24 Dec)
 - A backup file made by someone else can no longer run code inside the app.
-- Closing and opening Akonta no longer resets the wait after 5 wrong PINs, and the wait grows: 30 seconds, 2 minutes, 15 minutes. It also covers changing the PIN and turning it off.
+- Closing and opening Akontaa no longer resets the wait after 5 wrong PINs, and the wait grows: 30 seconds, 2 minutes, 15 minutes. It also covers changing the PIN and turning it off.
 - The app only runs its own code and only connects to its own site, the fonts and the picture search.
 
 ### Fixed (24 Dec): getting the app solid
-- After the PIN, you're back on the screen you left, with anything half typed still there, even if Back was pressed on the lock screen. If the phone closed Akonta in the background, opening it within 30 minutes returns to the same screen, and a half-typed sale is kept for the day, at the same step.
+- After the PIN, you're back on the screen you left, with anything half typed still there, even if Back was pressed on the lock screen. If the phone closed Akontaa in the background, opening it within 30 minutes returns to the same screen, and a half-typed sale is kept for the day, at the same step.
 - A very small amount can't be split into more payments than it has pesewas, which made a payment below 0.
 - Tapping again while a page is closing no longer causes an error, and a phone unlocked the next morning shows the new day.
 - Weekly and monthly payments each remember the number of payments and first date you chose when you switch between them.
@@ -146,7 +153,7 @@ All notable changes to Akonta. Newest first.
 - **Who owes what.** A full payment that is later deleted or reduced shows as owed and is chased. Payments can't be dated in the future. Big amounts show their pesewas. Two customers can't share a name, and a sale from a customer's page always goes to that customer.
 - **Backup and PIN.** Backup files no longer hold the PIN, and an old backup can't lock the owner out. Damaged records in a file are left out, with a warning. Any file can be picked, as some phones greyed out backups received on WhatsApp.
 - **Sample shop.** Loading it can be undone, and loading it again no longer removes customers that real sales belong to. Sales that had lost their customer come back under "Unknown customer".
-- **Opening.** Akonta opens from the phone straight away, with or without data, instead of waiting for a slow network. New versions download whole, then switch, never in the middle of typing.
+- **Opening.** Akontaa opens from the phone straight away, with or without data, instead of waiting for a slow network. New versions download whole, then switch, never in the middle of typing.
 - **Coming back.** A half-typed sale survives the phone closing the app, the day changes when the app is left open overnight, the Back button closes an open box, and one damaged record or page no longer blanks the app.
 - Editing a phone number no longer changes that customer's reminder language.
 
@@ -159,7 +166,7 @@ All notable changes to Akonta. Newest first.
 - Settings → Your shop has one Save button for your name, shop name and MoMo number.
 - Voice note opens the customer's own WhatsApp chat, where the owner holds WhatsApp's microphone to record and send. It replaces recording inside the app.
 - English reminders say "is due on" for a date still to come, and "was due on" only once it has passed.
-- "Report a problem" opens an email to Akonta support.
+- "Report a problem" opens an email to Akontaa support.
 - Insights is shorter: the most used calculators have their own rows, and the budget split, supplier discount and cost of credit share "More calculators".
 
 ### Removed (24 Dec)
@@ -200,7 +207,7 @@ All notable changes to Akonta. Newest first.
 - The 3D now carries on down the whole page: the phone beside "The problem", the phone and cards beside the features, a low flight over the landscape for the maths, and the glass ₵ behind the last call. It dims under each section so the words stay easy to read.
 
 ### Added (22 Dec, evening)
-- **The Akonta app** at `/app/`, in the approved A + B look, with day and night modes:
+- **The Akontaa app** at `/app/`, in the approved A + B look, with day and night modes:
   - Home: total owed with its 8-week trend, late, due this week, "Chase today" cards, and "For you" tiles.
   - Customers, and each customer's payment story, with "Record payment".
   - New sale with a live price check ("You'd make GH₵120 (8%)… try GH₵1,700"), "Why?" working, and the instalment plan.
@@ -211,7 +218,7 @@ All notable changes to Akonta. Newest first.
 - Parity tests that keep the phone's JavaScript maths identical to the Python, and ledger tests for balances and lateness.
 
 ### Changed
-- Nkabom Labs (five separate maths tools) became **Akonta**, one offline app for small businesses that sell on credit. Each maths course is now an engine inside it (22 Dec 2026).
+- Nkabom Labs (five separate maths tools) became **Akontaa**, one offline app for small businesses that sell on credit. Each maths course is now an engine inside it (22 Dec 2026).
 
 ### Added
 - Product doc, system design with data model, and decision records for one product, offline-first storage and a free launch.

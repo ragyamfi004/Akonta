@@ -31,7 +31,7 @@ export async function lockFile(data, lock) {
 export const isLocked = (file) => file?.app === "akonta" && !!file.locked;
 // is this a locked file this version can read? (a made-up file could ask for so many rounds that the phone hangs)
 export function checkLocked(file) {
-  if (file.locked !== 1) throw new Error("This backup is from a newer Akonta. Open Akonta with data on to update it.");
+  if (file.locked !== 1) throw new Error("This backup is from a newer Akontaa. Open Akontaa with data on to update it.");
   const text = (v) => typeof v === "string" && v.length > 0;
   if (![file.salt, file.iv, file.data, file.exportedAt].every(text) || !Number.isInteger(file.rounds) || file.rounds < 100000 || file.rounds > 2000000) throw new Error("That backup file is damaged.");
 }
