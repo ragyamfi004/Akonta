@@ -130,6 +130,8 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
   async function afterSignIn() {
     shops = await online.myShops();
     const a = await db.get("online", "account"), mine = a && shops.find((x) => x.id === a.shop);
+    // this phone's shop is no longer online and nothing took its place (an older copy was put back): its book moves into a new one
+    if (a && !shops.length && a.email && a.email === online.who().email) await sync.leave({ forget: true });
     if (mine) { await sync.join(mine.id, mine.name, { email: online.who().email }); sync.now(); location.hash = "#/"; toast(`Welcome back${first() ? ", " + first() : ""}`); return; } // the same shop's book is still on this phone
     location.hash = shops.length ? "#/welcome/found" : "#/welcome/shop";
   }

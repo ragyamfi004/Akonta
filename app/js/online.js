@@ -96,7 +96,7 @@ async function call(path, opts) {
   if (r.ok) return r.data;
   if (r.status === 401) { const s = read(); if (s) localStorage.setItem(SESSION, JSON.stringify({ ...s, until: 0 })); throw problem("Try again", { offline: true }); } // renewed on the next try
   // 22… and 23… are the database refusing one record's contents; anything else is not the record's fault
-  throw problem(r.data?.message || "The database refused", { status: r.status, offline: r.status >= 500 || r.status === 429, busy: r.status >= 500 || r.status === 429, full: r.data?.code === "PT413", badRecord: /^2[23]/.test(r.data?.code || "") });
+  throw problem(r.data?.message || "The database refused", { status: r.status, offline: r.status >= 500 || r.status === 429, busy: r.status >= 500 || r.status === 429, full: r.data?.code === "PT413", restored: r.data?.code === "PT409", badRecord: /^2[23]/.test(r.data?.code || "") });
 }
 export const rpc = (name, args) => call(`/rest/v1/rpc/${name}`, { body: args });
 export const myShops = () => call("/rest/v1/shops?select=id,name&order=created_at", { method: "GET" });

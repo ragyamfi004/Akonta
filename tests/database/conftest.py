@@ -50,12 +50,12 @@ class Person:
             cur = self.db.execute(sql, args)
             return cur.fetchall() if cur.description else cur.rowcount
 
-    def push(self, shop, *changes):
-        return self.ask("select public.push(%s, %s::jsonb)", shop, json.dumps(changes))[0][0]
+    def push(self, shop, *changes, copy=None):
+        return self.ask("select public.push(%s, %s::jsonb, %s)", shop, json.dumps(changes), copy)[0][0]
 
-    def pull(self, shop, since=0, most=500):
+    def pull(self, shop, since=0, most=500, copy=None):
         keys = ["store", "id", "data", "deleted", "qty", "seq"]
-        return [dict(zip(keys, r)) for r in self.ask("select * from public.pull(%s, %s, %s)", shop, since, most)]
+        return [dict(zip(keys, r)) for r in self.ask("select * from public.pull(%s, %s, %s, %s)", shop, since, most, copy)]
 
 
 def put(store, id, **data):

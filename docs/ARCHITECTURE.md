@@ -127,6 +127,7 @@ Only in the testers' version for now. The reasons are in [decision 7](decisions/
 - **Each record carries its shop**, and the database refuses anyone who isn't in that shop.
 - **Stock goes up as changes** (+20, -1), not as a final count, so two phones selling offline both count.
 - **History and stock changes can be added but never rewritten.**
+- **If an older copy of the database is put back**, run `select private.mark_restored();` straight after. Every phone then compares its whole book once and sends again what is missing. Stock changes each have their own name, so none counts twice. Where a customer, sale or item differs, the phone that had seen the newest change decides.
 - **Never sent:** the PIN, the backup password, and stock photos.
 - **Who can join:** `private.testers` holds the invited emails, and `private.launch.open_to_all` opens it to everyone.
 

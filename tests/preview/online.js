@@ -30,6 +30,7 @@ export async function rpc(name, a) {
   await net();
   if (name === "create_shop") { const id = "shop" + Date.now(); world.shops.push({ id, name: a.name, by: me.email }); world.rows[id] = {}; save(); return id; }
   if (name === "delete_account") { for (const s of world.shops.filter((x) => x.by === me.email)) delete world.rows[s.id]; world.shops = world.shops.filter((x) => x.by !== me.email); delete world.people[me.email]; save(); return null; }
+  if (name === "claim_copy") return { copy: null };
   const rows = world.rows[a.shop];
   if (name === "pull") return Object.values(rows).filter((r) => r.seq > a.since).sort((x, y) => x.seq - y.seq).slice(0, a.most).map((r) => structuredClone(r));
   for (const t of ORDER) for (const c of a.changes.filter((x) => x.store === t)) {
