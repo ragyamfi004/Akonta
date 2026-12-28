@@ -1,6 +1,6 @@
 {
-  "name": "Akonta",
-  "short_name": "Akonta",
+  "name": "Akontaa",
+  "short_name": "Akontaa",
   "description": "The debt book that checks your prices.",
   "start_url": "./",
   "scope": "./",

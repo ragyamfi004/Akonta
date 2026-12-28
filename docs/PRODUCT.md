@@ -54,6 +54,6 @@ Before and during the build, Robert interviews 5 to 10 shop owners with the inte
 | Reminders sent | Half of late payments get a reminder |
 | Owners who say they'd pay for extras | 3 |
 
-## What Akonta never does
+## What Akontaa never does
 
-It never holds, moves or lends money, and never scores people for credit. Those activities need a Bank of Ghana licence. Akonta calculates, records and reminds.
+It never holds, moves or lends money, and never scores people for credit. Those activities need a Bank of Ghana licence. Akontaa calculates, records and reminds.

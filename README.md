@@ -1,8 +1,8 @@
-# Akonta
+# Akontaa
 
 **The debt book that checks your prices.** A free, offline app for small Ghanaian businesses that sell on credit. It keeps track of who owes what and when, sends polite WhatsApp reminders, and checks every price before you sell.
 
-*Akonta* comes from the Twi *akontaabu*, counting.
+*Akontaa* is Twi for calculations. It was called Akonta until December 2026; that spelling also means brother-in-law.
 
 > Status: beta, 23 December 2026. The website is at <https://ragyamfi004.github.io/Akonta/> and the app at <https://ragyamfi004.github.io/Akonta/app/>. See the [roadmap](docs/ROADMAP.md).
 
@@ -55,7 +55,7 @@ python3 -m http.server 8000 # then visit http://localhost:8000/app/
 akonta/
 ├── index.html              the website (front page), with the 3D scroll story
 ├── website/src/            the 3D scene's source (plain WebGL, no library); `npm run build` makes assets/site/hero.js
-├── app/                    the Akonta app (offline web app)
+├── app/                    the Akontaa app (offline web app)
 │   ├── index.html  app.css  sw.js  manifest.webmanifest
 │   └── js/                 main (screens), ledger, db (storage), insights (records to engine inputs),
 │                           maths, rules and engines (phone copies of the Python)

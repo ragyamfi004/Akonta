@@ -1,12 +1,12 @@
 # System design
 
-Akonta is an **offline-first web app** (a progressive web app) with a **Python maths engine that runs on the phone**. There is no server, no account and no database of ours. GitHub Pages serves plain files once; after that the phone does everything, even with no data.
+Akontaa is an **offline-first web app** (a progressive web app) with a **Python maths engine that runs on the phone**. There is no server, no account and no database of ours. GitHub Pages serves plain files once; after that the phone does everything, even with no data.
 
 ## The big picture
 
 ```mermaid
 flowchart TB
-    O[Shop owner's phone] --> APP[Akonta screens<br/>HTML, CSS, JS]
+    O[Shop owner's phone] --> APP[Akontaa screens<br/>HTML, CSS, JS]
     APP --> DB[(IndexedDB on the phone<br/>customers, sales, payments)]
     APP --> E[engine.js<br/>starts Pyodide once, calls Python]
     E --> PY[Pyodide<br/>Python compiled to WebAssembly]
@@ -47,7 +47,7 @@ The price check runs on every keystroke, on cheap phones, offline. Waiting for P
 
 ## The data model (version 1)
 
-All records live on the owner's phone, in IndexedDB (database `akonta`, version 3).
+All records live on the owner's phone, in IndexedDB (database `akonta`, version 3). The app is called Akontaa, but this name, the `akonta-…` keys and the `app: "akonta"` mark inside backup files must never be renamed: a phone would look in a new, empty place and an old backup would be refused.
 
 ```mermaid
 erDiagram
@@ -140,11 +140,11 @@ flowchart LR
     B -- fail --> D[Stays on the last good version]
 ```
 
-The testers' version can also be served from Vercel (project `akonta`, address <https://akonta-beige.vercel.app>), which gives it a web address of its own. (Every site on `ragyamfi004.github.io` shares one browser storage.) Vercel reads `vercel.json` and runs `website/build-vercel.sh` on each push to `main`; it publishes only `/testers/`, not the website or the app, and ignores other branches. Vercel does not wait for the tests, so merge only when they pass. Its free plan is for personal, non-commercial use: move to a paid plan or another host before Akonta earns money.
+The testers' version can also be served from Vercel (project `akonta`, address <https://akonta-beige.vercel.app>), which gives it a web address of its own. (Every site on `ragyamfi004.github.io` shares one browser storage.) Vercel reads `vercel.json` and runs `website/build-vercel.sh` on each push to `main`; it publishes only `/testers/`, not the website or the app, and ignores other branches. Vercel does not wait for the tests, so merge only when they pass. Its free plan is for personal, non-commercial use: move to a paid plan or another host before Akontaa earns money.
 
 ## Many shops at once
 
-| Idea | In Akonta | Where |
+| Idea | In Akontaa | Where |
 | --- | --- | --- |
 | Work without the server | Every screen reads the phone's own book; only syncing needs the database | `app/js/db.js` |
 | Backoff with jitter | After a failed try: about 15 s, 30 s, 60 s, up to 5 minutes, each partly random. Back online: a random moment in 30 s | `app/js/sync.js`, "when to sync by itself" |

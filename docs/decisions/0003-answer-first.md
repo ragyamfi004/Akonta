@@ -5,7 +5,7 @@
 
 ## Context
 
-Shop owners want the answer quickly, but they only trust a number they can check. Showing the working is what makes Akonta different from a notebook or a spreadsheet.
+Shop owners want the answer quickly, but they only trust a number they can check. Showing the working is what makes Akontaa different from a notebook or a spreadsheet.
 
 ## Decision
 

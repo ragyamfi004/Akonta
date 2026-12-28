@@ -5,7 +5,7 @@
 
 ## Context
 
-Shop owners often have no data or a weak signal. Akonta stores names, phone numbers and amounts owed, which is personal data under Ghana's Data Protection Act 2012 (Act 843). Anyone who stores it as a data controller must register with the Data Protection Commission, and we are not ready to do that yet.
+Shop owners often have no data or a weak signal. Akontaa stores names, phone numbers and amounts owed, which is personal data under Ghana's Data Protection Act 2012 (Act 843). Anyone who stores it as a data controller must register with the Data Protection Commission, and we are not ready to do that yet.
 
 ## Decision
 

@@ -1,4 +1,4 @@
-"""Starts a throwaway PostgreSQL with Akonta's real tables and rules, for the break-in tests."""
+"""Starts a throwaway PostgreSQL with Akontaa's real tables and rules, for the break-in tests."""
 import glob, json, os, shutil, subprocess, tempfile, uuid
 from pathlib import Path
 import pytest

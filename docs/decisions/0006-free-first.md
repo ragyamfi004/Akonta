@@ -15,4 +15,4 @@ Version 1 is free for everyone, with no payment screens. Once there are regular 
 
 - No payment gateway or licence work in version 1.
 - We measure weekly active shops from day one, because that is the number that decides when paid extras make sense.
-- When payments come, they go through a licensed gateway. Akonta never holds, moves or lends money itself.
+- When payments come, they go through a licensed gateway. Akontaa never holds, moves or lends money itself.

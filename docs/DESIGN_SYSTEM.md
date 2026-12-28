@@ -35,10 +35,10 @@
 
 ## Ledger and cloth (22 Dec 2026)
 
-Robert's bar: Akonta is for established business people, so it must never look like a generic template. No purple. No gradient glows.
+Robert's bar: Akontaa is for established business people, so it must never look like a generic template. No purple. No gradient glows.
 
 - **Flat surfaces only.** No colour fades or glows anywhere; depth comes from layering and thin lines.
-- **Woven covers.** Each customer's cover is a cloth woven from their name, thread by thread (`cover()` in `app/js/cloth.js`): strips side by side, each changing between plain weave and one of six stepped patterns, with a plain hem for the initials. Gold, forest green, kente red, black, brown and cream only. Built the way strip cloth is, but the patterns are Akonta's own and carry no traditional name.
+- **Woven covers.** Each customer's cover is a cloth woven from their name, thread by thread (`cover()` in `app/js/cloth.js`): strips side by side, each changing between plain weave and one of six stepped patterns, with a plain hem for the initials. Gold, forest green, kente red, black, brown and cream only. Built the way strip cloth is, but the patterns are Akontaa's own and carry no traditional name.
 - **The ledger page.** The Today card, the website's notebook card and its closing call are debt-book pages: faint ruled lines and a red margin line. Price checks get a coloured margin: red loss, gold thin, green good.
 - **Ledger numbers.** A total has two lines under it, as in an account book. Lists are ruled lines on the page, not boxes.
 - **The hem.** A narrow strip of the shop's or customer's own cloth (`edge()` in `app/js/cloth.js`) edges the Home page, the customer page and the website.
@@ -77,11 +77,11 @@ These are the signs of a template. Leave them out of anything new:
 
 ## The website
 
-Flat fields of Ghana colour that run edge to edge: paper for Ama's notebook, then green, gold and brown for the jobs Akonta does, each with a real picture of the app. The sum behind GH₵1,750 is worked out in full, and matches what the app says. The 3D cedi is solid gold and stands in front of a hanging cloth. Typing a shop's name weaves that shop's own cloth, row by row, and the app opens with the name already filled in. The price check runs `app/js/maths.js`, the same code as the app (`website/src/page.js`, which works without 3D). The cloth ends in a straight cut beside the words, never a fade. The 3D is drawn only while the top of the page is on screen. When the app's screens change, take the pictures in `assets/site/` again. Movement below the 3D is in `website/src/moves.js`: every part acts out what its words say, never a plain fade-in, and only transform, opacity and clip-path move. The app pictures move by cutting pieces from the same file, so when a picture is retaken, check the positions listed there. When the 3D changes, run `node website/poster.mjs`: it takes the still pictures that show until the 3D is ready.
+Flat fields of Ghana colour that run edge to edge: paper for Ama's notebook, then green, gold and brown for the jobs Akontaa does, each with a real picture of the app. The sum behind GH₵1,750 is worked out in full, and matches what the app says. The 3D cedi is solid gold and stands in front of a hanging cloth. Typing a shop's name weaves that shop's own cloth, row by row, and the app opens with the name already filled in. The price check runs `app/js/maths.js`, the same code as the app (`website/src/page.js`, which works without 3D). The cloth ends in a straight cut beside the words, never a fade. The 3D is drawn only while the top of the page is on screen. When the app's screens change, take the pictures in `assets/site/` again. Movement below the 3D is in `website/src/moves.js`: every part acts out what its words say, never a plain fade-in, and only transform, opacity and clip-path move. The app pictures move by cutting pieces from the same file, so when a picture is retaken, check the positions listed there. When the 3D changes, run `node website/poster.mjs`: it takes the still pictures that show until the 3D is ready.
 
 ### The film (27 Dec 2026)
 
-`website/src/film.js` draws one debt from sale to payment. Poster-sized words, flat colour, ink outlines and Akonta's own cloth. Every picture depends only on the time, so any moment can be drawn and checked. People move at 12 drawings a second. New scenes must read in both the wide and the tall frame.
+`website/src/film.js` draws one debt from sale to payment. Poster-sized words, flat colour, ink outlines and Akontaa's own cloth. Every picture depends only on the time, so any moment can be drawn and checked. People move at 12 drawings a second. New scenes must read in both the wide and the tall frame.
 
 **In 3D.** `website/src/models.js` gives Ama, Efua, the fridge and the coin 3D bodies: smooth clay shapes, matt cloth, one light from the upper left, real shadows on themselves, no outline. `folk.js` still says where everyone stands and how they move, and draws them flat when there is no 3D, so any new pose works in both. The app itself uses only the flat drawings.
 

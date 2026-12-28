@@ -1,4 +1,4 @@
-// The people and things Akonta is drawn with: Ama, Efua, the fridge, the cedi and the shop. Used by the website's film and by the
+// The people and things Akontaa is drawn with: Ama, Efua, the fridge, the cedi and the shop. Used by the website's film and by the
 // sign-up screens. Everything is drawn on a canvas from numbers alone, so there is nothing to download but this file.
 // Call canvas() first: it says where to draw, and how many units wide the picture is.
 import { drawCloth } from "./cloth.js";
@@ -24,7 +24,7 @@ export const oval = (x, y, a, b = a, r = 0) => { g.beginPath(); g.ellipse(x, y, 
 export const path = (d) => { g.beginPath(); d(g); };
 export const flat = (c) => { g.fillStyle = c; g.fillRect(0, 0, W, H); };
 
-export function cloth(name, s = 4) { // a piece of real Akonta cloth, as a pattern to paint with
+export function cloth(name, s = 4) { // a piece of real Akontaa cloth, as a pattern to paint with
   const key = name + s;
   if (!cloths.has(key)) { if (cloths.size > 40) cloths.clear(); const c = document.createElement("canvas"); c.width = c.height = 40 * s; drawCloth(c.getContext("2d"), name, { cols: 40, rows: 40, s }); cloths.set(key, c); }
   return g.createPattern(cloths.get(key), "repeat");
@@ -57,7 +57,7 @@ export function limb(x1, y1, x2, y2, bend, len, w, skin, sleeve) { // an arm or 
 export function person(who, x, y, s, o = {}) {
   if (solid) return solid.person(who, x, y, s, o);
   const ama = who === "ama", { hands = [-96, -250, 96, -250], look = 0, mood = "glad", step = null, sway = 0, blink = 0 } = o;
-  const dress = ama ? cloth("Akonta", 5) : RED, wrap = ama ? GOLD : cloth("Efua Asante", 5);
+  const dress = ama ? cloth("Akontaa", 5) : RED, wrap = ama ? GOLD : cloth("Efua Asante", 5);
   scope(() => {
     // feet
     const lift = step === null ? [0, 0] : [max(0, sin(step)) * 26, max(0, -sin(step)) * 26], go = step === null ? [-34, 34] : [cos(step) * 62, -cos(step) * 62];
@@ -114,7 +114,7 @@ export function fridge(x, y, s, r = 0, sy = s) { // stands on x,y; 230 by 400
     g.beginPath(); g.roundRect(-115, -400, 230, 392, 16); fill(PAPER); line(INK, 9);
     g.fillStyle = "#d9cdb4"; g.fillRect(74, -390, 34, 372); g.fillStyle = INK; g.fillRect(-111, -262, 222, 8);
     g.beginPath(); g.roundRect(-92, -340, 14, 58, 7); g.roundRect(-92, -232, 14, 96, 7); fill(INK);
-    g.fillStyle = cloth("Akonta", 3); g.fillRect(-30, -352, 74, 44); g.fillStyle = INK; g.fillRect(-90, -8, 30, 10); g.fillRect(60, -8, 30, 10);
+    g.fillStyle = cloth("Akontaa", 3); g.fillRect(-30, -352, 74, 44); g.fillStyle = INK; g.fillRect(-90, -8, 30, 10); g.fillRect(60, -8, 30, 10);
   }, x, y, s, r, sy);
 }
 export function coin(x, y, r, turn) { // a cedi coin, spinning
@@ -123,12 +123,12 @@ export function coin(x, y, r, turn) { // a cedi coin, spinning
   scope(() => { oval(7 / a, 0, r); fill(BROWN); oval(0, 0, r); fill(SUN); line(INK, r * 0.07); oval(0, 0, r * 0.78); line("#b97f17", r * 0.07);
     path((c) => { c.arc(r * 0.05, 0, r * 0.36, PI * 0.28, PI * 1.72); }); g.lineCap = "round"; line(INK, r * 0.14); path((c) => { c.moveTo(r * 0.12, -r * 0.56); c.lineTo(-r * 0.08, r * 0.56); }); line(INK, r * 0.1); }, x, y, a, 0, 1);
 }
-export const handset = () => { g.beginPath(); g.roundRect(-17, -36, 34, 64, 8); fill(INK); g.fillStyle = cloth("Akonta", 2); g.fillRect(-11, -29, 22, 44); };
+export const handset = () => { g.beginPath(); g.roundRect(-17, -36, 34, 64, 8); fill(INK); g.fillStyle = cloth("Akontaa", 2); g.fillRect(-11, -29, 22, 44); };
 
 // A painted shop. `up` is how far the shutter is open (0 to 1), `name` is on the sign and picks the awning's cloth, `lock` turns the
 // gold coin that holds the shutter shut, `wave` and `walk` are how far Ama's wave and the first customer have got, `rattle` shakes the shutter
 export function shop({ up = 0, name = "", lock = null, wave = null, sway = 0, walk = 0, step = 0, rattle = 0, closed = false }) {
-  const yarn = name || "Akonta", sign = (name || "Your shop").toUpperCase();
+  const yarn = name || "Akontaa", sign = (name || "Your shop").toUpperCase();
   g.fillStyle = BROWN; g.fillRect(96, 214, 808, 596); g.fillStyle = INK; g.fillRect(134, 250, 732, 556);
   g.save(); g.beginPath(); g.rect(134, 250, 732, 556); g.clip();
   g.fillStyle = "#c98f1c"; g.fillRect(134, 250, 732, 556);
