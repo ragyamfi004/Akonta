@@ -34,7 +34,7 @@ def test_a_shop_that_asks_too_much_waits_and_the_others_do_not(ama, kofi, server
         ama.pull(ama.shop)
     refused("PT429", lambda: ama.pull(ama.shop))
     refused("PT429", lambda: ama.push(ama.shop, put("customers", "c2", name="Efua")))
-    assert len(kofi.pull(kofi.shop)) == 6
+    assert len(kofi.pull(kofi.shop)) == 7
 
 
 def test_the_allowance_fills_up_again_but_never_past_the_brim(ama, server, limits):

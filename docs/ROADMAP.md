@@ -30,7 +30,9 @@ Christmas break build, 22 December 2026 to 4 January 2027. Robert decides what g
 | 2 Jan | An Android app from the Akontaa we already have, for friends to install and test |
 | 3 Jan | Design pass, and polish from shop-owner feedback |
 | 4 Jan | Demo |
-| Before real shops get accounts | Data Protection Commission registration; email sending for confirming addresses and resetting passwords |
+| Before any real customer's details go online | Data Protection Commission registration; a nightly copy of the database that is running and has been checked |
+| Before everyone gets accounts | The above; email sending for confirming addresses and resetting passwords; passwords of at least 8 in Supabase; Akontaa's own web address |
+| Then | Switch on `OPEN` in `app/js/place.js`, update the privacy and terms pages and their dates, and take the new pictures for the website |
 
 ## Security
 

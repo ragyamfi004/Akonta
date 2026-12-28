@@ -4,6 +4,15 @@ All notable changes to Akontaa. Newest first.
 
 ## [Unreleased]
 
+### Added (28 Dec): nothing is lost when an older database copy is put back
+- Phones notice that the online copy is older than what they had seen, and send the missing records, edits and stock changes again. Before, they believed everything was already online.
+- If a shop is no longer online at all, signing up again with the same email brings the book on the phone into the new account.
+
+### Prepared (28 Dec): accounts in the normal app, switched off
+- A shop that already uses Akontaa keeps opening its book as before. Home offers an account, and the whole book is copied into it. Nothing is taken off the phone.
+- After signing up, the shop sees how many records are left to copy, then that the whole book is online. If the internet goes in the middle, the rest goes up later.
+- `OPEN` in `app/js/place.js` switches it on. The roadmap lists what must be done first.
+
 ### Added (28 Dec): nightly backups of the online database
 - A locked copy of the testers' database is made every night in a private repository, kept for 30 days, and proved to open each time.
 - The testers' privacy page says so, and says that a deleted account leaves the backups within 30 days.

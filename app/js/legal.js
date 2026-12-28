@@ -1,13 +1,13 @@
 // The words of the Privacy and Terms pages. The app and the website both show these, so they can never say different things.
 // If Akontaa starts keeping or sending anything new, change this file in the same release.
-import { HOST } from "./place.js";
+import { HOST, OPEN, TESTERS } from "./place.js";
 export const CONTACT = "ragyamfi003@gmail.com";
 export const TERMS_DATE = "2026-12-28"; // saved with each new account, so it is clear which terms were agreed to
 const UPDATED = "28 December 2026";
 const mail = `<a href="mailto:${CONTACT}">${CONTACT}</a>`;
 
 // `accounts`: true in the version that has sign-in and an online copy
-export const privacyText = ({ accounts = false } = {}) => `
+export const privacyText = ({ accounts = OPEN } = {}) => `
   ${accounts ? `<p><b>In short: your book is kept on this phone and under your Akontaa account.</b> Only someone signed in to your account can open it.</p>
   <h2>What your account keeps online</h2>
   <ul><li>Your customers, sales, payments, stock, shop settings and change history are copied to Akontaa's database in London (kept by a company called Supabase), so you can get them back if this phone is lost.</li>
@@ -43,7 +43,7 @@ export const privacyText = ({ accounts = false } = {}) => `
   <p>Turn on the PIN lock in Settings. The PIN keeps other people out of the app, but it doesn't encrypt the phone's storage, so also keep the phone itself locked.</p>
   <p class="hint">Last updated ${UPDATED}.</p>`;
 
-export const termsText = ({ accounts = false } = {}) => `
+export const termsText = ({ accounts = OPEN, testing = TESTERS } = {}) => `
   <p><b>In short: Akontaa is a free record book and calculator, still being tested. You stay in charge of your prices, your customers and your backups.</b> By using Akontaa you agree to these terms.</p>
   <h2>Who you are dealing with</h2>
   <p>Akontaa is run by Robert Adjei Gyamfi, in Accra, Ghana. Write to ${mail}.</p>
@@ -58,7 +58,7 @@ export const termsText = ({ accounts = false } = {}) => `
     <li>Keep your phone${accounts ? ", password" : ""} and PIN safe, and save a backup often.</li>
     <li>Don't use Akontaa to break the law, and don't try to open another shop's book.</li></ul>
   ${accounts ? `<h2>Your account</h2>
-  <p>This is the testers' version. Use a made-up shop and made-up customers. You can delete your account at any time in Settings → Account. An account that breaks these terms may be closed; you will be told by email first, unless waiting would put other people at risk.</p>` : ""}
+  <p>${testing ? "This is the testers' version. Use a made-up shop and made-up customers. " : ""}You can delete your account at any time in Settings → Account. An account that breaks these terms may be closed; you will be told by email first, unless waiting would put other people at risk.</p>` : ""}
   <h2>Price and refunds</h2>
   <p>Akontaa is free, so there is nothing to refund. If a paid extra comes later, its price and refund rules will be shown before you pay, and you will never be charged without agreeing first.</p>
   <h2>Your records are yours</h2>

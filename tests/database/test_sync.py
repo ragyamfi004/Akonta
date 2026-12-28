@@ -10,7 +10,7 @@ def item(p):
 
 def test_a_second_phone_gets_the_whole_book(ama):
     got = {(r["store"], r["id"]): r["data"] for r in ama.pull(ama.shop)}
-    assert got == {(c["store"], c["id"]): c["data"] for c in BOOK if c["store"] != "stock_moves"}
+    assert got == {(c["store"], c["id"]): c["data"] for c in BOOK}
     assert item(ama)["qty"] == 10
 
 
@@ -51,7 +51,7 @@ def test_no_payment_without_its_sale(ama):
 def test_order_inside_a_push_does_not_matter(sign_up):
     p = sign_up(book=None)
     p.push(p.shop, *reversed(BOOK))
-    assert len(p.pull(p.shop)) == 6
+    assert len(p.pull(p.shop)) == 7
 
 
 def test_two_phones_selling_offline_both_come_off_the_stock(ama):
@@ -129,7 +129,7 @@ def test_deleting_a_shop_removes_everything_in_it_and_nothing_else(server, ama, 
     ama.ask("select public.delete_shop(%s)", ama.shop)
     for t in ("customers", "items", "sales", "payments", "settings", "history", "stock_moves", "members"):
         assert server.execute(f"select count(*) from public.{t} where shop_id = %s", [ama.shop]).fetchone()[0] == 0
-    assert len(kofi.pull(kofi.shop)) == 6
+    assert len(kofi.pull(kofi.shop)) == 7
 
 
 def test_a_person_can_have_five_shops_at_most(ama):
@@ -137,3 +137,35 @@ def test_a_person_can_have_five_shops_at_most(ama):
         ama.ask("select public.create_shop(%s)", f"Branch {n}")
     with pytest.raises(errors.RaiseException):
         ama.ask("select public.create_shop('One more')")
+
+
+# ---------- an older copy is put back (the phones' side is in tests/js/sync.test.mjs) ----------
+CLAIM = "select public.claim_copy(%s, %s, %s, %s, %s)"
+RESTORED = "PT409"
+
+
+def test_phones_are_told_that_an_older_copy_was_put_back(server, ama, kofi):
+    assert ama.ask(CLAIM, ama.shop, 5, None, 0, "phone-a") == [({"copy": None},)]  # nothing happened yet
+    seen = ama.push(ama.shop)
+    with server.transaction(force_rollback=True):
+        assert server.execute("select private.mark_restored()").fetchone()[0] >= 2
+        for call in (lambda: ama.pull(ama.shop), lambda: ama.push(ama.shop, BOOK[0])):
+            with pytest.raises(errors.Error) as e, server.transaction():
+                call()
+            assert e.value.sqlstate == RESTORED
+        ask = lambda upto, phone, restore=None: ama.ask(CLAIM, ama.shop, upto, restore, upto, phone)[0][0]
+        behind, ahead, again, late = ask(seen, "phone-b"), ask(seen + 3, "phone-a"), ask(seen + 3, "phone-a"), ask(seen + 1, "phone-b")
+        assert [x["newest"] for x in (behind, ahead, again, late)] == [False, True, True, False]
+        assert behind["copy"] != ahead["copy"] == again["copy"] == late["copy"]
+        assert len(ama.pull(ama.shop, copy=ahead["copy"])) == 7
+        with pytest.raises(errors.Error), server.transaction():
+            ama.push(ama.shop, copy=behind["copy"])  # stopped half way, and looks again
+
+
+def test_nobody_else_can_ask_about_or_mark_a_copy(ama, kofi, stranger):
+    for p in (ama, stranger):
+        for sql in ("select private.mark_restored()", "select * from private.copies", "delete from private.copies"):
+            with pytest.raises(errors.InsufficientPrivilege):
+                p.ask(sql)
+        with pytest.raises(errors.InsufficientPrivilege):
+            p.ask(CLAIM, kofi.shop, 9, None, 0, "x")

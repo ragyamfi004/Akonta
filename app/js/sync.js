@@ -5,8 +5,10 @@
 // and a restored backup, an undo or "Delete everything" are picked up like any other change.
 //
 // Stock goes up as plus or minus, never as a count, so two phones selling without internet both count.
+// Every phone also keeps each of those changes ("stock_moves/…" in "copied"), so if an older copy of the database is ever
+// put back, the missing ones can go up again. `heal` on a "copied" line means: send this, although nothing changed here.
 const ORDER = ["customers", "items", "sales", "payments", "settings", "history"]; // a sale needs its customer first
-const PHONE_ONLY = ["pin", "backupLock", "backupOpen", "lockAfter", "theme", "toured", "lastBackup", "backupSnooze"]; // each phone keeps its own
+const PHONE_ONLY = ["pin", "backupLock", "backupOpen", "lockAfter", "theme", "toured", "lastBackup", "backupSnooze", "moveSnooze"]; // each phone keeps its own
 const ALL = [...ORDER, "online", "copied"], AT_ONCE = 200, LONGEST = 300000, BACK_WITHIN = 30000;
 
 // the same record always gives the same text, whatever order its fields are in
@@ -37,15 +39,17 @@ export function makeSync(db, server) {
         const data = outgoing(s, v), now = plain(data);
         if (!db.readable(s, v) || !sendable(s, v, has) || was?.refused === now) { stuck++; continue; }
         const changes = [], qty = s === "items" ? units(v.qty) : undefined, moved = s === "items" ? units(qty - (was?.qty || 0)) : 0;
-        if (!was || was.gone || was.v !== now) changes.push({ store: s, id, data });
+        if (!was || was.gone || was.heal || was.v !== now) changes.push({ store: s, id, data });
         // sold more than there was, on two phones at once: bring the online count back to 0. Every phone sends this under the same name, so it counts once.
         if (was?.below) changes.push(move(`z${was.below.seq}-${id}`.slice(0, 40), id, was.below.by));
         if (moved) changes.push(move(db.uid(), id, moved));
         if (changes.length) { out.push({ changes, after: { id: key, v: now, qty } }); sending++; }
       }
-      if (s !== "history" && s !== "settings") for (const [key, was] of seen) if (key.startsWith(s + "/") && was.v !== undefined && !was.gone && !here[s].has(key.slice(s.length + 1))) {
-        out.push({ changes: [{ store: s, id: key.slice(s.length + 1), deleted: true }], after: { ...was, gone: true } }); sending++;
+      if (s !== "history" && s !== "settings") for (const [key, was] of seen) if (key.startsWith(s + "/") && was.v !== undefined && (!was.gone || was.heal) && !here[s].has(key.slice(s.length + 1))) {
+        const { heal, ...rest } = was;
+        out.push({ changes: [{ store: s, id: key.slice(s.length + 1), deleted: true }], after: { ...rest, gone: true } }); sending++;
       }
+      if (s === "items") for (const [key, was] of seen) if (was.heal && was.move && !was.refused) { out.push({ changes: [{ store: "stock_moves", id: was.move.id, data: was.move }], after: { id: key, move: was.move } }); sending++; }
       rows[s] = { here: here[s].size, waiting: sending };
     }
     return { out, stuck, rows };
@@ -70,7 +74,8 @@ export function makeSync(db, server) {
       const refused = await deliver(shop, box.list);
       await db.together(["copied", "online"], "readwrite", async (t) => {
         for (const u of box.list) {
-          if (!refused.has(u)) t.put("copied", u.after);
+          if (!refused.has(u)) sentOff(t, u);
+          else if (u.after.move) t.put("copied", { ...u.after, heal: true, refused: true });
           else t.put("copied", { ...((await t.get("copied", u.after.id)) || { id: u.after.id, gone: true }), refused: u.after.v });
         }
         t.del("online", "sending");
@@ -79,9 +84,10 @@ export function makeSync(db, server) {
       await count();
     }
   }
+  const sentOff = (t, u) => { t.put("copied", u.after); for (const c of u.changes) if (c.store === "stock_moves") t.put("copied", { id: `stock_moves/${c.id}`, move: c.data }); };
   // If the database refuses a list because of one bad record, find that record and send the rest
   async function deliver(shop, list) {
-    try { await server.rpc("push", { shop, changes: list.flatMap((u) => u.changes) }); return new Set(); }
+    try { await server.rpc("push", { shop, copy: await copy(), changes: list.flatMap((u) => u.changes) }); return new Set(); }
     catch (e) {
       if (!e.badRecord) throw e;
       if (list.length === 1) return new Set(list);
@@ -91,52 +97,98 @@ export function makeSync(db, server) {
   }
 
   // ---------- fetching ----------
-  async function fetchNews(shop, since, onRows) {
-    const rows = [];
+  const copy = async () => (await account())?.copy || null; // which online copy this phone knows. It changes when an older one was put back
+  async function fetchNews(shop, since, onRows, which) {
+    const rows = []; which ??= await copy();
     for (;;) { // everything is collected first and saved in one step, so a sale never appears without its customer
-      const page = await server.rpc("pull", { shop, since, most: 500 });
+      const page = await server.rpc("pull", { shop, copy: which, since, most: 500 });
       rows.push(...page); onRows?.(rows.length);
       if (page.length) since = page[page.length - 1].seq;
       if (page.length < 500) return { rows, since };
     }
   }
+  const shelfOf = (r, late) => Math.max(0, units(units(r.qty) + (late.get(r.id) || 0)));
   async function keep(rows, since) {
     return db.together(ALL, "readwrite", async (t) => {
-      let news = 0;
-      for (const r of rows) {
-        const s = r.store, key = `${s}/${r.id}`;
-        if (!ORDER.includes(s)) continue; // stock moves are already added up in the item's count
-        const was = await t.get("copied", key), mine = await t.get(s, r.id);
-        if (s === "history") { if (!was) { if (!mine && db.readable(s, r.data)) t.put(s, r.data); t.put("copied", { id: key, v: 1 }); } continue; }
-        const now = r.deleted ? null : plain(r.data);
-        // changed here since the last time: this phone's version stays, and goes up next. First time here: the online copy wins.
-        const edited = !!was && !was.gone && was.v !== undefined ? (mine ? plain(outgoing(s, mine)) !== was.v : true) : !!was && !!mine;
-        const count = s === "items" ? units(r.qty) : undefined, shelf = s === "items" ? Math.max(0, count) : undefined;
-        const seen = { id: key, v: now ?? was?.v ?? "", qty: shelf, ...(r.deleted ? { gone: true } : {}), ...(count < 0 ? { below: { by: -count, seq: r.seq } } : {}) };
-        const qty = s === "items" ? Math.max(0, units(shelf + (mine && was ? units(mine.qty) - (was.qty || 0) : 0))) : undefined;
-        if (r.deleted) { if (mine && !edited) { t.del(s, r.id); news++; } }
-        else if (!db.readable(s, s === "items" ? { ...r.data, qty } : r.data)) continue;
-        else if (!edited) {
-          const next = s === "items" ? { ...r.data, qty, photo: mine?.photo ?? null, photoCredit: mine?.photoCredit ?? null } : s === "settings" ? { ...(mine || {}), ...r.data } : r.data;
-          if (!mine || plain(next) !== plain({ ...(s === "items" ? { photo: null, photoCredit: null } : {}), ...mine })) { t.put(s, next); news++; }
-        } else if (mine && s === "items" && qty !== mine.qty) { t.put(s, { ...mine, qty }); news++; }
-        t.put("copied", seen);
+      const news = await take(t, rows), a = await t.get("online", "account");
+      if (a) t.put("online", { ...a, since, moves: true });
+      return news;
+    });
+  }
+  async function take(t, rows, decided = new Set()) {
+    let news = 0; const late = new Map(); // stock changes the online count doesn't have yet
+    for (const r of rows) if (r.store === "stock_moves") t.put("copied", { id: `stock_moves/${r.id}`, move: r.data });
+    const arrived = new Set(rows.filter((r) => r.store === "stock_moves").map((r) => r.id));
+    if (rows.some((r) => r.store === "items")) for (const { heal, move } of await t.all("copied")) if (heal && move && !arrived.has(move.id)) late.set(move.itemId, units((late.get(move.itemId) || 0) + move.change));
+    for (const r of rows) {
+      const s = r.store, key = `${s}/${r.id}`;
+      if (!ORDER.includes(s)) continue; // stock changes are already added up in the item's count
+      const was = await t.get("copied", key), mine = await t.get(s, r.id);
+      if (s === "history") { if (!was) { if (!mine && db.readable(s, r.data)) t.put(s, r.data); t.put("copied", { id: key, v: 1 }); } continue; }
+      const now = r.deleted ? null : plain(r.data);
+      // changed here since the last time: this phone's version stays, and goes up next. First time here: the online copy wins.
+      const edited = !!was && !was.gone && was.v !== undefined ? (mine ? plain(outgoing(s, mine)) !== was.v : true) : !!was && !!mine;
+      if (decided.has(key)) { // this phone knows better: only the count is taken
+        if (s === "items" && mine) t.put(s, { ...mine, qty: Math.max(0, units(shelfOf(r, late) + units(mine.qty) - (was.gone ? 0 : was.qty || 0))) });
+        t.put("copied", { ...was, ...(s === "items" ? { qty: shelfOf(r, late) } : {}) }); continue;
       }
-      const a = await t.get("online", "account");
-      if (a) t.put("online", { ...a, since });
+      const count = s === "items" ? units(units(r.qty) + (late.get(r.id) || 0)) : undefined, shelf = s === "items" ? Math.max(0, count) : undefined;
+      const seen = { id: key, v: now ?? was?.v ?? "", qty: shelf, ...(r.deleted ? { gone: true } : {}), ...(count < 0 ? { below: { by: -count, seq: r.seq } } : {}) };
+      const qty = s === "items" ? Math.max(0, units(shelf + (mine && was ? units(mine.qty) - (was.qty || 0) : 0))) : undefined;
+      if (r.deleted) { if (mine && !edited) { t.del(s, r.id); news++; } }
+      else if (!db.readable(s, s === "items" ? { ...r.data, qty } : r.data)) continue;
+      else if (!edited) {
+        const next = s === "items" ? { ...r.data, qty, photo: mine?.photo ?? null, photoCredit: mine?.photoCredit ?? null } : s === "settings" ? { ...(mine || {}), ...r.data } : r.data;
+        if (!mine || plain(next) !== plain({ ...(s === "items" ? { photo: null, photoCredit: null } : {}), ...mine })) { t.put(s, next); news++; }
+      } else if (mine && s === "items" && qty !== mine.qty) { t.put(s, { ...mine, qty }); news++; }
+      t.put("copied", seen);
+    }
+    return news;
+  }
+
+  // ---------- an older copy was put back online ----------
+  // Nothing on this phone may be lost. The whole book is fetched and compared once: what is missing online goes up again, and
+  // for records that differ, the phone that had seen the newest change decides (claim_copy in the database says which that is).
+  async function recover(onRows) {
+    const a = await db.together(["online"], "readwrite", async (t) => { const x = await t.get("online", "account"), y = { ...x, phone: x.phone || db.uid() }; t.put("online", y); return y; });
+    const told = await server.rpc("claim_copy", { shop: a.shop, since: a.since || 0, restore: a.restore || null, upto: a.upto || 0, phone: a.phone });
+    const { rows, since } = await fetchNews(a.shop, 0, onRows, told.copy);
+    return db.together(ALL, "readwrite", async (t) => {
+      // a list whose answer never came counts as sent: whatever didn't arrive is found missing just below
+      const box = await t.get("online", "sending"), there = new Map(rows.map((r) => [`${r.store}/${r.id}`, r])), decided = new Set();
+      for (const u of box?.list || []) sentOff(t, u);
+      t.del("online", "sending");
+      for (const { heal, below, refused, ...was } of await t.all("copied")) {
+        const r = there.get(was.id), s = was.id.slice(0, was.id.indexOf("/"));
+        if (r && (was.move || s === "history")) t.put("copied", was);
+        else if (was.move) { const i = `items/${was.move.itemId}`; there.has(i) || (await t.get("items", was.move.itemId)) ? t.put("copied", { ...was, heal: true }) : t.del("copied", was.id); }
+        else if (!r) s === "history" || was.gone ? t.del("copied", was.id) : t.put("copied", { ...was, heal: true });
+        else {
+          const mine = told.newest && was.v !== undefined && (was.gone ? !r.deleted : r.deleted || plain(r.data) !== was.v);
+          t.put("copied", { ...was, ...(mine ? { heal: true } : {}) }); if (mine) decided.add(was.id);
+        }
+      }
+      const news = await take(t, rows, decided);
+      t.put("online", { ...(await t.get("online", "account")), copy: told.copy, restore: told.restore, upto: told.upto, since, moves: true });
       return news;
     });
   }
 
   // ---------- one round: finish what was being sent, fetch, send, fetch what that changed ----------
   let going = null, again = false, news = () => {};
-  async function round({ onRows, retry } = {}) {
+  async function round(o) {
+    for (let healed = 0, tries = 0; ; tries++) {
+      try { return healed + (await once(o)); }
+      catch (e) { if (!e.restored || tries > 2) throw e; healed += await recover(o?.onRows); }
+    }
+  }
+  async function once({ onRows, retry } = {}) {
     let a = await account(), got = 0;
     if (!a?.shop || !a.signedIn) return 0;
     if (retry) await db.together(["copied"], "readwrite", async (t) => { for (const c of await t.all("copied")) if (c.refused) { const { refused, ...rest } = c; t.put("copied", rest); } });
     const left = await db.get("online", "sending");
     if (left) await send(a.shop);
-    const get = async () => { const n = await fetchNews(a.shop, (await account()).since || 0, onRows); if (n.rows.length) got += await keep(n.rows, n.since); };
+    const get = async () => { const x = await account(), n = await fetchNews(a.shop, x.moves ? x.since || 0 : 0, onRows); if (n.rows.length) got += await keep(n.rows, n.since); };
     await get();
     if (await send(a.shop)) await get();
     await db.together(["online"], "readwrite", async (t) => { const x = await t.get("online", "account"); if (x) t.put("online", { ...x, last: Date.now() }); });
@@ -206,7 +258,7 @@ export function makeSync(db, server) {
         for (const c of await t.all("copied")) t.del("copied", c.id);
         t.del("online", "sending");
       }
-      t.put("online", { id: "account", ...(a?.shop === shop ? { since: a.since, last: a.last } : {}), shop, shopName, ...who, signedIn: true });
+      t.put("online", { id: "account", ...(a?.shop === shop ? { since: a.since, last: a.last, moves: a.moves, copy: a.copy, restore: a.restore, upto: a.upto, phone: a.phone } : {}), shop, shopName, ...who, signedIn: true });
     });
     return count();
   }

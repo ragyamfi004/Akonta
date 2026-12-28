@@ -26,7 +26,7 @@ def test_cannot_see_that_another_shop_exists(ama, kofi):
 
 
 def test_cannot_pull_another_shop(ama, kofi):
-    assert len(ama.pull(ama.shop)) == 6
+    assert len(ama.pull(ama.shop)) == 7
     assert ama.pull(kofi.shop) == []
 
 

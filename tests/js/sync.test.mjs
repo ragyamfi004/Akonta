@@ -10,7 +10,7 @@ const phone = async (name, user) => {
     const r = await fetch(`${BASE}/${fn}`, { method: "POST", headers: { "x-user": user }, body: JSON.stringify(args) }), data = await r.json();
     if (fn === "push") net.sent += args.changes.length;
     if (fn === "push" && net.loseReply > 0) { net.loseReply--; throw Object.assign(new Error("Reply lost"), { offline: true }); }
-    if (!r.ok) throw Object.assign(new Error(data.message), { badRecord: /^2[23]/.test(data.code) });
+    if (!r.ok) throw Object.assign(new Error(data.message), { badRecord: /^2[23]/.test(data.code), restored: data.code === "PT409" });
     return data;
   } };
   const sync = makeSync(db, server);
@@ -127,6 +127,62 @@ check("changing to another shop never mixes the two books", async () => {
 });
 check("somebody else's shop stays shut", async () => {
   const { shop, n } = await pair(), k = await phone(`k${n}`, crypto.randomUUID()); await k.put("customers", ama()); await k.sync.join(shop, "x"); const r = await k.sync.now(); assert.ok(r.error); assert.equal((await k.all("sales")).length, 0);
+});
+
+// ---------- an older copy of the database is put back ----------
+const everything = async (p) => { const o = {}; for (const s of ["customers", "items", "sales", "payments", "history"]) o[s] = await p.all(s); return o; };
+const backup = (p, shop) => p.server.rpc("keep_copy", { shop }), putBack = (p, shop) => p.server.rpc("put_back", { shop });
+const newPhone = async (x, name) => { const c = await phone(`${name}${x.n}`, x.user); await c.sync.join(x.shop, "x"); await c.go(); return c; };
+const busyDay = async (a) => { // sales, a changed price, a new and a removed record, an edit
+  await sell(a, "s2", 3); await a.put("items", { ...(await a.get("items", "i1")), price: 400 }); await a.db.batch([["customers", "put", ama("c1", { phone: "new" })], ["customers", "put", ama("c2")], ["items", "put", rice(7, { id: "i2", name: "Oil" })], ["payments", "del", "p1"], ["payments", "put", pay("p2", 50)], ["history", "put", { id: "h2", at: "2026-12-26T10:00:00Z", action: "Sale", what: "Rice" }]]);
+};
+check("an older copy is put back: the phone sends the missing days again", async () => {
+  const x = await pair(), { a, b, shop } = x; await backup(a, shop); await busyDay(a); await a.go(); await b.go(); const before = await everything(a);
+  await putBack(a, shop); await a.go(); assert.deepEqual(await everything(a), before); assert.equal(a.sync.state().waiting, 0);
+  await b.go(); await a.go(); assert.deepEqual(await everything(b), before); assert.deepEqual(await everything(a), before);
+  assert.deepEqual(await everything(await newPhone(x, "c")), before); const sent = a.net.sent; await a.go(); assert.equal(a.net.sent, sent);
+});
+check("put back, and the phone that comes first is behind: the newer phone still wins", async () => {
+  const x = await pair(), { a, b, shop } = x; await backup(a, shop); await sell(b, "s0", 1); await b.go(); await a.go(); await busyDay(a); await a.go(); const before = await everything(a); // b hasn't seen a's day
+  await putBack(a, shop); await b.go(); await a.go(); await b.go(); assert.deepEqual(await everything(a), before); assert.deepEqual(await everything(b), before);
+  assert.deepEqual(await everything(await newPhone(x, "c")), before);
+});
+check("put back while both phones had sold without internet: every sale counts once", async () => {
+  for (const order of ["ab", "ba"]) {
+    const x = await pair(), { a, b, shop } = x; await backup(a, shop); await sell(a, "s2", 2); await a.go(); await b.go(); // 8 left
+    await sell(a, "s3", 1); await sell(b, "s4", 3); await putBack(a, shop); for (const p of [...order, ...order, "a"]) await x[p].go();
+    assert.equal((await a.get("items", "i1")).qty, 4, order); await same(a, b); await same(a, await newPhone(x, "c")); assert.equal((await a.all("sales")).length, 4);
+  }
+});
+check("a behind phone sells after the copy is put back, before the newer one comes: the count is right", async () => {
+  const x = await pair(), { a, b, shop } = x; await backup(a, shop); await sell(b, "s0", 1); await b.go(); await a.go(); await sell(a, "s2", 2); await a.go(); // a 7, b 9
+  await putBack(a, shop); await b.go(); await sell(b, "s3", 1); await b.go(); await sell(a, "s4", 1); await a.go(); await b.go(); await a.go();
+  assert.equal((await a.get("items", "i1")).qty, 5); await same(a, b); await same(a, await newPhone(x, "c"));
+});
+check("put back with lost replies along the way: nothing counts twice", async () => {
+  const x = await pair(), { a, b, shop } = x; await sell(a, "s2", 2); a.net.loseReply = 1; await a.go(); await backup(a, shop); // it arrived, and is in the copy, but a doesn't know
+  await sell(a, "s3", 1); await putBack(a, shop); a.net.loseReply = 1; await a.go(); await a.go(); await b.go(); await a.go();
+  assert.equal((await a.get("items", "i1")).qty, 7); await same(a, b); await same(a, await newPhone(x, "c"));
+});
+check("a big book, put back twice", async () => {
+  const x = await pair(), { a, b, shop } = x; await backup(a, shop); await a.db.batch(Array.from({ length: 700 }, (_, i) => ["payments", "put", pay(`q${i}`, 1 + i)])); await a.go(); await b.go();
+  await putBack(a, shop); await b.go(); await a.go(); await sell(a, "s2", 2); await a.go(); await b.go(); await putBack(a, shop); await a.go(); await b.go(); await a.go();
+  assert.equal((await a.all("payments")).length, 701); assert.equal((await a.get("items", "i1")).qty, 8); await same(a, b); await same(a, await newPhone(x, "c"));
+});
+check("many days of selling, bad network and copies put back, in a random order: no sale lost, none counted twice", async () => {
+  for (let run = 1; run <= Number(process.env.RUNS || 6); run++) {
+    let seed = run * 7919; const dice = (n) => (seed = (seed * 48271) % 2147483647) % n; // the same "luck" every time, so a failure can be repeated
+    const x = await pair(), { a, b, shop } = x, story = []; let sold = 0, made = 0; await a.put("items", rice(1000)); await a.go(); await b.go(); await backup(a, shop);
+    for (let i = 0; i < 40; i++) {
+      const name = "ab"[dice(2)], p = x[name], what = dice(12); story.push(name + what);
+      if (what < 5) { const n = 1 + dice(3); await sell(p, `r${++made}`, n); sold += n; }
+      else if (what < 9) await p.go(); else if (what === 9) p.net.loseReply = 1; else if (what === 10) await backup(a, shop); else await putBack(a, shop);
+    }
+    a.net.loseReply = b.net.loseReply = 0; for (const p of [a, b, a, b, a]) await p.go();
+    const c = await newPhone(x, "c"), tale = `run ${run}: ${story.join(" ")}`;
+    for (const p of [a, b, c]) { assert.equal((await p.all("sales")).length, made + 1, `sales, ${tale}`); assert.equal((await p.get("items", "i1")).qty, 1000 - sold, `count, ${tale}`); }
+    await same(a, b); await same(a, c);
+  }
 });
 
 let bad = 0;

@@ -1,10 +1,10 @@
 // The only file that talks to Akontaa's online database (Supabase). Plain requests, no library.
-// For now only the testers' version has accounts. Everywhere else there is no sign-in, nothing is sent, and Akontaa works as it did before.
-// To open accounts to everyone: remove TESTERS below, and set open_to_all in the database (private.launch).
+// Only the testers' version has accounts until OPEN is switched on in place.js. Without accounts there is no sign-in, nothing is sent, and Akontaa works as it did before.
+// Who may sign up is decided by the database: invited emails only, until open_to_all is set (private.launch).
 // The key here is the "publishable" one: it is meant to be seen, and the database's own rules decide what anyone may do.
-import { TESTERS, named } from "./place.js";
+import { OPEN, TESTERS, named } from "./place.js";
 const URL_ = "https://mtabeqfjlztdclyljccy.supabase.co", KEY = "sb_publishable_xCNlQ6GM7W5BGo5gakLFPw_Wbc-WxVS";
-export const ready = TESTERS && !!(URL_ && KEY);
+export const ready = (TESTERS || OPEN) && !!(URL_ && KEY);
 export const testing = TESTERS;
 const SESSION = named("akonta-session"), VERIFIER = named("akonta-verifier");
 
@@ -40,7 +40,7 @@ const SAY = { invalid_credentials: "That email and password don't match", user_a
 async function auth(path, body, opts) {
   const r = await ask(`/auth/v1/${path}`, { body, ...opts });
   // the database turns away an email that wasn't invited, and the sign-in service reports that as its own failure
-  if (path.startsWith("signup") && r.data?.error_code === "unexpected_failure") throw problem("Only invited testers can create an account for now. Check that you typed the invited email");
+  if (path.startsWith("signup") && r.data?.error_code === "unexpected_failure") throw problem("Accounts are only for invited people for now. Check that you typed the invited email");
   if (r.status >= 500) throw problem("The database is busy", { offline: true, busy: true });
   if (!r.ok) throw problem(SAY[r.data?.error_code] || "That didn't work", { code: r.data?.error_code });
   return r.data;
@@ -96,7 +96,7 @@ async function call(path, opts) {
   if (r.ok) return r.data;
   if (r.status === 401) { const s = read(); if (s) localStorage.setItem(SESSION, JSON.stringify({ ...s, until: 0 })); throw problem("Try again", { offline: true }); } // renewed on the next try
   // 22… and 23… are the database refusing one record's contents; anything else is not the record's fault
-  throw problem(r.data?.message || "The database refused", { status: r.status, offline: r.status >= 500 || r.status === 429, busy: r.status >= 500 || r.status === 429, full: r.data?.code === "PT413", badRecord: /^2[23]/.test(r.data?.code || "") });
+  throw problem(r.data?.message || "The database refused", { status: r.status, offline: r.status >= 500 || r.status === 429, busy: r.status >= 500 || r.status === 429, full: r.data?.code === "PT413", restored: r.data?.code === "PT409", badRecord: /^2[23]/.test(r.data?.code || "") });
 }
 export const rpc = (name, args) => call(`/rest/v1/rpc/${name}`, { body: args });
 export const myShops = () => call("/rest/v1/shops?select=id,name&order=created_at", { method: "GET" });
