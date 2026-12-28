@@ -67,13 +67,53 @@ erDiagram
     SALE ||--o{ PAYMENT : receives
     SALE ||--o{ REMINDER : "was reminded"
     ITEM ||--o{ SALE : "is sold in"
-    CUSTOMER { string id; string name; string phone; string area; string note; string lang }
-    ITEM { string id; string name; number cost; number price; number qty; number reorderAt; string photo }
-    SALE { string id; date soldOn; number count; number price; number cost; number deposit; string how; string every; string itemId }
-    INSTALMENT { date due; number amount }
-    PAYMENT { date paidOn; number amount; string method; string kind }
-    REMINDER { date on; string key }
-    HISTORY { string at; string action; string what }
+    CUSTOMER {
+        string id
+        string name
+        string phone
+        string area
+        string note
+        string lang
+    }
+    ITEM {
+        string id
+        string name
+        number cost
+        number price
+        number qty
+        number reorderAt
+        string photo
+    }
+    SALE {
+        string id
+        date soldOn
+        number count
+        number price
+        number cost
+        number deposit
+        string how
+        string every
+        string itemId
+    }
+    INSTALMENT {
+        date due
+        number amount
+    }
+    PAYMENT {
+        date paidOn
+        number amount
+        string method
+        string kind
+    }
+    REMINDER {
+        date on
+        string key
+    }
+    HISTORY {
+        string at
+        string action
+        string what
+    }
 ```
 
 Stores: `customers`, `sales` (with their plan and reminders), `payments`, `items`, `settings` and `history`. A sale's balance, lateness and status are always **calculated** from its instalments and payments, never stored, so they can't drift out of step. Every change is added to `history`, which can't be edited and goes into backups. The PIN is kept only as a salted PBKDF2 hash.
