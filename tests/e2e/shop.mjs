@@ -271,6 +271,33 @@ check("a backup file can't run code in the app", async (page) => {
   await go(page, "#/customer/c1"); eq(await page.locator('#view img[src="x"]').count(), 0, "planted pictures");
   await page.evaluate((h) => { const d = document.createElement("div"); d.innerHTML = h; document.body.append(d); }, x); await page.waitForTimeout(200); eq(await page.evaluate(() => window.bad), 0, "outside code that ran");
 });
+// Every piece of writing in a book, planted with code. "figures" plants the numbers the app doesn't check before opening a record, too.
+for (const figures of [false, true]) check(`code planted in every ${figures ? "figure" : "word"} of a book is shown as words, never run`, async (page) => {
+  await page.evaluate(async ([figures, day, late, soon]) => {
+    const db = await import("./js/db.js"), x = `"'><img src=x class=planted>`, n = (v) => (figures ? x : v), now = new Date().toISOString();
+    const set = Object.fromEntries(Object.entries(db.DEFAULT_SETTINGS).map(([k, v]) => [k, typeof v === "string" && !["id", "theme", "planEvery", "reminderLang"].includes(k) ? x : typeof v === "number" ? n(v) : v]));
+    await db.batch([["settings", "put", { ...set, phone: x, area: x, pin: null, toured: true }],
+      ["customers", "put", { id: "c1", name: x, phone: x, area: x, note: x, lang: x, createdAt: n(1) }], ["customers", "put", { id: x, name: "Yaw" + x, phone: x, area: x }],
+      ["items", "put", { id: "i1", name: x, cost: 5, price: 9, qty: 1, reorderAt: n(3), unit: x, photo: x, photoCredit: x, createdAt: n(1) }], ["items", "put", { id: x, name: "Rice" + x, cost: 5, price: 9, qty: 0, reorderAt: n(3) }],
+      ["sales", "put", { id: "s1", customerId: "c1", itemId: "i1", item: x, cost: n(5), price: 100, deposit: n(20), count: n(2), took: n(2), soldOn: late, how: "plan", every: "month", plan: [{ n: x, due: late, amount: 40 }, { n: 2, due: soon, amount: 40 }], createdAt: n(1) }],
+      ["sales", "put", { id: x, customerId: x, itemId: x, item: x, cost: 5, price: 100, deposit: 0, soldOn: day, how: x, every: x, plan: [{ n: x, due: late, amount: 100 }], createdAt: 1 }],
+      ["payments", "put", { id: "p1", saleId: "s1", customerId: "c1", amount: 20, paidOn: late, method: x, kind: x, note: x, createdAt: n(1) }], ["payments", "put", { id: x, saleId: "s1", customerId: "c1", amount: 1, paidOn: day, method: x }],
+      ["history", "put", { id: x, at: now, action: x, what: x, was: x, by: x }]]);
+  }, [figures, TODAY(), DAY(-40), DAY(20)]);
+  const clean = async (where) => eq(await page.locator(".planted").count(), 0, "planted pictures on " + where);
+  await page.reload(); await page.waitForTimeout(500); await clean("opening");
+  let opened = 0;
+  for (const h of ["#/", "#/customers", "#/customer/c1", "#/remind/c1", "#/reminders", "#/sale/new?fresh", "#/stock", "#/insights", "#/report", "#/history", "#/settings", ...["shop", "prices", "sales", "credit", "stock", "look", "backup", "data", "lock"].map((g) => "#/settings/" + g)]) {
+    await go(page, h); await clean(h);
+    // then every button on the screen that opens a box, one at a time
+    for (let i = 0, all = await page.locator("#view button:visible").count(); i < Math.min(all, 25); i++) {
+      await page.evaluate((i) => [...document.querySelectorAll("#view button")].filter((b) => b.offsetParent)[i]?.click(), i); await page.waitForTimeout(60); await clean(`${h}, button ${i + 1}`);
+      if (await page.locator("dialog[open]").count()) { opened++; await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach((d) => (d.querySelector('[data-a="0"], [data-k="x"]') ? d.querySelector('[data-a="0"], [data-k="x"]').click() : d.close()))); await page.waitForTimeout(60); }
+      if ((await page.evaluate(() => location.hash)) !== h) await go(page, h);
+    }
+  }
+  ok(opened > (figures ? 0 : 3), `only ${opened} boxes opened, so this proved little`);
+});
 // ---------- how many ----------
 const rice = { id: "i1", name: "Rice", cost: 300, price: 450, qty: 5, reorderAt: 1, createdAt: 1 };
 const stockOf = async (page, id) => (await all(page, "items")).find((i) => i.id === id).qty;

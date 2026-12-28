@@ -610,7 +610,7 @@ async function saleSheet(saleId) {
     <div class="h"><h2>Sale details</h2></div>
     <form id="esf" class="stack" novalidate>
       <label class="field"><span>Item</span><input name="item" value="${esc(sale.item)}"></label>
-      <label class="field"><span>${unitsOf(sale) > 1 ? `You paid for all ${unitsOf(sale)} (cost)` : "You paid (cost)"}</span><input name="cost" inputmode="decimal" value="${sale.cost ?? ""}" placeholder="Not recorded"></label>
+      <label class="field"><span>${unitsOf(sale) > 1 ? `You paid for all ${unitsOf(sale)} (cost)` : "You paid (cost)"}</span><input name="cost" inputmode="decimal" value="${esc(sale.cost)}" placeholder="Not recorded"></label>
       <p class="err" id="eserr"></p>
       <button class="btn pri" type="submit">Save changes</button>
       <p class="hint">To change how many, the price or the plan, delete this sale and record it again.</p>
@@ -1520,10 +1520,10 @@ async function itemSheet(it, start = {}) {
       </div>
       <div id="itPics"></div>
       <label class="field"><span>Name</span><input name="name" value="${esc(it?.name || start.name || "")}" placeholder="Phone case" required></label>
-      <div class="two"><label class="field"><span>You pay (GH₵)</span><input name="cost" inputmode="decimal" value="${it?.cost ?? ""}" placeholder="15"></label>
-      <label class="field"><span>You sell for (GH₵)</span><input name="price" inputmode="decimal" value="${it?.price ?? ""}" placeholder="35"></label></div>
-      <div class="two"><label class="field"><span>In stock</span><input name="qty" inputmode="numeric" value="${it?.qty ?? ""}" placeholder="20"></label>
-      <label class="field"><span>Reorder when down to</span><input name="reorderAt" inputmode="numeric" value="${it?.reorderAt ?? data.settings.reorderAtDefault}" placeholder="5"></label></div>
+      <div class="two"><label class="field"><span>You pay (GH₵)</span><input name="cost" inputmode="decimal" value="${esc(it?.cost)}" placeholder="15"></label>
+      <label class="field"><span>You sell for (GH₵)</span><input name="price" inputmode="decimal" value="${esc(it?.price)}" placeholder="35"></label></div>
+      <div class="two"><label class="field"><span>In stock</span><input name="qty" inputmode="numeric" value="${esc(it?.qty)}" placeholder="20"></label>
+      <label class="field"><span>Reorder when down to</span><input name="reorderAt" inputmode="numeric" value="${esc(it?.reorderAt ?? data.settings.reorderAtDefault)}" placeholder="5"></label></div>
       ${it ? `<label class="field"><span>Just received (adds to stock)</span><input name="add" inputmode="numeric" placeholder="0"></label>` : ""}
       <p class="err" id="iterr"></p>
       <button class="btn pri" type="submit">${it ? "Save" : "Add item"}</button>

@@ -192,3 +192,14 @@ def test_nobody_can_read_or_change_the_invite_list(ama, stranger):
         for sql in ["select * from private.testers", "insert into private.testers (email) values ('kofi@example.com')", "update private.launch set open_to_all = true"]:
             with pytest.raises(BLOCKED):
                 person.ask(sql)
+
+
+def test_a_table_or_function_added_later_starts_closed(server):
+    """Even with no rules written for it, a new table gives nothing away."""
+    with server.transaction(force_rollback=True):
+        server.execute("create table public.forgotten (id serial, secret text); create function public.forgotten_call() returns int language sql as 'select 1'")
+        for role in ("anon", "authenticated"):
+            for right in ("select", "insert", "update", "delete", "truncate"):
+                assert not server.execute("select has_table_privilege(%s, 'public.forgotten', %s)", [role, right]).fetchone()[0], f"{role} may {right}"
+            assert not server.execute("select has_sequence_privilege(%s, 'public.forgotten_id_seq', 'usage')", [role]).fetchone()[0]
+            assert not server.execute("select has_function_privilege(%s, 'public.forgotten_call()', 'execute')", [role]).fetchone()[0]
