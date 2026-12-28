@@ -1,7 +1,7 @@
 [project]
 name = "akonta"
 version = "0.1.0"
-description = "The maths engine behind Akonta"
+description = "The maths engine behind Akontaa"
 requires-python = ">=3.12"
 
 [tool.pytest.ini_options]

@@ -30,7 +30,7 @@ const ground = (y, c) => { g.fillStyle = c; g.fillRect(0, y, W, H - y); };
 // three strips of cloth sweep across and leave the next picture behind them
 function sweep(k) {
   if (k <= 0 || k >= 1) return; const w = W * 0.5, lean = H * 0.25;
-  ["Akonta", "Efua Asante", "Ama Serwaa"].forEach((n, i) => { const x = mix(-w * 2.2 - lean, W + lean + w * 0.8, both(k)) + (i - 1) * w * 0.62; poly(x + lean, 0, x + lean + w * 0.64, 0, x + w * 0.64 - lean, H, x - lean, H); g.fillStyle = cloth(n, 7); g.fill(); line(INK, 8); });
+  ["Akontaa", "Efua Asante", "Ama Serwaa"].forEach((n, i) => { const x = mix(-w * 2.2 - lean, W + lean + w * 0.8, both(k)) + (i - 1) * w * 0.62; poly(x + lean, 0, x + lean + w * 0.64, 0, x + w * 0.64 - lean, H, x - lean, H); g.fillStyle = cloth(n, 7); g.fill(); line(INK, 8); });
 }
 
 // ---------- the six pictures ----------
@@ -76,18 +76,18 @@ const SCENES = [
     for (let i = 0; i < n; i++) { const k = out(at(t, 0.05 + rnd(i) * 0.45, 0.5)); g.fillStyle = colours[i % 6]; g.fillRect(i * gap + gap * 0.32 + sin(t * 9 + i) * (1 - k) * 14, 0, gap * 0.3, H * k * 1.02); }
     if (t < 0.7) for (let i = 0; i < 6; i++) { const k = at(t, i * 0.05, 0.5); if (k < 1) scrap(["600?", "4,8??", "PAID?", "250", "WHEN?", "???"][i], W * (0.12 + i * 0.15), H * mix(0.6 + rnd(i) * 0.3, -0.3, inn(k)), 240 * (1 - k * 0.6), rnd(i) - 0.5 + k * 2); }
     if (weave > 0) {
-      g.save(); g.beginPath(); g.rect(0, 0, W, fell); g.clip(); const s = tall ? 9 : 10; g.fillStyle = cloth("Akonta", s); g.fillRect(0, 0, W, H); g.restore();
+      g.save(); g.beginPath(); g.rect(0, 0, W, fell); g.clip(); const s = tall ? 9 : 10; g.fillStyle = cloth("Akontaa", s); g.fillRect(0, 0, W, H); g.restore();
       if (weave < 1) { const pass = (t * 3.4) % 2, x = pass < 1 ? pass : 2 - pass; g.fillStyle = PAPER; g.fillRect(0, fell - 3, W, 7);
         path((c) => { const cx = W * mix(-0.05, 1.05, x); c.moveTo(cx - 105, fell); c.quadraticCurveTo(cx, fell - 44, cx + 105, fell); c.quadraticCurveTo(cx, fell + 44, cx - 105, fell); }); fill(GOLD); line(INK, 8); }
     }
     const k = at(t, 2.2, 0.3); if (k > 0) { const h = tall ? H * 0.3 : H * 0.42; g.fillStyle = GREEN; g.fillRect(0, H / 2 - (h / 2) * out(k), W, h * out(k)); g.fillStyle = SUN; g.fillRect(0, H / 2 - (h / 2) * out(k), W, 9); g.fillRect(0, H / 2 + (h / 2) * out(k) - 9, W, 9);
-      if (k >= 1) { word("AKONTA", W / 2, H / 2 - h * 0.17, W * 0.8, h * 0.36, SUN); word("REMEMBERS", W / 2, H / 2 + h * 0.24, (tall ? 0.8 : 0.62) * W, h * 0.2, PAPER, { dx: () => mix(W, 0, out(at(t, 2.5, 0.3))) }); } }
+      if (k >= 1) { word("AKONTAA", W / 2, H / 2 - h * 0.17, W * 0.8, h * 0.36, SUN); word("REMEMBERS", W / 2, H / 2 + h * 0.24, (tall ? 0.8 : 0.62) * W, h * 0.2, PAPER, { dx: () => mix(W, 0, out(at(t, 2.5, 0.3))) }); } }
   },
   // a kind word, sent on the day
   (t, d) => {
     flat(GREEN); const floorY = H * 0.9; g.fillStyle = "#0a3f2c"; for (let i = 0; i < 9; i++) scope(() => g.fillRect(-60, -H, 120, H * 3), (i * W) / 7 - 60, H / 2, 1, 0.5); ground(floorY, "#0a3324");
     const px = W * (tall ? 0.27 : 0.23), py = floorY + 20, ps = tall ? 1.02 : 1.12, up = back(at(t, 0.05, 0.45));
-    scope(() => { g.beginPath(); g.roundRect(-165, -640, 330, 640, 34); fill(INK); g.beginPath(); g.roundRect(-147, -614, 294, 588, 16); fill("#201a12"); g.fillStyle = cloth("Akonta", 3); g.fillRect(-147, -596, 294, 40);
+    scope(() => { g.beginPath(); g.roundRect(-165, -640, 330, 640, 34); fill(INK); g.beginPath(); g.roundRect(-147, -614, 294, 588, 16); fill("#201a12"); g.fillStyle = cloth("Akontaa", 3); g.fillRect(-147, -596, 294, 40);
       ["Ama Serwaa", "Kofi Mensah", "Yaw Darko"].forEach((n, i) => { g.fillStyle = cloth(n, 3); g.fillRect(-124, -520 + i * 92, 62, 62); g.fillStyle = "#8c7f6a"; g.fillRect(-44, -508 + i * 92, 130 - i * 22, 13); g.fillStyle = "#5b5142"; g.fillRect(-44, -480 + i * 92, 92, 10); });
       const press = t > 0.95 && t < 1.12; g.beginPath(); g.roundRect(-120, press ? -166 : -172, 240, 78, 8); fill(press ? SUN : GOLD); word("REMIND", 0, press ? -127 : -133, 168, 40, INK); }, px, py + (1 - up) * 700, ps);
     // the message crosses to her
@@ -103,7 +103,7 @@ const SCENES = [
   // paid
   (t, d) => {
     const drop = out(at(t, 0, 0.7)), s = tall ? 10 : 12, floorY = H * 0.93; flat(GREEN);
-    g.save(); g.beginPath(); g.rect(0, 0, W, H * drop); g.clip(); g.fillStyle = cloth("Akonta", s); g.fillRect(0, 0, W, H); g.fillStyle = "rgba(20,17,12,.5)"; g.fillRect(0, 0, W, H); g.restore(); g.fillStyle = SUN; if (drop < 1) g.fillRect(0, H * drop - 8, W, 16);
+    g.save(); g.beginPath(); g.rect(0, 0, W, H * drop); g.clip(); g.fillStyle = cloth("Akontaa", s); g.fillRect(0, 0, W, H); g.fillStyle = "rgba(20,17,12,.5)"; g.fillRect(0, 0, W, H); g.restore(); g.fillStyle = SUN; if (drop < 1) g.fillRect(0, H * drop - 8, W, 16);
     const bh = tall ? H * 0.34 : H * 0.62, bk = out(at(t, 0.45, 0.35)), by = tall ? H * 0.12 : H * 0.12;
     g.fillStyle = GOLD; g.fillRect(0, by, W * bk, bh); g.fillStyle = INK; g.fillRect(0, by + 14, W * bk, 5); g.fillRect(0, by + bh - 19, W * bk, 5);
     if (bk > 0.9) word("PAID", W * 0.45, by + bh / 2, W * (tall ? 0.76 : 0.55), bh * 0.74, INK, { letters: true, dy: (i) => mix(-H, 0, out(at(t, 0.7 + i * 0.1, 0.3))) });
@@ -166,7 +166,7 @@ const PEOPLE = {
 // the shutter goes up, she waves, and the first customer walks in
 function opening(d, name) {
   const e = min(d, ACT); g.fillStyle = "#0a3b29"; g.fillRect(0, 806, W, 14);
-  shop({ up: both(at(d, 0.25, 1.3)), name: name === "Akonta" ? "" : name, wave: d > 1.5 ? e : null, sway: e, walk: at(d, 1.7, 1.9), step: d * 7.4 });
+  shop({ up: both(at(d, 0.25, 1.3)), name: name === "Akontaa" ? "" : name, wave: d > 1.5 ? e : null, sway: e, walk: at(d, 1.7, 1.9), step: d * 7.4 });
 }
 export function act(ctx, kind, d, w, h, name) {
   canvas(ctx, kind === "shop" ? 1000 : 480, w, h, true);

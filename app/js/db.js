@@ -148,7 +148,7 @@ const READABLE = {
 export const readable = (store, v) => !READABLE[store] || READABLE[store](v);
 // check a backup before anything is touched: right app, every list present, every record has an id
 export function checkBackup(data) {
-  if (!data || data.app !== "akonta") throw new Error("That file isn't an Akonta backup.");
+  if (!data || data.app !== "akonta") throw new Error("That file isn't an Akontaa backup.");
   if (!Array.isArray(data.items)) data.items = []; // backups from before stock was added
   if (!Array.isArray(data.history)) data.history = []; // backups from before the change history
   for (const s of STORES) {

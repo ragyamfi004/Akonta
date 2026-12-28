@@ -521,7 +521,7 @@ check("a big shop: 300 customers, 1,200 sales and 300 items open without a wait,
 const seenBusy = (page) => page.evaluate(() => { window.busySeen = []; new MutationObserver((ms) => ms.forEach((m) => { if (/busyline|fetching/.test(m.target.className)) window.busySeen.push(m.target.id || m.target.className); })).observe(document.documentElement, { subtree: true, attributeFilter: ["class"] }); });
 check("waiting: a slow first opening shows the small loom, then the app takes its place", async (page) => {
   await page.route("**/js/main.js", async (r) => { await new Promise((x) => setTimeout(x, 2000)); await r.continue(); }); await page.reload({ waitUntil: "commit" }); await page.waitForTimeout(1000);
-  eq(await page.innerText(".opening"), "Opening Akonta…", "words"); ok(await page.evaluate(() => getComputedStyle(document.querySelector(".opening")).opacity === "1"), "the loom doesn't show");
+  eq(await page.innerText(".opening"), "Opening Akontaa…", "words"); ok(await page.evaluate(() => getComputedStyle(document.querySelector(".opening")).opacity === "1"), "the loom doesn't show");
   await page.waitForSelector("#view h1"); eq(await page.locator(".opening").count(), 0, "looms left");
 });
 check("waiting: on a very weak connection the app shows its loom, and the website its words, before any other file arrives", async (page) => {

@@ -1,1 +1,1 @@
-"""Akonta maths engine: plain Python, no web or storage code."""
+"""Akontaa maths engine: plain Python, no web or storage code."""

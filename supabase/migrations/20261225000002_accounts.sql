@@ -1,6 +1,6 @@
 -- Accounts: who may create one, and deleting one.
 
--- While Akonta is being tested, only invited people can create an account. The database checks this itself,
+-- While Akontaa is being tested, only invited people can create an account. The database checks this itself,
 -- so finding the testers' link, or the app's key, isn't enough. Nobody outside can read or change the list.
 create table private.testers (
   email text primary key check (email = lower(btrim(email)) and email like '%_@_%'),

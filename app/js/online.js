@@ -1,5 +1,5 @@
-// The only file that talks to Akonta's online database (Supabase). Plain requests, no library.
-// For now only the testers' version has accounts. Everywhere else there is no sign-in, nothing is sent, and Akonta works as it did before.
+// The only file that talks to Akontaa's online database (Supabase). Plain requests, no library.
+// For now only the testers' version has accounts. Everywhere else there is no sign-in, nothing is sent, and Akontaa works as it did before.
 // To open accounts to everyone: remove TESTERS below, and set open_to_all in the database (private.launch).
 // The key here is the "publishable" one: it is meant to be seen, and the database's own rules decide what anyone may do.
 import { TESTERS, named } from "./place.js";
@@ -36,7 +36,7 @@ async function half(why) {
 // ---------- email and password ----------
 const SAY = { invalid_credentials: "That email and password don't match", user_already_exists: "That email already has an account. Sign in instead", email_exists: "That email already has an account. Sign in instead",
   weak_password: "That password is too easy to guess. Make it longer", email_not_confirmed: "Open the link we sent to your email first", email_address_invalid: "That email address doesn't look right",
-  signup_disabled: "New accounts aren't open yet", over_email_send_rate_limit: "Too many emails were sent. Wait a few minutes", email_address_not_authorized: "Akonta can't send emails yet", over_request_rate_limit: "Too many tries. Wait a few minutes", same_password: "That is already your password" };
+  signup_disabled: "New accounts aren't open yet", over_email_send_rate_limit: "Too many emails were sent. Wait a few minutes", email_address_not_authorized: "Akontaa can't send emails yet", over_request_rate_limit: "Too many tries. Wait a few minutes", same_password: "That is already your password" };
 async function auth(path, body, opts) {
   const r = await ask(`/auth/v1/${path}`, { body, ...opts });
   // the database turns away an email that wasn't invited, and the sign-in service reports that as its own failure

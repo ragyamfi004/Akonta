@@ -1,4 +1,4 @@
--- Akonta's online copy of each shop's debt book.
+-- Akontaa's online copy of each shop's debt book.
 --
 -- The phone stays the main copy. It sends its changes with push() and asks for news with pull().
 -- Every record belongs to one shop, and the database refuses anyone who isn't in that shop,

@@ -1,4 +1,4 @@
-# Once a month: one pull request per group when something Akonta is built or tested with has a newer version
+# Once a month: one pull request per group when something Akontaa is built or tested with has a newer version
 version: 2
 updates:
   - { package-ecosystem: github-actions, directory: "/", schedule: { interval: monthly }, groups: { actions: { patterns: ["*"] } } }

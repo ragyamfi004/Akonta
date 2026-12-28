@@ -14,15 +14,15 @@ let t;
 function weave(name) {
   root.style.setProperty("--cloth", edge(name, 8).split(" 0 0/")[0]);
   root.dataset.shop = name; dispatchEvent(new CustomEvent("shopname", { detail: name }));
-  $("openbook").textContent = name === "Akonta" || name.length > 24 ? "Open Akonta" : `Open the book for ${name}`;
-  $("cap").textContent = name === "Akonta" ? "Every shop gets its own cloth. This is Akonta's." : `This cloth belongs to ${name}. It will edge the front page of your book.`;
+  $("openbook").textContent = name === "Akontaa" || name.length > 24 ? "Open Akontaa" : `Open the book for ${name}`;
+  $("cap").textContent = name === "Akontaa" ? "Every shop gets its own cloth. This is Akontaa's." : `This cloth belongs to ${name}. It will edge the front page of your book.`;
 }
 box.addEventListener("input", () => {
   clearTimeout(t); const name = tidy(box.value);
-  t = setTimeout(() => { weave(name || "Akonta"); try { name ? localStorage.setItem("akonta-shop-name", name) : localStorage.removeItem("akonta-shop-name"); } catch {} }, 260);
+  t = setTimeout(() => { weave(name || "Akontaa"); try { name ? localStorage.setItem("akonta-shop-name", name) : localStorage.removeItem("akonta-shop-name"); } catch {} }, 260);
 });
 $("shopform").addEventListener("submit", (e) => { e.preventDefault(); box.blur(); });
-weave(tidy(box.value) || "Akonta");
+weave(tidy(box.value) || "Akontaa");
 
 // 2. The price check, with the app's own maths
 const f = $("try"), money = (x) => roundMoney(x).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), whole = (x) => (Number.isInteger(x) ? x.toLocaleString("en-GB") : money(x));
@@ -61,7 +61,7 @@ function words() {
 }
 addEventListener("scroll", words, { passive: true }); addEventListener("resize", words); words();
 // phones: the still picture of the cloth starts right below the first words, as the 3D's does
-const pin = document.querySelector(".pin"), cut = () => pin.style.setProperty("--cut", `${pin.querySelector(".beat-copy").offsetTop + $("cap").offsetTop + $("cap").offsetHeight + 14}px`);
+const pin = document.querySelector(".pin"), cut = () => pin.style.setProperty("--cut", `${$("cap").getBoundingClientRect().bottom - pin.getBoundingClientRect().top + 14}px`);
 new ResizeObserver(cut).observe($("cap")); addEventListener("resize", cut);
 
 // 4. Everything below the 3D moves too

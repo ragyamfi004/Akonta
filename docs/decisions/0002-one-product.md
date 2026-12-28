@@ -9,7 +9,7 @@ The first plan was Nkabom Labs: five separate maths tools, one per course. Five 
 
 ## Decision
 
-Build **Akonta**, one app for small Ghanaian businesses that sell on credit. Financial maths is the front door, because "who owes me, and when" is the job shop owners do every day. The other four courses become engines that power features inside it:
+Build **Akontaa**, one app for small Ghanaian businesses that sell on credit. Financial maths is the front door, because "who owes me, and when" is the job shop owners do every day. The other four courses become engines that power features inside it:
 
 | Engine | Course | Feature it powers |
 | --- | --- | --- |
@@ -24,3 +24,4 @@ Build **Akonta**, one app for small Ghanaian businesses that sell on credit. Fin
 - Every feature has to answer "how does this help a shop owner?", which keeps the scope honest.
 - The maths is still separated by course in `py/akonta/`, so each course's work can be shown on its own in a portfolio.
 - The Nkabom Labs name and the five product pages are retired. The repository is renamed `akonta`.
+- On 28 December 2026 Akonta was renamed Akontaa, Twi for calculations.

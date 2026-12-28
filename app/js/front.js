@@ -1,5 +1,5 @@
 // The shop front above the sign-up and sign-in screens. It shows how far along you are: the sign is painted as the name is typed, the
-// shutter goes up as the form is filled in, the gold coin is the lock that turns while Akonta works, and a wrong password rattles it.
+// shutter goes up as the form is filled in, the gold coin is the lock that turns while Akontaa works, and a wrong password rattles it.
 // The words on the screen always say the same thing. Nothing waits for it, and it draws only while something is moving.
 import { canvas, shop, g, W, H, GREEN, PI, floor, round, min, abs } from "./folk.js";
 

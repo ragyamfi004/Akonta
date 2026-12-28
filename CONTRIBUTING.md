@@ -1,6 +1,6 @@
 # Contributing
 
-How to add a feature to Akonta the right way.
+How to add a feature to Akontaa the right way.
 
 ## The loop
 
