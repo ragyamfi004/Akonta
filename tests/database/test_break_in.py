@@ -169,9 +169,11 @@ def test_signed_out_people_cannot_delete_accounts(stranger):
 def invited_only(server):
     server.execute("update private.launch set open_to_all = false")
     server.execute("insert into private.testers (email) values ('ama@example.com')")
+    server.execute("insert into private.tester_phones (phone) values ('233240000001')")
     yield
     server.execute("update private.launch set open_to_all = true")
     server.execute("delete from private.testers")
+    server.execute("delete from private.tester_phones")
 
 
 def join(server, email):
@@ -187,9 +189,22 @@ def test_only_invited_emails_can_create_an_account(server, invited_only):
         server.execute("update auth.users set email = 'kofi@example.com' where id = %s", [me])
 
 
+def test_only_invited_numbers_can_create_an_account(server, invited_only):
+    add = "insert into auth.users (id, email, phone) values (gen_random_uuid(), %s, %s) returning id"
+    for email, phone in [(None, "233240000002"), (None, "0240000001"), (None, ""), ("", None), ("ama@example.com", "233240000002"), ("kofi@example.com", "233240000001")]:
+        with pytest.raises(BLOCKED):
+            server.execute(add, [email, phone])
+    me = server.execute(add, [None, "233240000001"]).fetchone()[0]
+    for change in ["phone = '233240000002'", "email = 'kofi@example.com'", "phone = null"]:
+        with pytest.raises(BLOCKED):
+            server.execute(f"update auth.users set {change} where id = %s", [me])
+    server.execute("delete from private.tester_phones")
+    server.execute("update auth.users set phone = phone, email = email where id = %s", [me])  # signing in again still works after the list changes
+
+
 def test_nobody_can_read_or_change_the_invite_list(ama, stranger):
     for person in [ama, stranger]:
-        for sql in ["select * from private.testers", "insert into private.testers (email) values ('kofi@example.com')", "update private.launch set open_to_all = true"]:
+        for sql in ["select * from private.testers", "select * from private.tester_phones", "insert into private.tester_phones (phone) values ('233240000002')", "insert into private.testers (email) values ('kofi@example.com')", "update private.launch set open_to_all = true"]:
             with pytest.raises(BLOCKED):
                 person.ask(sql)
 

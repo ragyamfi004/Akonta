@@ -5,4 +5,7 @@ export const TESTERS = /\/testers\//.test(globalThis.location?.pathname || "");
 export const HOST = /\.vercel\.app$/.test(globalThis.location?.hostname || "") ? "Vercel" : "GitHub";
 // Accounts for every shop, in the normal app too. Turning this on is the launch: docs/ROADMAP.md lists what must be done first.
 export const OPEN = false;
+// Signing up with a phone number. Turn it on only when text messages work (docs/ARCHITECTURE.md lists the steps), and in the same
+// release change the dates in legal.js, because the privacy page then names the company that sends the texts.
+export const PHONES = false;
 export const named = (key) => (TESTERS ? `${key}-testers` : key);

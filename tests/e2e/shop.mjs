@@ -515,6 +515,39 @@ check("accounts: the shop front rests when nothing is happening", async (page, _
   eq(await frames(), 0, "still drawing"); await page.locator("[name=fullName]").fill("Ama Serwaa"); ok(await frames() > 0, "the shutter doesn't answer the form");
 });
 
+// ---------- signing up with a phone number: the screens with the pretend online copy, then the real online.js ----------
+const withPhones = async (page, net) => { net.swap["/app/js/online.js"] = () => fs.readFileSync(path.join(ROOT, "tests/preview/online.js"), "utf8").replace("phones = false", "phones = true"); await page.goto(page.url().split("?")[0].replace("/app/", "/testers/")); await page.waitForSelector('a[href="#/welcome/new"]'); };
+const fillPhone = async (page, number = "024 123 4567") => { await page.click('a[href="#/welcome/new"]'); await page.fill("[name=fullName]", "Ama Serwaa"); await page.fill("[name=phone]", number); await page.fill("[name=password]", PW); await page.click(".gcheck .switch"); };
+const openShop = async (page) => { await page.waitForSelector("[name=shopName]"); eq(await page.inputValue("[name=phone]"), "024 123 4567", "the number is asked for twice"); await page.fill("[name=shopName]", "Adom Phones"); await page.fill("[name=area]", "Madina"); await submit(page); await page.waitForSelector("#gOpen"); };
+const errorSays = (page, what) => page.waitForFunction((w) => new RegExp(w).test(document.querySelector(".err")?.textContent), what);
+check("phone: sign up with a code, sign out, sign in, forget the password and choose another", async (page, _, net) => {
+  await withPhones(page, net); await fillPhone(page, "030 212 3456"); await submit(page); await errorSays(page, "Ghana mobile"); await page.fill("[name=phone]", "+233 24 123 4567"); await submit(page);
+  await page.waitForSelector("[name=code]"); ok((await page.innerText(".say")).includes("024 123 4567"), "the number isn't shown"); ok(await page.isDisabled("#gAgainCode"), "a new code can be asked for at once");
+  await page.fill("[name=code]", "111111"); await errorSays(page, "wrong or too old"); await page.fill("[name=code]", "123 456"); await openShop(page); await signOut(page);
+  await page.click('a[href="#/welcome/signin"]'); eq(await page.inputValue("[name=login]"), "024 123 4567", "remembered"); await page.fill("[name=password]", "wrong one"); await submit(page); await errorSays(page, "number and password don't match");
+  await page.click('a[href="#/welcome/forgot"]'); await page.waitForFunction(() => /Forgot/.test(document.querySelector("h1").textContent)); await page.fill("[name=login]", "0241234567"); await submit(page); await page.waitForSelector("[name=code]"); await page.fill("[name=code]", "123456");
+  await page.waitForSelector("[name=password]"); await page.fill("[name=password]", "yam festival drum"); await submit(page); await page.waitForFunction(() => location.hash === "#/");
+});
+check("phone: the page reloading while the text is read loses nothing but the password", async (page, _, net) => {
+  await withPhones(page, net); await fillPhone(page); await submit(page); await page.waitForSelector("[name=code]"); ok(!(await page.evaluate(() => JSON.stringify([sessionStorage, localStorage]))).includes(PW), "the password was written down");
+  await page.reload(); await page.waitForSelector("[name=code]"); await page.fill("[name=code]", "123456"); await page.waitForSelector("[name=password]"); await page.fill("[name=password]", PW); await submit(page); await openShop(page);
+});
+check("phone: changing to email and back keeps what was typed", async (page, _, net) => {
+  await withPhones(page, net); await fillPhone(page); await page.click("#gSwap"); await page.fill("[name=email]", "ama@example.com"); eq(await page.inputValue("[name=password]"), PW, "password"); await page.click("#gSwap"); eq(await page.inputValue("[name=phone]"), "024 123 4567", "number");
+  await page.click("#gSwap"); await submit(page); await page.waitForSelector("[name=shopName]"); // email still works
+});
+check("phone: with it switched off, only email is offered", async (page, _, net) => { await accounts(page, net); await page.click('a[href="#/welcome/new"]'); await page.waitForSelector("[name=email]"); eq(await page.locator("#gSwap, [name=phone]").count(), 0, "phone things"); await go(page, "#/welcome/code"); ok(!(await page.locator("[name=code]").count()), "the code screen opens"); });
+check("phone: the real sign-in file proves the number first, then sets the password again, and keeps no half-finished sign-in", async (page, _, net) => {
+  net.swap["/app/js/place.js"] = (s) => s.replace("PHONES = false", "PHONES = true"); const asked = []; let down = true;
+  await page.route(/supabase\.co/, (r) => { const q = r.request(), u = new URL(q.url()), json = (status, d) => r.fulfill({ status, contentType: "application/json", body: JSON.stringify(d) }); asked.push([q.method(), u.pathname.replace("/auth/v1/", ""), q.postDataJSON(), q.headers().authorization]);
+    if (u.pathname.endsWith("/signup")) return json(200, { id: "u", phone: "233241234567" });
+    if (u.pathname.endsWith("/verify")) return json(200, { access_token: "a", refresh_token: "r", expires_in: 3600, user: { phone: "233241234567" } });
+    if (u.pathname.endsWith("/user")) return down ? r.abort() : json(200, {}); return json(200, []); });
+  await page.goto(page.url().split("?")[0].replace("/app/", "/testers/")); await fillPhone(page); await submit(page); await page.waitForSelector("[name=code]"); eq([asked[0][1], asked[0][2].phone, asked[0][2].password], ["signup", "233241234567", PW], "sign-up");
+  await page.fill("[name=code]", "123456"); await errorSays(page, "needs internet"); eq(await page.evaluate(() => localStorage.getItem("akonta-session-testers")), null, "signed in before the password was set");
+  down = false; await submit(page); await page.waitForSelector("[name=shopName]"); eq(asked.filter((x) => x[1] === "verify").length, 1, "times the code was used"); const put = asked.filter((x) => x[0] === "PUT").at(-1); eq([put[2].password, put[2].data.full_name, put[3]], [PW, "Ama Serwaa", "Bearer a"], "password set again");
+});
+
 // ---------- a big shop ----------
 check("a big shop: 300 customers, 1,200 sales and 300 items open without a wait, and the sums are right", async (page) => {
   await page.evaluate(async ({ c, s, day }) => {

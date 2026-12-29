@@ -129,7 +129,16 @@ Only in the testers' version for now. The reasons are in [decision 7](decisions/
 - **History and stock changes can be added but never rewritten.**
 - **If an older copy of the database is put back**, run `select private.mark_restored();` straight after. Every phone then compares its whole book once and sends again what is missing. Stock changes each have their own name, so none counts twice. Where a customer, sale or item differs, the phone that had seen the newest change decides.
 - **Never sent:** the PIN, the backup password, and stock photos.
-- **Who can join:** `private.testers` holds the invited emails, and `private.launch.open_to_all` opens it to everyone.
+- **Who can join:** `private.testers` holds the invited emails, `private.tester_phones` the invited numbers, and `private.launch.open_to_all` opens it to everyone.
+
+### Phone numbers
+
+Built, and off until `PHONES` in `app/js/place.js` is true.
+
+- A code proves the number once, at sign-up. Whoever types the code sets the password again, so someone who started an account with another person's number is left with nothing.
+- The sign-in service makes and checks the codes. It calls `supabase/functions/send-sms`, which texts them through Arkesel.
+- **Before switching on:** put `20261229190000_phone_accounts.sql` on the database; an Arkesel account with credit and an approved sender name; the function deployed with JWT checking off, and its secrets `ARKESEL_API_KEY`, `SMS_SENDER` and `SEND_SMS_HOOK_SECRET`; in Supabase, the phone provider and "Confirm phone" on, codes good for 10 minutes, and the Send SMS hook pointing at the function; the numbers invited; a real code received on MTN, Telecel and AT; new dates in `legal.js`.
+- **Before opening to everyone:** a CAPTCHA, so nobody can spend the message credit by asking for codes.
 
 ## The Result contract
 

@@ -4,6 +4,13 @@ All notable changes to Akontaa. Newest first.
 
 ## [Unreleased]
 
+### Prepared (29 Dec): accounts with a phone number, switched off
+- Create an account with a Ghana mobile number and a password. A code texted to the number proves whose it is, once; after that, the number and password sign in. Email still works.
+- A forgotten password is changed with a code, too.
+- `supabase/functions/send-sms` sends the codes through Arkesel, only to Ghana mobile numbers and only when our own sign-in service asks.
+- While Akontaa is being tested, numbers must be invited (`private.tester_phones`), like emails.
+- `PHONES` in `app/js/place.js` switches it on. [System design](docs/ARCHITECTURE.md#phone-numbers) lists what must be done first.
+
 ### Changed (29 Dec): fewer interruptions from the PIN and the sign-in
 - Refreshing the page no longer asks for the PIN. It is still asked for when Akontaa is closed and opened again, and after it has been out of sight for the time set in Settings. Refreshing the PIN screen itself doesn't get past it.
 - A phone stays signed in for as long as Akontaa is used on it. After 90 days without being opened, it asks to sign in again before syncing; the book stays open on the phone.
