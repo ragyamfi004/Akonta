@@ -20,11 +20,12 @@ const server = http.createServer(async (req, res) => {
   if (net.delay) await new Promise((r) => setTimeout(r, net.delay));
   if (net.status) { res.writeHead(net.status, { "content-type": "text/html" }); return res.end("<h1>Data bundle finished</h1>"); }
   try {
-    let body = fs.readFileSync(path.join(ROOT, p)); if (p === "/app/sw.js") body = live(body.toString()); if (net.swap[p]) body = net.swap[p](body.toString());
+    const file = path.resolve(ROOT, "." + p); if (!file.startsWith(ROOT + path.sep)) throw new Error("outside the project");
+    let body = fs.readFileSync(file); if (p === "/app/sw.js") body = live(body.toString()); if (net.swap[p]) body = net.swap[p](body.toString());
     res.writeHead(200, { "content-type": TYPES[path.extname(p)] || "application/octet-stream", "cache-control": "max-age=600" }); res.end(body);
   } catch { res.writeHead(404); res.end("no"); }
 });
-await new Promise((r) => server.listen(0, r));
+await new Promise((r) => server.listen(0, "localhost", r));
 return { net, server, url: `http://localhost:${server.address().port}/app/` };
 }
 
@@ -257,9 +258,9 @@ check("PIN: closing the app doesn't reset the wait after wrong tries", async (pa
 check("Find online: pictures show and one can be kept, even when the first service is busy", async (page) => {
   const cors = { "access-control-allow-origin": "*" }, png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
   let busy = false, broken = false, n = 0; const json = (r, status, d) => r.fulfill({ status, headers: cors, contentType: "application/json", body: JSON.stringify(d) }), pic = (r) => (broken ? r.fulfill({ status: 429, headers: cors, body: "" }) : r.fulfill({ status: 200, headers: cors, contentType: "image/png", body: png }));
-  await page.route(/commons\.wikimedia\.org/, (r) => (busy ? json(r, 200, { error: { code: "cirrussearch-too-busy-error" } }) : json(r, 200, { query: { pages: [2, 1].map((i) => ({ index: i, title: `File:Rice ${i}.jpg`, imageinfo: [{ thumburl: `https://upload.wikimedia.org/${i}.jpg`, extmetadata: { Artist: { value: "<a href='x'>Ama</a>" }, LicenseShortName: { value: "CC BY 4.0" } } }] })) } })));
-  await page.route(/upload\.wikimedia\.org/, pic);
-  await page.route(/api\.openverse\.org/, (r) => (r.request().url().includes("/thumb/") ? pic(r) : json(r, 200, { results: [{ title: "Rice", license: "by", license_version: "2.0", creator: "Kofi", thumbnail: `http://api.openverse.org/v1/images/${++n}/thumb/` }] })));
+  await page.route(/^https:\/\/commons\.wikimedia\.org\//, (r) => (busy ? json(r, 200, { error: { code: "cirrussearch-too-busy-error" } }) : json(r, 200, { query: { pages: [2, 1].map((i) => ({ index: i, title: `File:Rice ${i}.jpg`, imageinfo: [{ thumburl: `https://upload.wikimedia.org/${i}.jpg`, extmetadata: { Artist: { value: "<a href='x'>Ama</a>" }, LicenseShortName: { value: "CC BY 4.0" } } }] })) } })));
+  await page.route(/^https:\/\/upload\.wikimedia\.org\//, pic);
+  await page.route(/^https:\/\/api\.openverse\.org\//, (r) => (r.request().url().includes("/thumb/") ? pic(r) : json(r, 200, { results: [{ title: "Rice", license: "by", license_version: "2.0", creator: "Kofi", thumbnail: `http://api.openverse.org/v1/images/${++n}/thumb/` }] })));
   const find = async (want) => { await page.click("#itFind"); await page.waitForTimeout(500); eq(await page.evaluate(() => [...document.querySelectorAll(".picgrid img")].filter((i) => i.naturalWidth).length), want, "pictures showing"); };
   await go(page, "#/stock"); await page.click("#addItem"); await page.fill("#itf [name=name]", "Rice"); await find(2);
   await page.click('[data-pic="0"]'); await page.waitForSelector("#itPhoto img"); ok((await page.textContent("#itPhoto")).includes("Ama, CC BY 4.0, Wikimedia Commons"), "the credit");
