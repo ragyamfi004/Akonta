@@ -4,6 +4,11 @@ All notable changes to Akontaa. Newest first.
 
 ## [Unreleased]
 
+### Changed (29 Dec): fewer interruptions from the PIN and the sign-in
+- Refreshing the page no longer asks for the PIN. It is still asked for when Akontaa is closed and opened again, and after it has been out of sight for the time set in Settings. Refreshing the PIN screen itself doesn't get past it.
+- A phone stays signed in for as long as Akontaa is used on it. After 90 days without being opened, it asks to sign in again before syncing; the book stays open on the phone.
+- A block or an odd answer on the way to the database no longer signs the shop out.
+
 ### Added (28 Dec): nothing is lost when an older database copy is put back
 - Phones notice that the online copy is older than what they had seen, and send the missing records, edits and stock changes again. Before, they believed everything was already online.
 - If a shop is no longer online at all, signing up again with the same email brings the book on the phone into the new account.

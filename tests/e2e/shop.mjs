@@ -187,6 +187,21 @@ check("PIN: unlocking brings back the screen and what was half typed", async (pa
   await lock(page); await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await page.waitForTimeout(100); ok(await page.locator(".pinpad").isVisible(), "Back got past the lock");
   await unlock(page); eq(await page.inputValue("#pf [name=amount]"), "123", "amount"); await page.click("#pf [type=submit]"); await page.waitForTimeout(300); eq((await all(page, "payments")).length, 2, "payments");
 });
+const padShows = async (page) => { await page.reload(); await page.waitForSelector("#view h1"); await page.waitForTimeout(400); return page.locator(".pinpad").count().then((n) => n > 0); };
+check("PIN: refreshing doesn't ask again, not even when set to lock straight away", async (page) => {
+  await seed(page); await setPin(page); await go(page, "#/customer/c1"); eq([await padShows(page), await padShows(page), page.url().split("#")[1]], [false, false, "/customer/c1"], "asked, asked again, page");
+  await page.evaluate(async () => (await import("./js/db.js")).patchSettings({ lockAfter: 0 })); eq([await padShows(page), await padShows(page)], [false, false], "straight away");
+});
+check("PIN: refreshing the PIN screen never opens the book", async (page) => {
+  await seed(page); await setPin(page); await lock(page); eq([await padShows(page), await padShows(page)], [true, true], "still locked"); await page.reload({ waitUntil: "commit" }); eq(await padShows(page), true, "two quick refreshes");
+  await unlock(page); eq(await padShows(page), false, "after the PIN");
+});
+check("PIN: still asked for in a new window, and after being away and coming back by a refresh", async (page, ctx) => {
+  await seed(page); await setPin(page); await again(page);
+  const p2 = await ctx.newPage(); await p2.goto(page.url()); await p2.waitForSelector(".pinpad"); await p2.close();
+  // the phone dropped the page while it was out of sight: the note is from when it was last looked at
+  await page.evaluate(() => { const now = Date.now; Date.now = () => now() - 61000; Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); document.dispatchEvent(new Event("visibilitychange")); }); eq(await padShows(page), true, "away for over a minute");
+});
 check("PIN: a phone that closed the app comes back to the same step of the sale", async (page, ctx) => {
   await setPin(page); await toStep3(page, "Ama", "Kettle", "100", "150"); await page.fill("[name=deposit]", "40"); await page.close();
   const p2 = await ctx.newPage(); await p2.goto(page.url().split("#")[0]); await p2.waitForSelector(".pinpad"); await unlock(p2); await p2.waitForSelector("[name=deposit]");
@@ -249,7 +264,7 @@ check("PIN: closing the app doesn't reset the wait after wrong tries", async (pa
   const type = async (pin) => { for (const d of pin) await page.click(`.pinpad [data-k="${d}"]`); await page.waitForTimeout(700); };
   await go(page, "#/settings"); await page.evaluate(async () => { const db = await import("./js/db.js"), hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join(""), salt = crypto.getRandomValues(new Uint8Array(16));
     const key = await crypto.subtle.importKey("raw", new TextEncoder().encode("7391"), "PBKDF2", false, ["deriveBits"]); await db.patchSettings({ pin: { salt: hex(salt), hash: hex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 150000 }, key, 256)) } }); });
-  await page.reload(); await page.waitForSelector(".pinpad"); for (let i = 0; i < 5; i++) await type("0000");
+  await lock(page); for (let i = 0; i < 5; i++) await type("0000");
   await page.reload(); await page.waitForSelector(".pinpad"); await type("7391"); ok(/Wait \d+ second/.test(await page.textContent(".pinerr")), "the wait should still be on");
   await page.evaluate(() => { const g = JSON.parse(localStorage.getItem("akonta-guesses")); localStorage.setItem("akonta-guesses", JSON.stringify({ ...g, until: 0 })); });
   await type("7391"); eq(await page.locator(".pinpad").count(), 0, "PIN pads"); eq(await page.evaluate(() => localStorage.getItem("akonta-guesses")), null, "count after the right PIN");
@@ -560,6 +575,25 @@ check("waiting: the website shows a loom where the film will be, and on the link
 check("waiting: with less motion asked for, the loom stands still", async (page) => {
   await page.emulateMedia({ reducedMotion: "reduce" }); await page.evaluate(async () => { const { working, LOOM } = await import("./js/wait.js"); document.querySelector("#view").innerHTML = LOOM + "<button class='btn'>Save</button>"; working(document.querySelector(".btn"), 0); }); await page.waitForTimeout(200);
   eq(await page.evaluate(() => document.getAnimations().filter((a) => /carry|beat|throw/.test(a.animationName)).length), 0, "moving parts");
+});
+
+// ---------- staying signed in: the real online.js, with the sign-in service played by the test ----------
+const signedIn = async (page, answer) => { // a shop that signed in some time ago, whose hourly pass has run out
+  const asked = []; await page.route(/supabase\.co/, (r) => { const u = r.request().url(); asked.push(u); return u.includes("refresh_token") ? r.fulfill(answer()) : r.fulfill({ status: 200, contentType: "application/json", body: u.includes("claim_copy") ? '{"copy":null}' : "[]" }); });
+  await page.goto(page.url().split("?")[0].replace("/app/", "/testers/") + "?notour"); await page.waitForSelector("#view h1");
+  await page.evaluate(async () => { await (await import("./js/db.js")).put("online", { id: "account", shop: "s", shopName: "Adom", email: "ama@example.com", signedIn: true }); localStorage.setItem("akonta-session-testers", JSON.stringify({ access: "a", refresh: "r", until: 0, user: { email: "ama@example.com", name: "Ama" } })); }); return asked;
+};
+const pass = () => ({ status: 200, contentType: "application/json", body: JSON.stringify({ access_token: "a2", refresh_token: "r2", expires_in: 3600, user: { email: "ama@example.com" } }) });
+const stays = (page) => page.evaluate(async () => { const a = await (await import("./js/db.js")).get("online", "account"); return [!!localStorage.getItem("akonta-session-testers"), a.signedIn, !!a.expired]; });
+const awayFor = async (page, days) => { const url = page.url(), t = await page.evaluate(() => Date.now()); await page.goto("about:blank"); await page.clock.setFixedTime(t + days * 864e5); await page.goto(url); await page.waitForSelector("#view h1"); await page.waitForTimeout(600); };
+check("signed in: 89 days away is fine, again and again, and after 90 it asks but the book still opens", async (page) => {
+  await signedIn(page, pass); await awayFor(page, 40); // starts the count on a date the app trusts
+  for (const d of [89, 89]) { await awayFor(page, d); eq(await stays(page), [true, true, false], `${d} days: session, signed in, ran out`); }
+  await awayFor(page, 91); eq(await stays(page), [false, false, true], "91 days: session, signed in, ran out"); await go(page, "#/customers"); ok(page.url().endsWith("#/customers"), "shut out of the book");
+});
+check("signed in: a blocked or odd answer doesn't sign the shop out, a real one does", async (page) => {
+  let how = { status: 403, contentType: "application/json", body: '{"message":"blocked"}' }; await signedIn(page, () => how); await again(page); await page.waitForTimeout(600); eq(await stays(page), [true, true, false], "blocked");
+  how = { status: 400, contentType: "application/json", body: '{"error_code":"refresh_token_not_found"}' }; await again(page); await page.waitForTimeout(600); eq(await stays(page), [false, false, true], "ended");
 });
 
 // ---------- run ----------

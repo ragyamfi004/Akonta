@@ -185,13 +185,28 @@ async function checkPin(pin) {
   const n = 5 - fails % 5; return `Wrong PIN. ${n} ${n === 1 ? "try" : "tries"} left before a short wait.`;
 }
 let locked = false, hiddenAt = 0;
+// Refreshing the page is not leaving the app. While the book is open, this tab notes when it was last looked at, and a refresh soon after opens without the PIN.
+// The note lives in sessionStorage, so closing Akontaa throws it away, and locking does too: refreshing the PIN screen brings the PIN screen back.
+const SEEN = named("akonta-seen"), REFRESH = 30000; // how long a refresh may take, even when the lock is set to "straight away"
+let bookOpen = false; // nothing is noted until this visit has passed the lock
+const noteSeen = (inUse) => { if (bookOpen) try { sessionStorage.setItem(SEEN, JSON.stringify({ at: hiddenAt || Date.now(), inUse })); } catch {} };
+const dropSeen = () => { bookOpen = false; try { sessionStorage.removeItem(SEEN); } catch {} };
+function justRefreshed(s) {
+  try {
+    const { at, inUse } = JSON.parse(sessionStorage.getItem(SEEN)), gap = Date.now() - at, reload = performance.getEntriesByType("navigation")[0]?.type === "reload";
+    return gap >= 0 && gap < Math.max((s.lockAfter ?? 60) * 1000, inUse && reload ? REFRESH : 0);
+  } catch { return false; }
+}
+let closing = false;
+addEventListener("pagehide", () => { online.stillHere(); if (!document.hidden) { closing = true; noteSeen(true); } }); // on a refresh the page is still showing at this moment
+addEventListener("pageshow", () => { closing = false; });
 async function lockNow() {
   if (locked) return;
-  locked = true;
-  const s = await db.settings(); if (!s.pin) { locked = false; return; }
+  locked = true; dropSeen();
+  const s = await db.settings(); if (!s.pin) { locked = false; bookOpen = true; return; }
   const boxOpen = sheet.open, place = location.hash;
   await pinPad({ title: s.shopName || "Akontaa", sub: "Enter your PIN", cancel: false, check: checkPin });
-  locked = false;
+  locked = false; bookOpen = true; hiddenAt = document.hidden ? Date.now() : 0;
   // Back pressed on the lock screen can also close the box behind it: open it again, as it was
   if (boxOpen && !sheet.open && location.hash === place) sheet.showModal();
   if (shownDay && shownDay !== todayISO() && quiet()) render(); // locked overnight: who is late has changed
@@ -205,9 +220,10 @@ async function setPinFlow() {
 }
 const askCurrent = (title) => pinPad({ title, sub: "Enter your current PIN", check: checkPin });
 document.addEventListener("visibilitychange", async () => {
-  if (document.hidden) { hiddenAt = Date.now(); if (shownDay) keepPlace(); return; }
+  if (document.hidden) { hiddenAt ||= Date.now(); if (!closing) noteSeen(false); if (shownDay) keepPlace(); return; }
   const s = await db.settings();
   if (s.pin && hiddenAt && Date.now() - hiddenAt >= (s.lockAfter ?? 60) * 1000) lockNow();
+  else hiddenAt = document.hidden ? Date.now() : 0; // back in time
   if (shownDay && shownDay !== todayISO() && quiet()) render(); // left open overnight: who is late has changed
 });
 
@@ -1627,7 +1643,7 @@ async function settingsView(open) {
         `${f("reorderAtDefault", "Warn me when an item is down to", s.reorderAtDefault, "5", "numeric")}
          <div class="two">${f("tripCost", "One restock trip costs (GH₵)", s.tripCost, "40")}${f("leadDays", "Days for stock to arrive", s.leadDays, "3", "numeric")}</div>`)}
       ${group("look", "", seg("theme", [["dark", "Dark"], ["light", "Light"]], s.theme === "light" ? "light" : "dark"))}
-    ${group("lock", s.pin ? "The app asks for the PIN when it opens, and again after it has been out of sight for a while. Give the PIN only to people you trust with the book." : "Ask for a PIN when the app opens, so nobody can read or change the book without it.",
+    ${group("lock", s.pin ? "The app asks for the PIN when it opens, and again after it has been out of sight for a while. Refreshing the page doesn't ask again. Give the PIN only to people you trust with the book." : "Ask for a PIN when the app opens, so nobody can read or change the book without it.",
       s.pin ? `<label class="field"><span>Lock again after</span><select name="lockAfter">${[[0, "Straight away"], [60, "1 minute"], [300, "5 minutes"], [900, "15 minutes"]].map(([v, t]) => `<option value="${v}" ${(s.lockAfter ?? 60) === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
         <div class="two"><button class="btn" type="button" id="pinChange">Change PIN</button><button class="btn ghost danger" type="button" id="pinOff">Turn off</button></div>
         <p class="hint">Forgot the PIN? It can't be reset from here. Clear Akontaa's data in your phone's settings, then restore your last backup.</p>`
@@ -1922,8 +1938,8 @@ function startSyncing() {
   sync.onNews(() => { if (quiet() && !document.body.classList.contains("gated")) render(); });
   db.onChange(() => sync.soon());
   addEventListener("online", sync.back);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) sync.opened(); });
-  setInterval(() => { if (!document.hidden) sync.check(); }, 60000);
+  document.addEventListener("visibilitychange", () => { online.stillHere(); if (!document.hidden) sync.opened(); });
+  setInterval(() => { if (!document.hidden) { online.stillHere(); sync.check(); } }, 60000);
   sync.check();
 }
 
@@ -1935,7 +1951,8 @@ function startSyncing() {
     const typed = !named("") && localStorage.getItem("akonta-shop-name");
     if (typed) { localStorage.removeItem("akonta-shop-name"); if (!(await db.settings()).shopName && !(await db.all("customers")).length) await db.patchSettings({ shopName: tidy(typed).slice(0, 60) }); }
   } catch {}
-  if ((await db.settings()).pin) lockNow();
+  const kept = await db.settings(); if (kept.pin && !justRefreshed(kept)) lockNow(); else bookOpen = true;
+  online.stillHere();
   if (!(await db.persistent())) $("#banner").innerHTML = `<div class="banner">${inPreview ? "Preview mode: this browser can't save data here, so nothing is kept after you close it." : "Akontaa can't save on this phone right now, so nothing you record will be kept. Close it, free some space, then open it again."}</div>`;
   await db.repair().catch(() => {});
   await account.start().catch((e) => console.error(e));

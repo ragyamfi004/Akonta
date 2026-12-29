@@ -69,6 +69,19 @@ export async function finishSignIn() {
 }
 export const who = () => read()?.user || null;
 
+// A sign-in on the phone lasts for as long as Akontaa is used. Only a phone nobody has opened it on for 90 days is asked to sign in again; its book stays.
+const USED = named("akonta-used"), IDLE = 90 * 864e5, CLOCK_OK = Date.UTC(2026, 11, 1); // a phone whose battery died can think it is 1970
+export function stillHere(now = Date.now()) {
+  if (!ready || now < CLOCK_OK) return;
+  try {
+    const used = Number(localStorage.getItem(USED));
+    if (used >= CLOCK_OK && now - used > IDLE) localStorage.removeItem(SESSION); // the next sync notices, and Account says to sign in again
+    localStorage.setItem(USED, String(now));
+  } catch {}
+}
+// A sign-in is over only when the sign-in service itself says so, with a code. A block or a proxy page on the way has none, and these codes pass
+const PASSING = ["over_request_rate_limit", "request_timeout", "conflict", "unexpected_failure"];
+
 let refreshing = null;
 async function token() {
   const s = read();
@@ -80,6 +93,7 @@ async function token() {
     if (r.status >= 500 || r.status === 429) throw problem("The database is busy", { offline: true, busy: true });
     const other = read(); // another tab may have renewed it first
     if (other && other.refresh !== s.refresh) return other.access;
+    if (!r.data?.error_code || PASSING.includes(r.data.error_code)) throw problem("The database is busy", { offline: true, busy: true });
     localStorage.removeItem(SESSION); throw problem("Signed out", { signedOut: true });
   })().finally(() => { refreshing = null; }));
 }
