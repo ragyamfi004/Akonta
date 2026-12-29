@@ -4,6 +4,14 @@ All notable changes to Akontaa. Newest first.
 
 ## [Unreleased]
 
+### Changed (29 Dec): the screens read like the shop's own account book
+- Settings opens with the shop itself, painted with its own name and cloth. Each row is a name, a dotted line and how it is set now.
+- New sales and Credit show what a change means, like Prices already did: the dates and amounts of a sale made today, and how many customers the credit rule stops.
+- Every form is written on ruled lines instead of grey boxes, with larger letters.
+- New sale shows the last customers and the best sellers to tap before anything is typed.
+- Insights gives the answer first. Stock shows how many are left as the large figure; what the remaining stock cost is on the item.
+- Amounts and days on Home and Reminders are no longer cut off on small phones, and small grey text is larger.
+
 ### Changed (29 Dec): Settings in sections
 - Settings is grouped under Your shop, Selling, Safety and records, This app, and Help and rules. Change history now sits with the PIN and backups. Nothing was removed.
 

@@ -222,10 +222,22 @@ check("tapping again while a page closes does no harm", async (page) => {
 });
 check("Settings is in sections, and every row opens something", async (page) => {
   await go(page, "#/settings"); eq(await page.locator(".setsec h2").allInnerTexts(), ["Your shop", "Selling", "Safety and records", "This app", "Help and rules"], "sections");
-  const rows = await page.locator(".setsec a.li").evaluateAll((l) => l.map((a) => [a.getAttribute("href"), a.querySelector("b").textContent])); eq(rows.length, 11, "rows that open a page");
+  const rows = await page.locator(".setsec a.led").evaluateAll((l) => l.map((a) => [a.getAttribute("href"), a.querySelector("b").textContent])); eq(rows.length, 11, "rows that open a page");
   for (const [href, name] of rows) { await go(page, "#/settings"); await page.click(`.setsec a[href="${href}"]`); await page.waitForTimeout(350); ok((await page.innerText("#view h1")).startsWith(name), `${name} opened ${await page.innerText("#view h1")}`); }
   await go(page, "#/settings"); await page.click(".setsec .switch"); await page.waitForTimeout(200); eq([await page.innerText("#lookSub"), await page.getAttribute("html", "data-theme")], ["Off", "light"], "dark mode");
   await page.click("#reportBtn"); ok(await page.evaluate(() => document.querySelector("#sheet").open), "Report a problem didn't open");
+});
+check("Settings says how things are set, and works out what a change means", async (page) => {
+  await seed(page); await go(page, "#/settings/sales"); await page.waitForSelector("#setPlan .led"); eq(await page.locator("#setPlan .led").count(), 4, "payments in the example");
+  await page.selectOption("[name=defaultCount]", "2"); await page.waitForTimeout(300); eq(await page.locator("#setPlan .led em").allInnerTexts(), ["GH₵500", "GH₵500"], "after changing it");
+  await go(page, "#/settings/credit"); await page.waitForSelector("#setStop .led"); eq((await page.locator("#setStop .led em").allInnerTexts()).reduce((t, x) => t + Number(x), 0), 1, "customers in the example");
+  await go(page, "#/settings"); ok((await page.innerText('.setsec a[href="#/settings/sales"]')).includes("2 monthly"), "the row says 2 monthly"); await page.waitForFunction(() => document.querySelector(".shopsign canvas")?.width > 0);
+});
+check("New sale: a customer and an item are one tap away, and go once something is typed", async (page) => {
+  await seed(page); await page.evaluate(async () => (await import("./js/db.js")).put("items", { id: "it1", name: "Kettle", qty: 3, cost: 100, price: 150, reorderAt: 1 }));
+  await go(page, "#/sale/new?fresh"); await page.waitForSelector("#whoQuick button"); const name = await page.evaluate(async () => (await (await import("./js/db.js")).all("customers"))[0].name);
+  await page.click("#whoQuick button"); await page.click("#itemQuick button"); eq([await page.inputValue("[name=customerName]"), await page.inputValue("[name=item]"), await page.isVisible("#whoQuick"), await page.isVisible("#itemQuick")], [name, "Kettle", false, false], "after two taps");
+  await page.fill("[name=item]", ""); await page.waitForSelector("#picks:not([hidden])"); await page.press("[name=item]", "Escape"); await page.waitForTimeout(100); ok(await page.isVisible("#itemQuick"), "the items come back when the box is empty");
 });
 check("Your shop saves everything with one button, and offers it if you leave", async (page) => {
   await go(page, "#/settings/shop"); for (const [k, v] of [["ownerName", "Ama"], ["shopName", "Ama's Phones"], ["momo", "024 000 0000"]]) await page.fill(`[name=${k}]`, v);

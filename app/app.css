@@ -360,11 +360,6 @@ h1,h2,.lt h1{letter-spacing:-.02em;font-stretch:112%}
 .setgroup .setcard>*+*{margin-top:10px}
 .setgroup .setcard .field{background:var(--s2)}
 .setgroup .hint{margin-top:8px}
-/* Settings in sections: a heading on a thick rule, thin rules between its rows, and room before the next one */
-.setsec{margin-top:34px}.setsec:first-child{margin-top:26px}
-.setsec h2{font-size:21px;margin:0;padding-bottom:9px;border-bottom:3px solid var(--acc2)}
-.setsec .list{border-block:0}.setsec .li:last-child{border-bottom:0}.setsec .li{min-height:60px;gap:16px}.setsec .li>.ico{flex:none;color:var(--ink2)}
-@media (min-width:900px){.setgrid{columns:2;column-gap:44px}.setsec{break-inside:avoid;margin-top:0;padding-top:14px;margin-bottom:20px}.setsec:first-child{margin-top:0}}
 .setlist .li{color:inherit;text-decoration:none}.setlist .chev{font-size:22px;color:var(--mut)}
 .setgroup{margin-top:14px}
 .av[style*="data:image/png"]{place-items:end start;padding:0 0 3px 4px}
@@ -712,3 +707,41 @@ body.fetching::before,body.fetching::after{position:fixed;inset:0 0 auto;z-index
 @media(prefers-reduced-motion:reduce){.syncline.busy i::before,.syncline.busy i::after,.weaves{animation:none}}
 /* long lists: the phone works out a row only when it is near the screen */
 .tracks .track,#view .list>[data-item]{content-visibility:auto;contain-intrinsic-size:auto 63px}
+
+/* ===== Written in the book (29 Dec): forms are ruled lines to write on, and lists are names, a dotted line and what they come to ===== */
+:root{--rule2:rgba(247,241,230,.34)}:root[data-theme=light]{--rule2:rgba(29,24,17,.42)}
+.field,.sheet .field,.setgroup .setcard .field{background:none;border-radius:0;padding:10px 0 5px;border-bottom:2px solid var(--rule2);transition:border-color .2s}
+.field:focus-within{box-shadow:none;border-bottom-color:var(--acc2)}.field.bad{box-shadow:none;border-bottom-color:var(--red)}
+.field span,.gform .field span{font-size:13.5px;color:var(--ink2)}
+.field input,.field select,.field textarea{font-size:18px;font-weight:600;min-height:34px}.field input::placeholder,.field textarea::placeholder{color:var(--mut);font-weight:400}
+.field select{margin-left:-4px;width:calc(100% + 4px)}.gform .field{padding:10px 0 6px}.two{gap:18px}.two>.btn{min-width:0}.two:has(>.btn){gap:10px}
+.two>.field{display:flex;flex-direction:column;justify-content:space-between}
+.li .t b,.track .t b{font-size:16px;font-weight:600}.li .t small,.track .t small,.album small{font-size:13.5px;color:var(--ink2)}.track .t small.late,.li .t small.late{color:var(--red)}
+.hint{font-size:13.5px;color:var(--ink2);margin-inline:0}
+
+.led{display:flex;align-items:baseline;gap:8px;width:100%;min-height:52px;padding:15px 0 0;margin:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;text-decoration:none;cursor:pointer}
+.led>b{font-size:17px;font-weight:600;line-height:1.3}.led>i{flex:1 1 14px;min-width:14px;border-bottom:2px dotted var(--rule2);transform:translateY(-4px)}
+.led>em{font-style:normal;font-size:16px;color:var(--ink2);min-width:0;max-width:52%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}.led>em.does{color:var(--acc);font-weight:600}
+a.led:hover>i,button.led:hover>i{border-bottom-color:var(--acc2)}.led:active>b{translate:3px 0}.led>.switch{align-self:flex-start;margin-top:-3px}.led>.switch i{transform:none}
+.setsec{margin-top:36px}.setsec h2,.worked h2{font-size:22px;margin:0;padding-bottom:9px;border-bottom:3px solid var(--acc2)}
+.shopsign{display:block;height:216px;margin:16px -18px 0;background:#0e4d36;border-bottom:3px solid #f2c14e}.shopsign canvas{display:block;width:100%;height:100%}
+.shopsign:focus-visible{outline-offset:-5px}
+@media (min-width:640px){.shopsign{margin-inline:0;height:300px}}
+@media (min-width:900px){.setgrid{columns:2;column-gap:44px}.setsec{break-inside:avoid;margin-top:0;padding-top:30px}}
+.setgroup{margin-top:0}.setgroup .setcard{background:none;box-shadow:none;padding:0;border-radius:0}.setgroup .setcard>*+*{margin-top:14px}.setgroup .say{font-size:16px;margin:0 0 18px}.setgroup .setcard>.btn[type=submit]{margin-top:24px}
+.worked{padding-top:22px}.worked h2{font-size:18px;line-height:1.25;border-bottom-width:2px}.worked .led{cursor:default;min-height:44px;padding-top:12px}.worked .led>b{font-weight:500;font-size:16px}.worked .led>em{color:var(--ink);font-weight:700;max-width:none;flex:none}
+
+/* New sale: the shop's own people and things, one tap away */
+.quick{display:flex;gap:16px;overflow-x:auto;margin:14px -18px 4px;padding:0 18px 6px;scrollbar-width:none}.quick::-webkit-scrollbar{display:none}.quick[hidden]{display:none}
+.quick button{flex:none;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;width:62px;padding:0;border:0;background:none;color:var(--ink);font:500 13.5px/1.25 Archivo;text-align:left;cursor:pointer}.quick button:active{translate:0 3px}
+.quick .loom.sm{width:62px;height:76px;margin-bottom:7px}.quick .av{width:62px;margin-bottom:7px}.quick span:last-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ask{font-size:30px}.stp .field{margin-top:8px}
+
+/* Insights: the answer is the big thing, what it answers stands above it */
+.says{border-top:1px solid var(--line)}.says button{display:block;width:100%;padding:14px 0 15px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.says span,.says small{display:block;font-size:14px;color:var(--ink2)}.says b{display:block;font-size:23px;font-weight:700;line-height:1.2;letter-spacing:-.01em;margin:3px 0 2px;text-wrap:balance}
+.tools .li{min-height:64px}.li .chev{font-size:22px;color:var(--ink2)}
+/* Stock: how many are left */
+.left{flex:none;text-align:right;min-width:54px}.left b{display:block;font-size:26px;font-weight:700;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.left small{display:block;font-size:13px;color:var(--ink2);margin-top:3px}.left.late b,.left.late small{color:var(--red)}
+/* a phone has room for what matters: nothing about money or days is cut off */
+@media (max-width:639px){.track .t small{white-space:normal}.nb{white-space:nowrap}.track:has(.ph-amt) .what{display:none}.track:has(.ph-amt) .pillbtn svg{display:none}}

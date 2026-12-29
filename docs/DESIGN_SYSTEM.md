@@ -66,6 +66,14 @@ One drawing for every wait (`app/js/wait.js`): a shuttle at work. No spinners, g
 - **Before anything else.** The loom's own styles are in `app/index.html`, and `app.css` is linked below the opening screen, so the loom shows on a weak signal while the rest is still coming. Keep it that way.
 - **It isn't a debt.** A loader has no name, amount or red thread, and never stands for a share of anything.
 
+## Written in the book
+
+- **Forms** are ruled lines: the label above, the answer at 18 px, a line under it that turns gold while writing and red when something is wrong. No filled boxes.
+- **A name and what it comes to** share one line joined by dots (`.led`), as on the Settings page and in worked examples (`worked()`). The gold rule under a heading starts such a list.
+- **The answer is the large thing.** Insights and Stock put the figure first and explain it in small text.
+- **Show, don't describe:** a setting that changes sums shows an example worked out with the shop's own settings.
+- The painted shop front at the top of Settings stands still.
+
 ## What we don't use (26 Dec 2026)
 
 These are the signs of a template. Leave them out of anything new:

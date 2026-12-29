@@ -236,7 +236,7 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
     $("#laterMove")?.addEventListener("click", once(async () => { await db.patchSettings({ moveSnooze: Date.now() + NOT_NOW * DAY }); render(); }));
   };
   const homeLine = async () => { const st = sync.state(); return st.on || st.needsSignIn ? `<a class="syncline ${st.busy && !st.last ? "busy" : ""} ${st.waiting || st.needsSignIn ? "wait" : ""}" href="#/settings/online" id="syncline"><i aria-hidden="true"></i><span>${line(st)}</span></a>` : ""; };
-  const summary = () => { const st = sync.state(); if (!st.email && !st.on) return "Keep a copy of your book online"; return st.email ? `${st.email} · ${line(st)}` : line(st); };
+  const summary = () => { const st = sync.state(); return !st.email && !st.on ? "Not yet" : line(st); };
   async function onlineView() {
     const st = await sync.count(), top = `<div class="top"><a class="iconbtn" href="#/settings" aria-label="Back to settings">${ico("back")}</a><h1>Account</h1></div>`;
     if (!(await db.get("online", "account"))) return `${top}<h2 class="lead">Your book is only on this phone.</h2><p class="say">With an account, a copy is kept online. If this phone is lost or broken, sign in on another one and your book is there.</p>
