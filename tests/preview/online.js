@@ -17,6 +17,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const net = async () => { await wait(180); if (!up) throw Object.assign(new Error("No internet"), { offline: true }); };
 
 export const who = () => me;
+export const stillHere = () => {};
 const enter = (who) => { me = world.me = who; world.signedIn = true; save(); };
 const no = (m) => { throw new Error(m); };
 export async function signUp({ name, email, password }) { await net(); await wait(400); if (world.people[email]) no("That email already has an account. Sign in instead"); world.people[email] = { name, password: password.length }; enter({ email, name }); return true; }

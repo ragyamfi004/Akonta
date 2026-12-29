@@ -116,14 +116,14 @@ erDiagram
     }
 ```
 
-Stores: `customers`, `sales` (with their plan and reminders), `payments`, `items`, `settings` and `history`. A sale's balance, lateness and status are always **calculated** from its instalments and payments, never stored, so they can't drift out of step. Every change is added to `history`, which can't be edited and goes into backups. The PIN is kept only as a salted PBKDF2 hash.
+Stores: `customers`, `sales` (with their plan and reminders), `payments`, `items`, `settings` and `history`. A sale's balance, lateness and status are always **calculated** from its instalments and payments, never stored, so they can't drift out of step. Every change is added to `history`, which can't be edited and goes into backups. The PIN is kept only as a salted PBKDF2 hash. A refresh doesn't ask for it again: the open tab notes when it was last looked at in `sessionStorage`, which closing the app throws away.
 
 ## Accounts and syncing
 
 Only in the testers' version for now. The reasons are in [decision 7](decisions/0007-online-copy-on-supabase.md).
 
 - **The phone is the main copy.** A sale is saved on the phone first and never waits for the internet. Changes queue there and go up when there is a connection; other phones' changes come down.
-- **Everyone has an account.** The first sign-in needs internet. After that the app works offline, and a sign-in that runs out doesn't stop the shop from selling.
+- **Everyone has an account.** The first sign-in needs internet. After that the app works offline, and a sign-in that runs out doesn't stop the shop from selling. A phone stays signed in until nobody has opened Akontaa on it for 90 days, or the sign-in service says the sign-in is over.
 - **Each record carries its shop**, and the database refuses anyone who isn't in that shop.
 - **Stock goes up as changes** (+20, -1), not as a final count, so two phones selling offline both count.
 - **History and stock changes can be added but never rewritten.**
