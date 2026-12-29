@@ -360,7 +360,11 @@ h1,h2,.lt h1{letter-spacing:-.02em;font-stretch:112%}
 .setgroup .setcard>*+*{margin-top:10px}
 .setgroup .setcard .field{background:var(--s2)}
 .setgroup .hint{margin-top:8px}
-@media (min-width:900px){.setgrid{display:grid;grid-template-columns:1fr 1fr;column-gap:22px;align-items:start}}
+/* Settings in sections: a heading on a thick rule, thin rules between its rows, and room before the next one */
+.setsec{margin-top:34px}.setsec:first-child{margin-top:26px}
+.setsec h2{font-size:21px;margin:0;padding-bottom:9px;border-bottom:3px solid var(--acc2)}
+.setsec .list{border-block:0}.setsec .li:last-child{border-bottom:0}.setsec .li{min-height:60px;gap:16px}.setsec .li>.ico{flex:none;color:var(--ink2)}
+@media (min-width:900px){.setgrid{columns:2;column-gap:44px}.setsec{break-inside:avoid;margin-top:0;padding-top:14px;margin-bottom:20px}.setsec:first-child{margin-top:0}}
 .setlist .li{color:inherit;text-decoration:none}.setlist .chev{font-size:22px;color:var(--mut)}
 .setgroup{margin-top:14px}
 .av[style*="data:image/png"]{place-items:end start;padding:0 0 3px 4px}

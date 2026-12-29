@@ -1612,9 +1612,20 @@ async function itemSheet(it, start = {}) {
 // ---------- settings: grouped, and every change saves itself ----------
 const SET_NUM = { targetMargin: [0, 500, 100], yearlyRate: [0, 200, 100], creditLimit: [1, 1e9, 1], lateDays: [1, 365, 1], defaultCount: [1, 52, 1], firstDueDays: [1, 365, 1],
   laterDays: [1, 365, 1], payByDays: [1, 60, 1], reorderAtDefault: [0, 1e6, 1], tripCost: [0, 1e6, 1], leadDays: [0, 365, 1], lockAfter: [0, 3600, 1] }; // [min, max, divide by]
-// Settings works like a phone's: a short list of groups, and each opens its own page
-const SET_GROUPS = [...(online.ready ? [["online", "users", "Account"]] : []), ["shop", "home", "Your shop"], ["prices", "tag", "Prices and profit"], ["sales", "plus", "New sales"], ["credit", "wa", "Credit and reminders"],
-  ["stock", "box", "Stock"], ["look", "look", "Appearance"], ["lock", "lock", "PIN lock"], ["backup", "cash", "Backup"], ["data", "users", "Data"]];
+// Settings is one list in sections; most rows open a page of their own. A row: page or link, icon, name, and a line under it when no setting fills it in
+const SECTIONS = [
+  ["Your shop", [...(online.ready ? [["online", "users", "Account"]] : []), ["shop", "home", "Shop details"]]],
+  ["Selling", [["prices", "tag", "Prices and profit"], ["sales", "plus", "New sales"], ["credit", "wa", "Credit and reminders"], ["stock", "box", "Stock"]]],
+  ["Safety and records", [["lock", "lock", "PIN lock"], ["backup", "cash", "Backup"], ["#/history", "clock", "Change history", "Every sale, payment and change, with the time"], ["data", "users", "Data"]]],
+  ["This app", [["look", "look", "Dark mode"], ["tourRow", "search", "Show me around", "A one-minute tour for anyone new in the shop"]]],
+  ["Help and rules", [["reportBtn", "report", "Report a problem", "Tell us what went wrong, by email"], ["#/privacy", "lock", "Privacy", "What Akontaa keeps, and where"], ["#/terms", "edit", "Terms", "The rules for using Akontaa"]]],
+];
+const setRow = ([id, icon, name, line], s, summary) => {
+  const inside = (small) => `${ico(icon)}<span class="t"><b>${name}</b>${small}</span>`, end = `<span class="a chev" aria-hidden="true">›</span>`, more = `<small>${esc(line || summary[id])}</small>`;
+  if (id === "look") return `<label class="li">${inside(`<small id="lookSub">${summary.look}</small>`)}<span class="switch"><input type="checkbox" id="darkToggle" role="switch" aria-label="Dark mode" ${s.theme === "light" ? "" : "checked"}><i aria-hidden="true"></i></span></label>`;
+  if (line && id[0] !== "#") return `<button class="li" type="button" id="${id}">${inside(more)}${end}</button>`;
+  return `<a class="li" href="${id[0] === "#" ? id : `#/settings/${id}`}">${inside(more)}${end}</a>`;
+};
 async function settingsView(open) {
   if (open === "online") { if (online.ready) return account.onlineView(); location.hash = "#/settings"; return ""; }
   const s = await db.settings(), keep = await db.persistent(), safe = await storageProtected();
@@ -1657,17 +1668,10 @@ async function settingsView(open) {
       `<button class="btn ghost" type="button" id="sample2">Load a sample shop</button><button class="btn ghost danger" type="button" id="wipe">Delete everything</button>`)}`;
   const summary = { online: account.summary(), shop: s.shopName || s.ownerName || "Name, MoMo number", prices: `${pc("targetMargin")}% profit target · money worth ${pc("yearlyRate")}% a year`,
     sales: `${s.defaultCount} ${s.planEvery === "week" ? "weekly" : "monthly"} payments${s.planEvery === "week" ? " · first after 7 days" : ` · first after ${s.firstDueDays} days`}`, credit: `Limit ${ghs(s.creditLimit)} · ${s.lateDays} days late · ${LANGS.find((l) => l[0] === s.reminderLang)?.[1] || "English"}`,
-    stock: `Warn at ${s.reorderAtDefault} left · trip ${ghs(s.tripCost)}`, look: s.theme === "light" ? "Light mode" : "Dark mode", backup: lb, data: "Sample shop, delete everything", lock: s.pin ? "On" : "Off" };
-  const g = SET_GROUPS.find((x) => x[0] === open);
+    stock: `Warn at ${s.reorderAtDefault} left · trip ${ghs(s.tripCost)}`, look: s.theme === "light" ? "Off" : "On", backup: lb, data: "Sample shop, delete everything", lock: s.pin ? "On" : "Off" };
+  const g = G[open] && SECTIONS.flatMap(([, rows]) => rows).find(([id]) => id === open);
   if (!g) return `<header class="lt"><div><h1>Settings</h1></div></header>
-    <div class="list setlist">${SET_GROUPS.map(([id, i, t]) => id === "look"
-      ? `<label class="li"><span class="av" style="background:var(--s3)">${ico(i)}</span><span class="t"><b>${t}</b><small id="lookSub">${summary.look}</small></span><span class="switch"><input type="checkbox" id="darkToggle" role="switch" aria-label="Dark mode" ${s.theme === "light" ? "" : "checked"}><i aria-hidden="true"></i></span></label>`
-      : `<a class="li" href="#/settings/${id}"><span class="av" style="background:var(--s3)">${ico(i)}</span><span class="t"><b>${t}</b><small>${esc(summary[id])}</small></span><span class="a chev" aria-hidden="true">›</span></a>`).join("")}</div>
-    <div class="list setlist" style="margin-top:14px"><button class="li" type="button" id="tourRow"><span class="av" style="background:var(--s3)">${ico("search")}</span><span class="t"><b>Show me around</b><small>A one-minute tour for anyone new in the shop</small></span><span class="a chev" aria-hidden="true">›</span></button>
-      <a class="li" href="#/history"><span class="av" style="background:var(--s3)">${ico("clock")}</span><span class="t"><b>Change history</b><small>Every sale, payment and change, with the time</small></span><span class="a chev" aria-hidden="true">›</span></a>
-      <a class="li" href="#/privacy"><span class="av" style="background:var(--s3)">${ico("lock")}</span><span class="t"><b>Privacy</b><small>What Akontaa keeps, and where</small></span><span class="a chev" aria-hidden="true">›</span></a>
-      <a class="li" href="#/terms"><span class="av" style="background:var(--s3)">${ico("edit")}</span><span class="t"><b>Terms</b><small>The rules for using Akontaa</small></span><span class="a chev" aria-hidden="true">›</span></a>
-      <button class="li" type="button" id="reportBtn"><span class="av" style="background:var(--s3)">${ico("report")}</span><span class="t"><b>Report a problem</b><small>Tell us what went wrong, by email</small></span><span class="a chev" aria-hidden="true">›</span></button></div>`;
+    <div class="setgrid">${SECTIONS.map(([title, rows], i) => `<section class="setsec" aria-labelledby="set${i}"><h2 id="set${i}">${title}</h2><div class="list setlist">${rows.map((r) => setRow(r, s, summary)).join("")}</div></section>`).join("")}</div>`;
   return `<div class="top"><a class="iconbtn" href="#/settings" aria-label="Back to settings">${ico("back")}</a><h1>${g[2]}</h1></div>
     <form id="setf" novalidate>${G[open]}</form>`;
 }
@@ -1693,7 +1697,7 @@ function mountSettings(m) {
   });
   $("#darkToggle")?.addEventListener("change", async (e) => {
     const theme = e.target.checked ? "dark" : "light";
-    applyTheme(theme); $("#lookSub").textContent = theme === "light" ? "Light mode" : "Dark mode";
+    applyTheme(theme); $("#lookSub").textContent = theme === "light" ? "Off" : "On";
     await db.patchSettings({ theme });
   });
   const form = $("#setf");

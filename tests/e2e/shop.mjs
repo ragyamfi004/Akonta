@@ -220,6 +220,13 @@ check("a tiny amount can't be split into payments of nothing", async (page) => {
 check("tapping again while a page closes does no harm", async (page) => {
   await go(page, "#/sale/new?fresh"); await page.fill("[name=customerName]", "Ama"); await page.evaluate(() => { document.querySelector("#close").click(); document.querySelector("#next").click(); document.querySelector("[name=item]").dispatchEvent(new Event("input", { bubbles: true })); }); await page.waitForTimeout(300);
 });
+check("Settings is in sections, and every row opens something", async (page) => {
+  await go(page, "#/settings"); eq(await page.locator(".setsec h2").allInnerTexts(), ["Your shop", "Selling", "Safety and records", "This app", "Help and rules"], "sections");
+  const rows = await page.locator(".setsec a.li").evaluateAll((l) => l.map((a) => [a.getAttribute("href"), a.querySelector("b").textContent])); eq(rows.length, 11, "rows that open a page");
+  for (const [href, name] of rows) { await go(page, "#/settings"); await page.click(`.setsec a[href="${href}"]`); await page.waitForTimeout(350); ok((await page.innerText("#view h1")).startsWith(name), `${name} opened ${await page.innerText("#view h1")}`); }
+  await go(page, "#/settings"); await page.click(".setsec .switch"); await page.waitForTimeout(200); eq([await page.innerText("#lookSub"), await page.getAttribute("html", "data-theme")], ["Off", "light"], "dark mode");
+  await page.click("#reportBtn"); ok(await page.evaluate(() => document.querySelector("#sheet").open), "Report a problem didn't open");
+});
 check("Your shop saves everything with one button, and offers it if you leave", async (page) => {
   await go(page, "#/settings/shop"); for (const [k, v] of [["ownerName", "Ama"], ["shopName", "Ama's Phones"], ["momo", "024 000 0000"]]) await page.fill(`[name=${k}]`, v);
   const saved = async () => { const s = (await all(page, "settings"))[0] || {}; return [s.ownerName || "", s.shopName || "", s.momo || ""]; };
