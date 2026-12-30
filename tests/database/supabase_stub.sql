@@ -2,7 +2,7 @@
 -- It copies Supabase's generous default rights on purpose: our own file has to take them away.
 create role anon nologin; create role authenticated nologin;
 create schema auth; create schema storage;
-create table auth.users (id uuid primary key, email text);
+create table auth.users (id uuid primary key, email text, phone text unique);
 create function auth.uid() returns uuid language sql stable as
   $$ select (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid $$;
 create table storage.buckets (id text primary key, name text not null, public boolean default false, file_size_limit bigint, allowed_mime_types text[]);

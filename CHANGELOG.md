@@ -4,6 +4,13 @@ All notable changes to Akontaa. Newest first.
 
 ## [Unreleased]
 
+### Prepared (29 Dec): accounts with a phone number, switched off
+- Create an account with a Ghana mobile number and a password. A code texted to the number proves whose it is, once; after that, the number and password sign in. Email still works.
+- A forgotten password is changed with a code, too.
+- `supabase/functions/send-sms` sends the codes through Arkesel, only to Ghana mobile numbers and only when our own sign-in service asks.
+- While Akontaa is being tested, numbers must be invited (`private.tester_phones`), like emails.
+- `PHONES` in `app/js/place.js` switches it on. [System design](docs/ARCHITECTURE.md#phone-numbers) lists what must be done first.
+
 ### Changed (29 Dec): Settings in sections
 - Settings is grouped under Your shop, Selling, Safety and records, This app, and Help and rules. Change history now sits with the PIN and backups. Nothing was removed.
 

@@ -2,10 +2,12 @@
 // Only the testers' version has accounts until OPEN is switched on in place.js. Without accounts there is no sign-in, nothing is sent, and Akontaa works as it did before.
 // Who may sign up is decided by the database: invited emails only, until open_to_all is set (private.launch).
 // The key here is the "publishable" one: it is meant to be seen, and the database's own rules decide what anyone may do.
-import { OPEN, TESTERS, named } from "./place.js";
+import { OPEN, PHONES, TESTERS, named } from "./place.js";
+import { waNumber } from "./ledger.js";
 const URL_ = "https://mtabeqfjlztdclyljccy.supabase.co", KEY = "sb_publishable_xCNlQ6GM7W5BGo5gakLFPw_Wbc-WxVS";
 export const ready = (TESTERS || OPEN) && !!(URL_ && KEY);
 export const testing = TESTERS;
+export const phones = ready && PHONES; // may people sign up with a phone number too?
 const SESSION = named("akonta-session"), VERIFIER = named("akonta-verifier");
 
 const problem = (msg, more) => Object.assign(new Error(msg), more);
@@ -24,7 +26,7 @@ async function ask(path, { method = "POST", body, token, headers = {} } = {}) {
 const b64 = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const read = () => { try { return JSON.parse(localStorage.getItem(SESSION)); } catch { return null; } };
 const keep = (d) => { const s = { access: d.access_token, refresh: d.refresh_token, until: Date.now() + (d.expires_in - 60) * 1000, user: person(d.user) }; localStorage.setItem(SESSION, JSON.stringify(s)); return s; };
-const person = (u) => ({ email: u?.email || "", name: u?.user_metadata?.full_name || u?.user_metadata?.name || "" });
+const person = (u) => ({ email: u?.email || "", phone: u?.phone || "", name: u?.user_metadata?.full_name || u?.user_metadata?.name || "" });
 
 const HERE = () => location.origin + location.pathname;
 // makes the secret, keeps it here with what it is for, and gives the half that may be sent
@@ -33,15 +35,23 @@ async function half(why) {
   localStorage.setItem(VERIFIER, `${why}:${secret}`);
   return b64(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret))));
 }
-// ---------- email and password ----------
-const SAY = { invalid_credentials: "That email and password don't match", user_already_exists: "That email already has an account. Sign in instead", email_exists: "That email already has an account. Sign in instead",
+// ---------- phone numbers ----------
+// 024 123 4567 → 233241234567, which is how the sign-in service keeps it. "" if it isn't a Ghana mobile number
+export const mobile = (typed) => { const n = waNumber(typed); return /^233[25]\d{8}$/.test(n) ? n : ""; };
+export const localNumber = (n) => String(n || "").replace(/^\+?233(\d{2})(\d{3})(\d{4})$/, "0$1 $2 $3");
+
+// ---------- email or phone, and password ----------
+const SAY = { otp_expired: "That code is wrong or too old. Check it, or ask for a new one", over_sms_send_rate_limit: "Too many codes were sent. Wait a few minutes", sms_send_failed: "The text message couldn't be sent. Try again in a few minutes",
+  phone_exists: "That number already has an account. Sign in instead", phone_provider_disabled: "Phone numbers can't be used yet. Use your email", phone_not_confirmed: "That number was never confirmed. Create your account again and type the code we send",
+  invalid_credentials: "That email and password don't match", user_already_exists: "That email already has an account. Sign in instead", email_exists: "That email already has an account. Sign in instead",
   weak_password: "That password is too easy to guess. Make it longer", email_not_confirmed: "Open the link we sent to your email first", email_address_invalid: "That email address doesn't look right",
   signup_disabled: "New accounts aren't open yet", over_email_send_rate_limit: "Too many emails were sent. Wait a few minutes", email_address_not_authorized: "Akontaa can't send emails yet", over_request_rate_limit: "Too many tries. Wait a few minutes", same_password: "That is already your password" };
 async function auth(path, body, opts) {
   const r = await ask(`/auth/v1/${path}`, { body, ...opts });
   // the database turns away an email that wasn't invited, and the sign-in service reports that as its own failure
-  if (path.startsWith("signup") && r.data?.error_code === "unexpected_failure") throw problem("Accounts are only for invited people for now. Check that you typed the invited email");
+  if (path.startsWith("signup") && r.data?.error_code === "unexpected_failure") throw problem(`Accounts are only for invited people for now. Check that you typed the invited ${body.phone ? "number" : "email"}`);
   if (r.status >= 500) throw problem("The database is busy", { offline: true, busy: true });
+  if (body?.phone && r.data?.error_code === "invalid_credentials") throw problem("That number and password don't match");
   if (!r.ok) throw problem(SAY[r.data?.error_code] || "That didn't work", { code: r.data?.error_code });
   return r.data;
 }
@@ -51,7 +61,30 @@ export async function signUp({ name, email, password, terms }) {
   if (!d.access_token) return false;
   localStorage.removeItem(VERIFIER); keep(d); return true;
 }
-export async function signInEmail({ email, password }) { keep(await auth("token?grant_type=password", { email, password })); }
+export async function signIn({ email, phone, password }) { keep(await auth("token?grant_type=password", phone ? { phone, password } : { email, password })); }
+
+// A number is only somebody's once they type the code texted to it. True when the account is open already, false when the code is next.
+// If the number already has an account the service doesn't say so, and sends nothing; the code screen explains that.
+export async function signUpPhone({ name, phone, password, terms }) {
+  proven = null;
+  const d = await auth("signup", { phone, password, data: { full_name: name, terms_agreed: terms } });
+  if (!d.access_token) return false;
+  keep(d); return true;
+}
+let proven = null; // a number just proved with its code, while its password is being saved. A code works only once
+// Someone else may have started an account with this number and never finished it, and the service keeps the first password it
+// was given. So whoever proves the number sets the password again. Without one (the page was reloaded) nobody's password is left on it.
+export async function confirmPhone({ phone, code, name, password, terms }) {
+  if (proven?.phone !== phone) proven = { phone, pass: await auth("verify", { type: "sms", phone, token: code }) };
+  const nobodys = () => b64(crypto.getRandomValues(new Uint8Array(24))) + "aZ7!";
+  try { await auth("user", { password: password || nobodys(), data: { full_name: name, terms_agreed: terms } }, { method: "PUT", token: proven.pass.access_token }); }
+  catch (e) { if (e.code !== "same_password") throw e; }
+  keep({ ...proven.pass, user: { ...proven.pass.user, user_metadata: { full_name: name } } }); proven = null;
+}
+export async function resendCode(phone) { await auth("resend", { type: "sms", phone }); }
+// Says nothing about whether the number has an account
+export async function forgotPhone(phone) { try { await auth("otp", { phone, create_user: false }); } catch (e) { if (!["otp_disabled", "user_not_found", "signup_disabled"].includes(e.code)) throw e; } }
+export async function resetWithCode({ phone, code }) { keep(await auth("verify", { type: "sms", phone, token: code })); }
 export async function forgot(email) { await auth(`recover?redirect_to=${encodeURIComponent(HERE())}`, { email, code_challenge: await half("reset"), code_challenge_method: "s256" }); }
 export async function newPassword(password) { await auth("user", { password }, { method: "PUT", token: await token() }); }
 
@@ -67,7 +100,8 @@ export async function finishSignIn() {
   if (!r.ok) throw problem("Signing in didn't finish");
   keep(r.data); return { reset: why === "reset" };
 }
-export const who = () => read()?.user || null;
+// `login` is what they sign in with: their email, or their number written the way people here write it
+export const who = () => { const u = read()?.user; return u ? { ...u, login: u.email || localNumber(u.phone) } : null; };
 
 // A sign-in on the phone lasts for as long as Akontaa is used. Only a phone nobody has opened it on for 90 days is asked to sign in again; its book stays.
 const USED = named("akonta-used"), IDLE = 90 * 864e5, CLOCK_OK = Date.UTC(2026, 11, 1); // a phone whose battery died can think it is 1970

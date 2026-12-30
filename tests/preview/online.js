@@ -1,7 +1,9 @@
 // A pretend online.js for previews and screen tests: the same functions, but "online" is only this page's memory and nobody
 // real signs in. `pretend` on the page lets a screen test turn the internet off, sell from a second phone, or start again on a new phone.
 import * as db from "./db.js";
+import { waNumber } from "./ledger.js";
 export const ready = true, testing = false;
+export const phones = false; // the phone screens' tests and preview turn this on. The code is always 123456
 const KEY = "akonta-pretend-2", ORDER = ["customers", "items", "sales", "payments", "stock_moves", "settings", "history"];
 let world = null, up = true, me = null;
 try { world = JSON.parse(localStorage.getItem(KEY)); } catch {}
@@ -16,14 +18,22 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(world)); } c
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const net = async () => { await wait(180); if (!up) throw Object.assign(new Error("No internet"), { offline: true }); };
 
-export const who = () => me;
+export const mobile = (typed) => { const n = waNumber(typed); return /^233[25]\d{8}$/.test(n) ? n : ""; };
+export const localNumber = (n) => String(n || "").replace(/^\+?233(\d{2})(\d{3})(\d{4})$/, "0$1 $2 $3");
+export const who = () => me && { ...me, login: me.phone ? localNumber(me.phone) : me.email };
 export const stillHere = () => {};
 const enter = (who) => { me = world.me = who; world.signedIn = true; save(); };
 const no = (m) => { throw new Error(m); };
 export async function signUp({ name, email, password }) { await net(); await wait(400); if (world.people[email]) no("That email already has an account. Sign in instead"); world.people[email] = { name, password: password.length }; enter({ email, name }); return true; }
-export async function signInEmail({ email, password }) { await net(); await wait(400); const p = world.people[email]; if (!p || p.password !== password.length) no("That email and password don't match"); enter({ email, name: p.name }); }
+export async function signIn({ email, phone, password }) { await net(); await wait(400); const p = world.people[email || phone]; if (!p || p.password !== password.length) no(`That ${phone ? "number" : "email"} and password don't match`); enter({ email: email || phone, phone, name: p.name }); }
+const right = (code) => { if (code !== "123456") no("That code is wrong or too old. Check it, or ask for a new one"); };
+export async function signUpPhone() { await net(); await wait(400); return false; }
+export async function confirmPhone({ phone, code, name, password }) { await net(); await wait(400); right(code); world.people[phone] = { name, password: (password || "").length }; enter({ email: phone, phone, name }); }
+export async function resendCode() { await net(); }
+export async function forgotPhone() { await net(); }
+export async function resetWithCode({ phone, code }) { await net(); right(code); const p = world.people[phone]; if (!p) no("That code is wrong or too old. Check it, or ask for a new one"); enter({ email: phone, phone, name: p.name }); }
 export async function forgot() { await net(); }
-export async function newPassword() { await net(); }
+export async function newPassword(password) { await net(); world.people[me.email].password = password.length; save(); }
 export async function finishSignIn() { return null; }
 export async function signOut({ others } = {}) { if (others) return net(); me = null; world.signedIn = false; save(); }
 export async function myShops() { await net(); return world.shops.filter((s) => s.by === me.email).map(({ id, name }) => ({ id, name })); }

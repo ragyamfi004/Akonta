@@ -5,6 +5,7 @@ import { yarnClass } from "./cloth.js";
 import { LOOM } from "./wait.js";
 import { TERMS_DATE } from "./legal.js";
 import { weakness } from "./lock.js";
+import { waNumber } from "./ledger.js";
 
 const TICK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4.5 4.5L19 7"/></svg>`;
 const ROWS = [["customers", "Customers"], ["sales", "Sales"], ["payments", "Payments"], ["items", "Stock items"]];
@@ -52,6 +53,13 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
   }
   const emailOf = (f, stop) => { const v = f.email.value.trim(); if (!/^\S+@\S+\.\S+$/.test(v)) stop("email", "Type your email address"); return v; };
 
+  // Signing in with a phone number, where text messages work; otherwise email only
+  const phoneBox = (value = "") => box("phone", "Phone number", `type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="024 123 4567" value="${esc(value)}"`);
+  const phoneOf = (f, stop, name = "phone") => { const n = online.mobile(f[name].value); if (!n) stop(name, "Type a Ghana mobile number, such as 024 123 4567"); return n; };
+  const loginOf = (f, stop) => { if (!f.login) return { email: emailOf(f, stop) }; const v = f.login.value.trim();
+    if (!v) stop("login", "Type your phone number or email"); if (!v.includes("@")) return { phone: phoneOf(f, stop, "login") };
+    if (!/^\S+@\S+\.\S+$/.test(v)) stop("login", "Type your email address"); return { email: v }; };
+
   // ---------- 1. the first screen ----------
   async function welcome() {
     if (!online.ready) { location.hash = "#/"; return ""; }
@@ -76,11 +84,14 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
   };
 
   // ---------- 2. create an account ----------
+  const emailBox = (value = "") => box("email", "Email", `type="email" inputmode="email" autocomplete="email" autocapitalize="off" maxlength="120" value="${esc(value)}"`);
+  const byPhone = () => online.phones && typed.by !== "email";
+  const loginBox = () => (byPhone() ? phoneBox(typed.phone) : emailBox(typed.email)), other = () => `Use ${byPhone() ? "your email" : "your phone number"} instead`;
   let typed = {}; // the name and email, kept while the terms are being read (never the password)
   async function create() {
     return form(back("#/welcome"), "Create your account", "",
       `${box("fullName", "Your full name", `autocomplete="name" autocapitalize="words" maxlength="60" value="${esc(typed.fullName || "")}"`)}
-       ${box("email", "Email", `type="email" inputmode="email" autocomplete="email" autocapitalize="off" maxlength="120" value="${esc(typed.email || "")}"`)}
+       ${loginBox()}${online.phones ? `<button type="button" class="gswap" id="gSwap">${other()}</button>` : ""}
        ${secretBox("Password, 8 letters or more", "new-password")}
        <label class="gcheck"><span>I agree to the <a href="#/terms">terms</a> and <a href="#/privacy">privacy page</a><small>Your details are used only to run your account, and are kept online in London</small></span><span class="switch"><input type="checkbox" name="agree" role="switch"><i aria-hidden="true"></i></span></label>
        <p class="err" role="alert"></p>
@@ -88,15 +99,20 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
        <button class="btn pri" type="submit">Continue</button>
        <p class="fine">Already have an account? <a href="#/welcome/signin">Sign in</a></p>`, "", steps(1));
   }
-  const mountCreate = () => { const g = $("#gForm"), done = () => [g.fullName.value.trim().length > 1, /^\S+@\S+\.\S+$/.test(g.email.value.trim()), g.password.value.length > 7, g.agree.checked].filter(Boolean).length * 0.07;
+  const mountCreate = () => { const g = $("#gForm"), done = () => [g.fullName.value.trim().length > 1, g.phone ? !!online.mobile(g.phone.value) : /^\S+@\S+\.\S+$/.test(g.email.value.trim()), g.password.value.length > 7, g.agree.checked].filter(Boolean).length * 0.07;
     if (g) raise({ up: done() }).then(() => shopfront?.set({ up: done() }));
-    g?.addEventListener("input", () => { typed = { fullName: g.fullName.value, email: g.email.value }; shopfront?.set({ up: done() }); }); wire(async (f, stop) => {
+    const note = () => { typed = { ...typed, fullName: g.fullName.value, ...(g.phone ? { phone: g.phone.value } : { email: g.email.value }) }; shopfront?.set({ up: done() }); };
+    g?.addEventListener("input", note);
+    $("#gSwap")?.addEventListener("click", () => { const now = byPhone() ? "phone" : "email"; note(); typed.by = now === "phone" ? "email" : "phone"; g[now].closest(".field").outerHTML = loginBox(); $("#gSwap").textContent = other(); $(".err", g).textContent = ""; g[typed.by].focus(); shopfront?.set({ up: done() }); });
+    wire(async (f, stop) => {
     const name = tidy(f.fullName.value); if (!name) stop("fullName", "Type your name");
-    const email = emailOf(f, stop), password = f.password.value;
+    const phone = f.phone ? phoneOf(f, stop) : "", email = phone ? "" : emailOf(f, stop), password = f.password.value;
     if (password.length < 8) stop("password", "Use at least 8 letters or numbers in your password");
-    if (weakness(password, [name, email, email.split("@")[0]])) stop("password", "That password is too easy to guess. Don't use your name, your email or a run like 12345678");
+    if (weakness(password, phone ? [name, phone, `+${phone}`, `0${phone.slice(3)}`] : [name, email, email.split("@")[0]])) stop("password", "That password is too easy to guess. Don't use your name, your email, your number or a run like 12345678");
     if (!f.agree.checked) { f.agree.focus(); throw { message: "Read the terms and privacy page, then switch on “I agree”", own: true }; }
-    if (!(await online.signUp({ name, email, password, terms: TERMS_DATE }))) { sentTo = email; sentWhy = "open"; location.hash = "#/welcome/email"; return true; }
+    if (phone) {
+      if (!(await online.signUpPhone({ name, phone, password, terms: TERMS_DATE }))) { expect({ phone, why: "new", name, terms: TERMS_DATE }, password); location.hash = "#/welcome/code"; return true; }
+    } else if (!(await online.signUp({ name, email, password, terms: TERMS_DATE }))) { sentTo = email; sentWhy = "open"; location.hash = "#/welcome/email"; return true; }
     typed = {}; await afterSignIn(); return true;
   }, "Creating your account…"); };
 
@@ -104,35 +120,67 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
   async function signin() {
     const a = await db.get("online", "account");
     return form(back("#/welcome"), "Sign in", "",
-      `${box("email", "Email", `type="email" inputmode="email" autocomplete="username" autocapitalize="off" maxlength="120" value="${esc(a?.email || "")}"`)}
+      `${online.phones ? box("login", "Phone number or email", `type="text" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="120" value="${esc(a?.email || "")}"`) : box("email", "Email", `type="email" inputmode="email" autocomplete="username" autocapitalize="off" maxlength="120" value="${esc(a?.email || "")}"`)}
        ${secretBox("Password", "current-password")}
        <p class="err" role="alert"></p>
        <button class="btn pri" type="submit">Sign in</button>
-       <p class="fine">${online.testing ? "Forgot your password? Ask the person who invited you." : `<a href="#/welcome/forgot">Forgot your password?</a>`}</p><p class="fine">New to Akontaa? <a href="#/welcome/new">Create account</a></p>`, "few");
+       <p class="fine">${online.testing && !online.phones ? "Forgot your password? Ask the person who invited you." : `<a href="#/welcome/forgot">Forgot your password?</a>`}</p><p class="fine">New to Akontaa? <a href="#/welcome/new">Create account</a></p>`, "few");
   }
   const mountSignin = async () => { wire(async (f, stop) => {
-    const email = emailOf(f, stop), password = f.password.value; if (!password) stop("password", "Type your password");
-    await online.signInEmail({ email, password }); shopfront?.set({ up: 1, work: false }); await afterSignIn(); return true;
+    const login = loginOf(f, stop), password = f.password.value; if (!password) stop("password", "Type your password");
+    await online.signIn({ ...login, password }); shopfront?.set({ up: 1, work: false }); await afterSignIn(); return true;
   }, "Signing in…"); await raise({ name: await shopName() }); };
 
   // ---------- forgotten password ----------
   let sentTo = "", sentWhy = "";
-  const forgotView = async () => form(back("#/welcome/signin"), "Forgot your password?", "Type your email and we'll send you a link to choose a new one.",
+  const phoneOnly = online.phones && online.testing; // the testers' version can text, but not send emails yet
+  const forgotView = async () => online.phones ? form(back("#/welcome/signin"), "Forgot your password?", phoneOnly ? "Type your phone number and we'll text you a code." : "Type your phone number or email and we'll send you a way to choose a new one.",
+    `${phoneOnly ? phoneBox() : box("login", "Phone number or email", 'type="text" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="120"')}<p class="err" role="alert"></p><button class="btn pri" type="submit">Send it</button>${phoneOnly ? `<p class="fine">Signed up with your email? Ask the person who invited you.</p>` : ""}`, "few") : form(back("#/welcome/signin"), "Forgot your password?", "Type your email and we'll send you a link to choose a new one.",
     `${box("email", "Email", 'type="email" inputmode="email" autocomplete="email" autocapitalize="off" maxlength="120"')}<p class="err" role="alert"></p><button class="btn pri" type="submit">Send the link</button>`, "few");
-  const mountForgot = () => { raise(); wire(async (f, stop) => { const email = emailOf(f, stop); await online.forgot(email); sentTo = email; sentWhy = "reset"; location.hash = "#/welcome/email"; return true; }, "Sending…"); };
+  const mountForgot = () => { raise(); wire(async (f, stop) => { const { phone, email } = f.phone ? { phone: phoneOf(f, stop) } : loginOf(f, stop);
+    if (phone) { await online.forgotPhone(phone); expect({ phone, why: "reset" }); location.hash = "#/welcome/code"; return true; }
+    await online.forgot(email); sentTo = email; sentWhy = "reset"; location.hash = "#/welcome/email"; return true; }, "Sending…"); };
   const emailView = async () => !sentTo ? (location.hash = "#/welcome", "") : form(back("#/welcome/signin"), "Check your email",
     sentWhy === "reset" ? `If ${esc(sentTo)} has an account, a link to choose a new password is on its way.` : `We sent a link to ${esc(sentTo)}. Open it on this phone to finish creating your account.`,
     `<p class="err" role="alert"></p><p class="fine">Nothing after a few minutes? Look in your spam folder.</p>`, "few");
   const passwordView = async () => !online.who() ? (location.hash = "#/welcome", "") : form("", "Choose a new password", "", `${secretBox("New password, 8 letters or more", "new-password")}<p class="err" role="alert"></p><button class="btn pri" type="submit">Save password</button>`, "few");
-  const mountPassword = () => { raise(); wire(async (f, stop) => { if (f.password.value.length < 8) stop("password", "Use at least 8 letters or numbers in your password");if (weakness(f.password.value, [online.who()?.name, online.who()?.email])) stop("password", "That password is too easy to guess"); await online.newPassword(f.password.value); toast("Your password is changed"); await afterSignIn(); return true; }, "Saving…"); };
+  const mountPassword = () => { raise(); wire(async (f, stop) => { if (f.password.value.length < 8) stop("password", "Use at least 8 letters or numbers in your password");if (weakness(f.password.value, [online.who()?.name, online.who()?.login, waNumber(online.who()?.phone)])) stop("password", "That password is too easy to guess"); await online.newPassword(f.password.value); toast("Your password is changed"); await afterSignIn(); return true; }, "Saving…"); };
+
+  // ---------- the code texted to a phone number ----------
+  // Which number is waiting for its code, kept for this visit because reading a text can make a small phone reload the page.
+  // The password is only ever in memory: if it is gone, a new one is chosen after the code.
+  const AWAIT = "akonta-code", GAP = 60;
+  let secret = "", ticking = null;
+  const awaited = () => { try { return JSON.parse(sessionStorage.getItem(AWAIT)); } catch { return null; } };
+  const expect = (x, password = "") => { secret = password; sessionStorage.setItem(AWAIT, JSON.stringify({ ...x, at: Date.now() })); };
+  const codeView = async () => { const w = online.phones && awaited(); if (!w) { location.hash = "#/welcome"; return ""; } const n = esc(online.localNumber(w.phone));
+    return form(back(w.why === "new" ? "#/welcome/new" : "#/welcome/forgot"), "Type the code", w.why === "new" ? `We sent a text message with 6 numbers to <b>${n}</b>.` : `If <b>${n}</b> has an account, a text message with 6 numbers is on its way.`,
+      `${box("code", "Code", 'type="text" class="gcode" inputmode="numeric" autocomplete="one-time-code" maxlength="7"')}<p class="err" role="alert"></p><button class="btn pri" type="submit">Continue</button>
+       <p class="fine"><button type="button" id="gAgainCode" disabled>Send a new code</button><span id="gGap"></span></p>
+       ${w.why === "new" ? `<p class="fine">Nothing came? This number may already have an account. <a href="#/welcome/signin">Sign in</a></p>` : ""}`, "few"); };
+  function mountCode() {
+    raise(); const f = $("#gForm"), again = $("#gAgainCode"); if (!f) return;
+    const tick = () => { const left = Math.ceil(GAP - (Date.now() - (awaited()?.at || 0)) / 1000), wait = left > 0 && left <= GAP; if (!again.isConnected) return clearInterval(ticking); again.disabled = wait; $("#gGap").textContent = wait ? ` in ${left} s` : ""; };
+    clearInterval(ticking); ticking = setInterval(tick, 1000); tick();
+    again.addEventListener("click", once(async () => { const w = awaited(), err = $(".err", f); err.textContent = ""; if (!w) return;
+      try { await (w.why === "new" ? online.resendCode(w.phone) : online.forgotPhone(w.phone)); expect(w, secret); tick(); toast("A new code is on its way"); } catch (e) { err.textContent = fails(e); } }));
+    f.addEventListener("input", () => { if (f.code.value.replace(/\D/g, "").length === 6 && !$("button[type=submit]", f).disabled) f.requestSubmit(); }); // the last number typed, or filled in by the phone, is enough
+    wire(async (f, stop) => {
+      const w = awaited(), code = f.code.value.replace(/\D/g, ""); if (code.length !== 6) stop("code", "Type the 6 numbers from the text message");
+      if (w.why === "new") await online.confirmPhone({ ...w, code, password: secret }); else await online.resetWithCode({ phone: w.phone, code });
+      const choose = w.why !== "new" || !secret; sessionStorage.removeItem(AWAIT); secret = ""; typed = {};
+      if (choose) location.hash = "#/welcome/password"; else await afterSignIn();
+      return true;
+    }, "Checking…");
+  }
 
   // signed in: does this person already have a shop?
   async function afterSignIn() {
     shops = await online.myShops();
     const a = await db.get("online", "account"), mine = a && shops.find((x) => x.id === a.shop);
     // this phone's shop is no longer online and nothing took its place (an older copy was put back): its book moves into a new one
-    if (a && !shops.length && a.email && a.email === online.who().email) await sync.leave({ forget: true });
-    if (mine) { await sync.join(mine.id, mine.name, { email: online.who().email }); sync.now(); location.hash = "#/"; toast(`Welcome back${first() ? ", " + first() : ""}`); return; } // the same shop's book is still on this phone
+    if (a && !shops.length && a.email && a.email === online.who().login) await sync.leave({ forget: true });
+    if (mine) { await sync.join(mine.id, mine.name, { email: online.who().login }); sync.now(); location.hash = "#/"; toast(`Welcome back${first() ? ", " + first() : ""}`); return; } // the same shop's book is still on this phone
     location.hash = shops.length ? "#/welcome/found" : "#/welcome/shop";
   }
   const first = () => tidy(online.who()?.name).split(" ")[0];
@@ -143,13 +191,13 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
     const s = await db.settings(), old = (await sync.otherShop("")) ? "" : listed(await kept());
     return form("", "Tell us about your shop", "",
       `${box("shopName", "Shop name", `autocomplete="organization" autocapitalize="words" maxlength="60" value="${esc(s.shopName)}"`)}
-       ${box("phone", "Phone number", `type="tel" inputmode="tel" autocomplete="tel" maxlength="20" value="${esc(s.phone || s.momo)}"`)}
+       ${box("phone", "Phone number", `type="tel" inputmode="tel" autocomplete="tel" maxlength="20" value="${esc(s.phone || s.momo || online.localNumber(online.who().phone))}"`)}
        ${box("area", "Town or area", `autocomplete="address-level2" autocapitalize="words" maxlength="60" value="${esc(s.area || "")}"`)}
        <p class="err" role="alert"></p>
        ${old ? `<p class="gnote"><b>Your book comes with you.</b> The ${old} on this phone will be copied into your account. Nothing is taken off the phone.</p>` : ""}
        <p class="fine">Your number is saved with your account and shown as your MoMo number in reminders. You can change it in Settings.</p>
        <button class="btn pri" type="submit">Finish</button>
-       <p class="fine">Signed in as ${esc(online.who().email)}. <button type="button" id="gOther">Not you?</button></p>`, "", steps(2));
+       <p class="fine">Signed in as ${esc(online.who().login)}. <button type="button" id="gOther">Not you?</button></p>`, "", steps(2));
   }
   function mountShop() {
     const f = $("#gForm"); if (!f) return;
@@ -165,14 +213,14 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
       const mine = await online.myShops(), id = mine.find((x) => x.name === shopName)?.id || await online.rpc("create_shop", { name: shopName });
       if (!(await swapBooks({ id, name: shopName }))) throw { message: "Your shop wasn't opened", own: true };
       const s = await db.settings();
-      await sync.join(id, shopName, { email: online.who().email });
+      await sync.join(id, shopName, { email: online.who().login });
       await db.patchSettings({ shopName, phone, area, ownerName: s.ownerName || first(), momo: s.momo || phone });
       sync.now(); location.hash = "#/welcome/ready"; return true;
     }, "Opening your shop…");
   }
 
   // ---------- 5. the account is ready ----------
-  const card = async () => { const s = await db.settings(), st = sync.state(), name = online.who()?.name || s.ownerName, rows = [["Name", name], ["Email", st.email], ["Phone", s.phone], ["Area", s.area]].filter((r) => r[1]);
+  const card = async () => { const s = await db.settings(), st = sync.state(), name = online.who()?.name || s.ownerName, rows = [["Name", name], [/@/.test(st.email) ? "Email" : "Sign in with", waNumber(st.email) && waNumber(st.email) === waNumber(s.phone) ? "" : st.email], ["Phone", s.phone], ["Area", s.area]].filter((r) => r[1]);
     return `<div class="acard"><span class="minicoin">${coinSide({ name: st.shopName, words: st.shopName })}</span><h2>${esc(st.shopName)}</h2><dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div>`; };
   const moved = (st) => st.waiting ? (st.busy ? `Copying your book online… ${plural(st.waiting, "record")} to go` : `${plural(st.waiting, "record")} still to copy. ${st.waiting === 1 ? "It is" : "They are"} safe on this phone and ${st.waiting === 1 ? "goes" : "go"} online by ${st.waiting === 1 ? "itself" : "themselves"}.`) : st.stuck && st.last ? `${plural(st.stuck, "record")} couldn't be copied and ${st.stuck === 1 ? "is" : "are"} still on this phone. The rest of your book is online.` : st.last ? `Your whole book is online: ${listed(st.rows ? Object.fromEntries(Object.entries(st.rows).map(([k, r]) => [k, r.here])) : {})}.` : "Copying your book online…";
   const moving = async () => (await hasBook()) ? `<p class="gprog" role="status" id="gMoved">${moved(sync.state())}</p>` : "";
@@ -210,7 +258,7 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
       try {
         if ($("#gLost").checked) await online.signOut({ others: true });
         prog.textContent = "Bringing your book…";
-        await sync.join(shop.id, shop.name, { email: online.who().email });
+        await sync.join(shop.id, shop.name, { email: online.who().login });
         const r = await sync.now({ onRows: (n) => { prog.textContent = `Bringing your book… ${plural(n, "record")}`; shopfront?.set({ up: 1 - 0.88 / (1 + n / 150) }); } });
         if (!r.ok) throw r.error || new Error("That didn't work");
         await db.patchSettings({ toured: true }); // they know Akontaa already
@@ -282,7 +330,7 @@ export function accountScreens({ db, sync, online, esc, ico, $, tidy, toast, ask
   // Akontaa opens only for someone with an account. A sign-in that ran out doesn't lock the shop: selling goes on, and Account asks to sign in again.
   // A phone that already had a book before accounts came is never locked out of it, with or without internet: Home asks to move it instead.
   async function locked() { if (!online.ready) return false; const a = await db.get("online", "account"); return a ? !a.signedIn && !a.expired : !(await hasBook()); }
-  const G = "gate", screens = [["", welcome, mountWelcome], ["/new", create, mountCreate], ["/signin", signin, mountSignin], ["/forgot", forgotView, mountForgot], ["/email", emailView, () => raise()], ["/password", passwordView, mountPassword],
+  const G = "gate", screens = [["", welcome, mountWelcome], ["/new", create, mountCreate], ["/signin", signin, mountSignin], ["/forgot", forgotView, mountForgot], ["/code", codeView, mountCode], ["/email", emailView, () => raise()], ["/password", passwordView, mountPassword],
     ["/shop", shopView, mountShop], ["/ready", readyView, mountReady], ["/found", foundBook, mountFound]];
   const routes = screens.map(([path, view, mount]) => [new RegExp(`^#/welcome${path}$`), G, () => (online.ready ? view() : (location.hash = "#/", "")), () => mount()]);
   return { routes, locked, onlineView, mountOnline, homeLine, moveCard, mountMove, progress, line, summary, start };
