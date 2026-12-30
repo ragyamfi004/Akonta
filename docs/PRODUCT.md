@@ -27,7 +27,7 @@ The one job version 1 must do so well that owners open it every week: **know who
 | 4 | Stock | Every item with photo, cost, price and count; low-stock and below-target warnings; when to reorder |
 | 5 | Reminders | Today's list, one tap each; messages in English, Twi, Ga, Ewe or Hausa; voice notes |
 | 6 | Insights | Forecast, payer groups, bought together, a till that totals items and works out the change, seven calculators (four in front, three under "More calculators"), and the shop health report |
-| 7 | Settings | A list of groups like a phone's: shop, prices, new sales, credit, stock, appearance, PIN lock, backup (with a password), data, plus the tour, change history, privacy, terms and "Report a problem" |
+| 7 | Settings | One list in sections (Your shop, Selling, Safety and records, This app, Help and rules): shop, prices, new sales, credit, stock, appearance, PIN lock, backup (with a password), data, plus the tour, change history, privacy, terms and "Report a problem" |
 
 Version 1 takes no payments. In the app there is no account and records stay on the phone. In the testers' version, for invited testers only, everyone has an account and the book has an online copy:
 

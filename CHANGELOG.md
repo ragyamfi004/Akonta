@@ -11,6 +11,9 @@ All notable changes to Akontaa. Newest first.
 - While Akontaa is being tested, numbers must be invited (`private.tester_phones`), like emails.
 - `PHONES` in `app/js/place.js` switches it on. [System design](docs/ARCHITECTURE.md#phone-numbers) lists what must be done first.
 
+### Changed (29 Dec): Settings in sections
+- Settings is grouped under Your shop, Selling, Safety and records, This app, and Help and rules. Change history now sits with the PIN and backups. Nothing was removed.
+
 ### Changed (29 Dec): fewer interruptions from the PIN and the sign-in
 - Refreshing the page no longer asks for the PIN. It is still asked for when Akontaa is closed and opened again, and after it has been out of sight for the time set in Settings. Refreshing the PIN screen itself doesn't get past it.
 - A phone stays signed in for as long as Akontaa is used on it. After 90 days without being opened, it asks to sign in again before syncing; the book stays open on the phone.
